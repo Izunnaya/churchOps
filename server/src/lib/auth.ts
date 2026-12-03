@@ -36,14 +36,22 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
   return jwt.verify(token, env.jwtSecret) as AccessTokenPayload;
 }
 
-/// Opaque, stored hashed-by-uniqueness in Session.refreshToken.
+/*
+  An opaque bearer credential: 48 random bytes, enough that it cannot be
+  guessed and need not be slow to check.
+
+  It is stored AS IT IS in `Session.refreshToken`, with a unique index. The
+  index enforces uniqueness; it is not a hash and gives no protection. Anyone
+  who reads that table — a backup, a replica, a logged Prisma error — holds
+  every signed-in session, across every church, without needing a password.
+  Michael knows and has accepted that for now; see REVIEW-FINDINGS. The fix,
+  when it is wanted, is to store a SHA-256 of this value and return the
+  plaintext only to the client. bcrypt is deliberately NOT the tool: it is slow
+  on purpose to frustrate cracking a human-chosen password, and there is
+  nothing to crack in 48 random bytes.
+*/
 export function generateRefreshToken(): string {
   return crypto.randomBytes(48).toString("base64url");
-}
-
-/// Short, human-readable code for the email verification screen.
-export function generateVerificationCode(): string {
-  return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
 
 export function generateResetToken(): string {

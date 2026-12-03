@@ -46,10 +46,13 @@ enum ChurchStatus {
 /// One independent church. Several share this application and this database,
 /// and a church user can never reach or discover another one.
 ///
-/// Every church-owned model carries a required `churchId` pointing here. The
-/// account models — User and its roles, sessions and tokens — deliberately do
-/// not, until DEC-02 decides whether an account belongs to one church or can
-/// span several.
+/// Every church-owned model carries a required `churchId` pointing here, and so
+/// does `User`: DEC-02 (CONVENTIONS section 6, decided 2026-10-07) settled that
+/// one account belongs to exactly one church. `Session`,
+/// `EmailVerificationToken` and `PasswordResetToken` deliberately do not — they
+/// hang off `userId`, the church is reachable through the user, and a column
+/// there would constrain nothing that the user's own `churchId` does not
+/// already constrain.
 ///
 /// A foreign key is not isolation on its own. Nothing yet forces a query to
 /// filter on it: that is the scoping middleware in slice 0.7, and the tests that
@@ -87,9 +90,10 @@ model Church {
   // export and deletion is not decided yet. Build Spec section 17 proposes a
   // decision for it, but a proposal is not an adopted decision, so this does
   // not cite its number.
-  // Every church-owned model, back-referenced. Account models (User and its
-  // tokens and roles) are deliberately absent until DEC-02 decides whether an
-  // account belongs to one church or spans several.
+  // Every church-owned model, back-referenced. Sessions and the two token
+  // models are absent on purpose: they reach their church through their user.
+  users                  User[]
+  userRoles              UserRole[]
   members                Member[]
   departments            Department[]
   departmentMembers      DepartmentMember[]
@@ -117,6 +121,34 @@ model Church {
 // ---------------------------------------------------------------------------
 // Identity and access
 // ---------------------------------------------------------------------------
+//
+// WHY EVERY ACTOR RELATION BELOW IS `NoAction` AND NOT `SetNull`.
+//
+// Each of them used to be `onDelete: SetNull` against `User(id)` alone, which
+// let a user from church B be stored as the approver, recorder or author of
+// church A's row. They now reference `User(churchId, id)`, and every composite
+// relation in this file is `onUpdate: NoAction` as well, so the pairing is a
+// database constraint rather than controller discipline: a mismatched pair is
+// refused when the row is written, and it cannot be undone afterwards by moving
+// an account or a member. Cascading the update is Prisma's default and it was
+// the hole — one UPDATE of a Member's `churchId` carried that member, their
+// account, the services they created and their audit rows into another
+// congregation, with nothing left recording that it happened. `churchId` and a
+// row id are immutable by design, so nothing legitimate wanted that cascade.
+//
+// A composite foreign key cannot also `SET NULL`. Postgres nulls *every*
+// column of the key, and `churchId` is NOT NULL on all of these tables, so the
+// emitted `ON DELETE SET NULL` would fail with a not-null violation the first
+// time anyone deleted an account — a 23502 that reads like a bug rather than a
+// refusal. `NoAction` says the same thing honestly: an account that is named on
+// a record cannot be deleted. `UserStatus.DISABLED` is the mechanism for an
+// account that is finished with, and it keeps the audit trail readable, which
+// is the whole point of recording who finalized and who approved.
+//
+// `NoAction` rather than `Restrict` so the check is deferred to the end of the
+// statement: a church-level cascade removes its members, accounts and rows in
+// one statement and still succeeds, while a bare `DELETE FROM "Member"` or
+// `DELETE FROM "User"` is still refused.
 
 enum Role {
   TREASURER
@@ -126,9 +158,12 @@ enum Role {
   USHER
 }
 
-/// A department leader self-registers and stays inactive until the Secretary
-/// approves. The other four roles are seeded directly — there is only ever one
-/// of each, so the brief deliberately gives them no signup screen.
+/// There is no self-service signup. The Secretary creates an account from an
+/// existing member record (Michael, 2026-10-19; CLAUDE.md defers self-service
+/// signup and names manual provisioning as the baseline). An account that is
+/// not yet usable sits at PENDING_VERIFICATION or PENDING_APPROVAL; an account
+/// that is finished with is DISABLED, never deleted — see the delete behaviour
+/// on the actor relations below.
 enum UserStatus {
   PENDING_VERIFICATION
   PENDING_APPROVAL
@@ -136,9 +171,30 @@ enum UserStatus {
   DISABLED
 }
 
+/// An account, which is always an account *of a member of this church*.
+///
+/// `memberId` is a control, not a convenience (Michael, 2026-10-19). Without
+/// it someone who is not a member of the church could hold the office of
+/// Treasurer. It is also where the person's name lives: `User` has no
+/// `fullName`, so there is one spelling of a name and one place to correct it.
+///
+/// `email` and `username` stay unique across the whole platform. DEC-02 settled
+/// that: one account belongs to one church, and sign-in by email has to resolve
+/// to exactly one account. The accepted cost is that someone serving at two
+/// churches needs two email addresses.
 model User {
+  /// DEC-02, decided 2026-10-07. The caller's church is read from the session,
+  /// which is signed from this column — never from anything the client sends.
+  churchId String
+  church   Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  /// One account per member, enforced globally rather than per church: the
+  /// composite below already confines the member to this church, so a second
+  /// account on the same member is a duplicate wherever it is written.
+  memberId String @unique
+  member   Member @relation("MemberAccount", fields: [churchId, memberId], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
+
   id           String     @id @default(cuid())
-  fullName     String
   email        String     @unique
   phone        String
   username     String     @unique
@@ -148,7 +204,7 @@ model User {
   emailVerifiedAt DateTime?
   approvedAt      DateTime?
   approvedById    String?
-  approvedBy      User?     @relation("UserApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy      User?     @relation("UserApprovals", fields: [churchId, approvedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   approvedUsers   User[]    @relation("UserApprovals")
   disabledAt      DateTime?
   lastLoginAt     DateTime?
@@ -184,24 +240,44 @@ model User {
   importsUploaded      MemberImport[]          @relation("ImportUploadedBy")
   importRowsResolved   MemberImportRow[]       @relation("ImportRowResolvedBy")
 
+  // Every church-owned table that names a user references this pair, not `id`
+  // alone. Precisely what that buys: writing a Pastor from church B as the
+  // approver of church A's offering is refused, and so is moving this account
+  // to another church while any row still names it, because those relations are
+  // `onUpdate: NoAction` rather than Prisma's default cascade. It buys nothing
+  // against a read that forgets its church filter — that is the scoping
+  // middleware's job, not the database's.
+  @@unique([churchId, id])
+  @@unique([churchId, memberId])
+  @@index([churchId])
   @@index([status])
 }
 
 /// Roles are a list, not a column: the brief gives the Treasurer and Department
 /// Leader a role switcher, so one person can hold several. departmentId is set
 /// only for DEPARTMENT_LEADER.
+///
+/// `churchId` is here because `departmentId` points at a church-owned
+/// Department: without it the department relation cannot be built on the
+/// composite, and a role could name a department in another church. It is the
+/// same column for both relations, so a role, its holder and its department are
+/// provably one church's.
 model UserRole {
-  id     String @id @default(cuid())
+  id       String @id @default(cuid())
+  churchId String
+  church   Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [churchId, userId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
   role   Role
 
   departmentId String?
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  department   Department? @relation(fields: [churchId, departmentId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   createdAt DateTime @default(now())
 
   @@unique([userId, role, departmentId])
+  @@index([churchId])
   @@index([role])
 }
 
@@ -269,9 +345,9 @@ enum MemberStatus {
 }
 
 model Member {
-  id        String       @id @default(cuid())
+  id        String @id @default(cuid())
   churchId  String
-  church    Church       @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  church    Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
   firstName String
   lastName  String
   sex       Sex?
@@ -281,12 +357,12 @@ model Member {
   // brief is explicit that a missing date of birth is set aside, never
   // invented. The attendance split counts a child as under 12 on the service
   // date; the age is computed from this column, never stored.
-  dateOfBirth DateTime? @db.Date
-  phone     String?
-  email     String?
-  address   String?
-  kind      MemberKind   @default(MEMBER)
-  status    MemberStatus @default(ACTIVE)
+  dateOfBirth DateTime?    @db.Date
+  phone       String?
+  email       String?
+  address     String?
+  kind        MemberKind   @default(MEMBER)
+  status      MemberStatus @default(ACTIVE)
 
   joinedAt    DateTime?
   firstSeenAt DateTime?
@@ -294,7 +370,11 @@ model Member {
   notes       String?
 
   addedById String?
-  addedBy   User?   @relation("MemberAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  addedBy   User?   @relation("MemberAddedBy", fields: [churchId, addedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  /// The account this member holds, if any. Required from the account side,
+  /// optional here: most members never sign in.
+  account User? @relation("MemberAccount")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -335,9 +415,9 @@ model DepartmentMember {
   churchId     String
   church       Church     @relation(fields: [churchId], references: [id], onDelete: Cascade)
   departmentId String
-  department   Department @relation(fields: [churchId, departmentId], references: [churchId, id], onDelete: Cascade)
+  department   Department @relation(fields: [churchId, departmentId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
   memberId     String
-  member       Member     @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Cascade)
+  member       Member     @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
   addedAt      DateTime   @default(now())
 
   @@unique([departmentId, memberId])
@@ -368,7 +448,7 @@ model Service {
   heldOn   DateTime    @db.Date
 
   createdById String?
-  createdBy   User?   @relation("ServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   User?   @relation("ServiceCreatedBy", fields: [churchId, createdById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -397,14 +477,18 @@ model AttendanceRecord {
   id        String  @id @default(cuid())
   churchId  String
   church    Church  @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  // Restrict, like Offering.service. Only an offering held a service in place
+  // before, so deleting a service nobody had counted money against still took
+  // the register of who was there with it. Attendance is the record of a
+  // service having happened; it is not deleted as a side effect.
   serviceId String
-  service   Service @relation(fields: [churchId, serviceId], references: [churchId, id], onDelete: Cascade)
+  service   Service @relation(fields: [churchId, serviceId], references: [churchId, id], onDelete: Restrict, onUpdate: NoAction)
   memberId  String
-  member    Member  @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Cascade)
+  member    Member  @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   source     AttendanceSource @default(USHER)
   markedById String?
-  markedBy   User?            @relation("AttendanceMarkedBy", fields: [markedById], references: [id], onDelete: SetNull)
+  markedBy   User?            @relation("AttendanceMarkedBy", fields: [churchId, markedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   markedAt   DateTime         @default(now())
 
   /// Set when the row arrived from the usher's offline queue rather than live,
@@ -425,8 +509,10 @@ model AttendanceSummary {
   id        String  @id @default(cuid())
   churchId  String
   church    Church  @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  // Restrict for the same reason as AttendanceRecord: the compiled headcount
+  // is the only home of the figures that were never marked by name.
   serviceId String
-  service   Service @relation(fields: [churchId, serviceId], references: [churchId, id], onDelete: Cascade)
+  service   Service @relation(fields: [churchId, serviceId], references: [churchId, id], onDelete: Restrict, onUpdate: NoAction)
 
   men         Int @default(0)
   women       Int @default(0)
@@ -434,7 +520,7 @@ model AttendanceSummary {
   firstTimers Int @default(0)
 
   compiledById String?
-  compiledBy   User?     @relation("AttendanceCompiledBy", fields: [compiledById], references: [id], onDelete: SetNull)
+  compiledBy   User?     @relation("AttendanceCompiledBy", fields: [churchId, compiledById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   compiledAt   DateTime?
 
   createdAt DateTime @default(now())
@@ -459,21 +545,26 @@ model Offering {
   id        String  @id @default(cuid())
   churchId  String
   church    Church  @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  // F-03. This was Cascade, which routed straight around the deliberate
+  // Restrict on churchId: one DELETE FROM "Service" took the offering, its
+  // note counts, its revisions and its approval conversation, while the
+  // AuditEvent rows survived pointing at an entityId that no longer existed.
+  // A service with money counted against it is not deletable.
   serviceId String
-  service   Service @relation(fields: [churchId, serviceId], references: [churchId, id], onDelete: Cascade)
+  service   Service @relation(fields: [churchId, serviceId], references: [churchId, id], onDelete: Restrict, onUpdate: NoAction)
 
   status OfferingStatus @default(DRAFT)
   notes  String?
 
   recordedById String?
-  recordedBy   User?   @relation("OfferingRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  recordedBy   User?   @relation("OfferingRecordedBy", fields: [churchId, recordedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   finalizedById String?
-  finalizedBy   User?     @relation("OfferingFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
+  finalizedBy   User?     @relation("OfferingFinalizedBy", fields: [churchId, finalizedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   finalizedAt   DateTime?
 
   approvedById String?
-  approvedBy   User?     @relation("OfferingApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy   User?     @relation("OfferingApprovedBy", fields: [churchId, approvedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   approvedAt   DateTime?
 
   createdAt DateTime @default(now())
@@ -501,7 +592,7 @@ model OfferingCategory {
   churchId   String
   church     Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
   offeringId String
-  offering   Offering @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade)
+  offering   Offering @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   name      String
   sortOrder Int    @default(0)
@@ -538,7 +629,7 @@ model DenominationCount {
   churchId   String
   church     Church           @relation(fields: [churchId], references: [id], onDelete: Restrict)
   categoryId String
-  category   OfferingCategory @relation(fields: [churchId, categoryId], references: [churchId, id], onDelete: Cascade)
+  category   OfferingCategory @relation(fields: [churchId, categoryId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   denomination Int
   quantity     Int @default(0)
@@ -556,7 +647,7 @@ model OfferingRevision {
   churchId   String
   church     Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
   offeringId String
-  offering   Offering @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade)
+  offering   Offering @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   reason String
 
@@ -578,7 +669,7 @@ model OfferingRevision {
   revisedTotalKobo  Int
 
   recordedById String?
-  recordedBy   User?    @relation("RevisionRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  recordedBy   User?    @relation("RevisionRecordedBy", fields: [churchId, recordedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   recordedAt   DateTime @default(now())
 
   @@unique([offeringId, idempotencyKey])
@@ -609,7 +700,7 @@ model IncomeCategory {
   active    Boolean @default(true)
 
   updatedById String?
-  updatedBy   User?   @relation("IncomeCategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedBy   User?   @relation("IncomeCategoryUpdatedBy", fields: [churchId, updatedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -649,11 +740,11 @@ model WeeklyFinancialReport {
   narrative String?
 
   preparedById String?
-  preparedBy   User?     @relation("FinancialReportPreparedBy", fields: [preparedById], references: [id], onDelete: SetNull)
+  preparedBy   User?     @relation("FinancialReportPreparedBy", fields: [churchId, preparedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   submittedAt  DateTime?
 
   approvedById String?
-  approvedBy   User?     @relation("FinancialReportApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy   User?     @relation("FinancialReportApprovedBy", fields: [churchId, approvedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   approvedAt   DateTime?
 
   createdAt DateTime @default(now())
@@ -687,11 +778,11 @@ model WeeklyExpense {
   notes     String?
 
   preparedById String?
-  preparedBy   User?     @relation("ExpensePreparedBy", fields: [preparedById], references: [id], onDelete: SetNull)
+  preparedBy   User?     @relation("ExpensePreparedBy", fields: [churchId, preparedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   submittedAt  DateTime?
 
   approvedById String?
-  approvedBy   User?     @relation("ExpenseApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy   User?     @relation("ExpenseApprovedBy", fields: [churchId, approvedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   approvedAt   DateTime?
 
   createdAt DateTime @default(now())
@@ -711,7 +802,7 @@ model ExpenseItem {
   churchId  String
   church    Church        @relation(fields: [churchId], references: [id], onDelete: Restrict)
   expenseId String
-  expense   WeeklyExpense @relation(fields: [churchId, expenseId], references: [churchId, id], onDelete: Cascade)
+  expense   WeeklyExpense @relation(fields: [churchId, expenseId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   name       String
   amountKobo Int
@@ -726,24 +817,28 @@ model ExpenseItem {
 /// rejection, on either approval surface. Visible to whoever submitted.
 /// Exactly one of the four targets is set.
 model ApprovalComment {
-  id       String @id @default(cuid())
+  id       String  @id @default(cuid())
   churchId String
-  church   Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
-  authorId String
-  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  church   Church  @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  // F-05. This was a required author with Cascade, so removing and recreating
+  // the Pastor account after a handover deleted every question he had raised,
+  // while the approval it hung off survived. Nullable and NoAction now, like
+  // every other actor relation: the conversation outlives the account.
+  authorId String?
+  author   User?   @relation(fields: [churchId, authorId], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   body     String
 
   financialReportId String?
-  financialReport   WeeklyFinancialReport? @relation(fields: [churchId, financialReportId], references: [churchId, id], onDelete: Cascade)
+  financialReport   WeeklyFinancialReport? @relation(fields: [churchId, financialReportId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   weeklyExpenseId String?
-  weeklyExpense   WeeklyExpense? @relation(fields: [churchId, weeklyExpenseId], references: [churchId, id], onDelete: Cascade)
+  weeklyExpense   WeeklyExpense? @relation(fields: [churchId, weeklyExpenseId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   offeringId String?
-  offering   Offering? @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade)
+  offering   Offering? @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   departmentReportId String?
-  departmentReport   DepartmentReport? @relation(fields: [churchId, departmentReportId], references: [churchId, id], onDelete: Cascade)
+  departmentReport   DepartmentReport? @relation(fields: [churchId, departmentReportId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   createdAt DateTime  @default(now())
   readAt    DateTime?
@@ -778,8 +873,13 @@ model DepartmentReport {
   id           String     @id @default(cuid())
   churchId     String
   church       Church     @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  // Restrict. This cascaded, so renaming a department by deleting and
+  // recreating it destroyed every report it had ever submitted, along with who
+  // submitted and who reviewed each one. A department with a reporting history
+  // is not deletable; retiring one needs its own mechanism, which does not
+  // exist yet.
   departmentId String
-  department   Department @relation(fields: [churchId, departmentId], references: [churchId, id], onDelete: Cascade)
+  department   Department @relation(fields: [churchId, departmentId], references: [churchId, id], onDelete: Restrict, onUpdate: NoAction)
 
   kind        ReportKind
   periodStart DateTime   @db.Date
@@ -798,11 +898,11 @@ model DepartmentReport {
   challenges   String?
 
   submittedById String?
-  submittedBy   User?     @relation("DeptReportSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedBy   User?     @relation("DeptReportSubmittedBy", fields: [churchId, submittedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   submittedAt   DateTime?
 
   reviewedById String?
-  reviewedBy   User?     @relation("DeptReportReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedBy   User?     @relation("DeptReportReviewedBy", fields: [churchId, reviewedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   reviewedAt   DateTime?
   returnNote   String?
 
@@ -842,7 +942,7 @@ model MemberImport {
   fileName String
 
   uploadedById String?
-  uploadedBy   User?   @relation("ImportUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedBy   User?   @relation("ImportUploadedBy", fields: [churchId, uploadedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt   DateTime  @default(now())
   completedAt DateTime?
@@ -858,7 +958,7 @@ model MemberImportRow {
   churchId  String
   church    Church       @relation(fields: [churchId], references: [id], onDelete: Cascade)
   importId  String
-  import    MemberImport @relation(fields: [churchId, importId], references: [churchId, id], onDelete: Cascade)
+  import    MemberImport @relation(fields: [churchId, importId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
   rowNumber Int
 
   rawFirstName String?
@@ -868,14 +968,18 @@ model MemberImportRow {
 
   status ImportRowStatus @default(READY)
 
+  // Build Spec 16.6: a duplicate candidate or a resolution never considers or
+  // reveals a member of another church. These referenced Member(id) alone, so
+  // a staged row could be matched against, and then merged into, someone
+  // else's congregation.
   duplicateOfMemberId String?
-  duplicateOfMember   Member? @relation("ImportRowDuplicateOf", fields: [duplicateOfMemberId], references: [id], onDelete: SetNull)
+  duplicateOfMember   Member? @relation("ImportRowDuplicateOf", fields: [churchId, duplicateOfMemberId], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   resolvedMemberId String?
-  resolvedMember   Member? @relation("ImportRowResolvedMember", fields: [resolvedMemberId], references: [id], onDelete: SetNull)
+  resolvedMember   Member? @relation("ImportRowResolvedMember", fields: [churchId, resolvedMemberId], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   resolvedById String?
-  resolvedBy   User?     @relation("ImportRowResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedBy   User?     @relation("ImportRowResolvedBy", fields: [churchId, resolvedById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
   resolvedAt   DateTime?
 
   @@unique([importId, rowNumber])
@@ -900,7 +1004,7 @@ model Notification {
   churchId String
   church   Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
   userId   String
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [churchId, userId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
   channel  NotificationChannel @default(IN_APP)
   title    String
@@ -921,7 +1025,7 @@ model AuditEvent {
   churchId String
   church   Church  @relation(fields: [churchId], references: [id], onDelete: Restrict)
   actorId  String?
-  actor    User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor    User?   @relation(fields: [churchId, actorId], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
 
   action     String
   entityType String

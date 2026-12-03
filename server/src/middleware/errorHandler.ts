@@ -1,12 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { AppError } from "../lib/errors";
+import { AppError, NOT_FOUND_MESSAGE } from "../lib/errors";
 import { isDevelopment, isTest } from "../lib/env";
-
-/// Fixed text. The path the caller asked for is attacker-chosen and the client
-/// renders this message verbatim, so reflecting it back would let a link write
-/// a sentence of its own choosing inside the app's error panel — and would put
-/// an internal route in front of someone who has no use for one.
-const NOT_FOUND_MESSAGE = "We could not find what you were looking for.";
 
 const GENERIC_CLIENT_ERROR = {
   code: "BAD_REQUEST",

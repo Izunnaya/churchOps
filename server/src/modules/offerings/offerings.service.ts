@@ -3,6 +3,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { OfferingStatus } from "../../generated/prisma/enums";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { formatNaira, formatRatePercent, kobo, sum, type Kobo } from "../../lib/money";
+import { composeFullName } from "../../lib/names";
 import {
   bucketRatesByName,
   categoryCashTotal,
@@ -10,6 +11,13 @@ import {
   type BucketRates,
   type CategoryInput,
 } from "../../domain/offering";
+
+/// A person's name lives on their Member record, not on their account, so
+/// every actor is read through the member relation. `presentPerson` below puts
+/// it back together, and the wire shape — `{ id, fullName }` — is unchanged.
+const actorSelect = {
+  select: { id: true, member: { select: { firstName: true, lastName: true } } },
+} as const;
 
 export const offeringInclude = {
   service: true,
@@ -19,16 +27,29 @@ export const offeringInclude = {
   },
   revisions: {
     orderBy: { recordedAt: "asc" },
-    include: { recordedBy: { select: { id: true, fullName: true } } },
+    include: { recordedBy: actorSelect },
   },
-  recordedBy: { select: { id: true, fullName: true } },
-  finalizedBy: { select: { id: true, fullName: true } },
-  approvedBy: { select: { id: true, fullName: true } },
+  recordedBy: actorSelect,
+  finalizedBy: actorSelect,
+  approvedBy: actorSelect,
   comments: {
     orderBy: { createdAt: "asc" },
-    include: { author: { select: { id: true, fullName: true } } },
+    include: { author: actorSelect },
   },
 } as const;
+
+/// `{ id, fullName }` or null, which is exactly what the screens already
+/// receive. Null means the record names nobody — an unfinalized offering, or a
+/// comment whose author's account has gone.
+function presentPerson(
+  person: { id: string; member: { firstName: string; lastName: string } } | null,
+) {
+  if (!person) return null;
+  return {
+    id: person.id,
+    fullName: composeFullName(person.member.firstName, person.member.lastName),
+  };
+}
 
 export type OfferingWithRelations = NonNullable<
   Awaited<ReturnType<typeof findOfferingOrNull>>
@@ -59,7 +80,7 @@ export async function findOffering(
   id: string,
 ): Promise<OfferingWithRelations> {
   const offering = await findOfferingOrNull(churchId, id);
-  if (!offering) throw notFound("That offering");
+  if (!offering) throw notFound();
   return offering;
 }
 
@@ -105,9 +126,26 @@ export async function assertStillDraft(
 }
 
 export async function loadBucketRates(churchId: string, db: Db = prisma) {
+  /*
+    The `orderBy` is a determinism mitigation for finding F-18, not a fix.
+
+    `IncomeCategory` is unique on (churchId, name) case-SENSITIVELY, while
+    `bucketRatesByName` keys the map on the lowercased name, so "Tithe" and
+    "tithe" are two legal rows that collide onto one key and the last one read
+    wins. With no ordering, which one that is is Postgres's choice, so two
+    reads of the same draft can set aside two different amounts.
+
+    Ordering by name then id makes the winner stable and reproducible. It does
+    not make it correct — the structural answer is Q8's `category_type_id` with
+    the rate hanging off the same row ("so no string matching anywhere"), which
+    deletes this whole function's premise. A unique index on lower(name) was
+    deliberately NOT added, because that hardens the design the spec says to
+    replace.
+  */
   const categories = await db.incomeCategory.findMany({
     where: { churchId },
     select: { name: true, bucketRatePercent: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
   });
   return bucketRatesByName(categories);
 }
@@ -217,21 +255,21 @@ export async function presentOffering(
       originalTotalKobo: revision.originalTotalKobo,
       revisedTotalKobo: revision.revisedTotalKobo,
       recordedAt: revision.recordedAt,
-      recordedBy: revision.recordedBy,
+      recordedBy: presentPerson(revision.recordedBy),
     })),
     // Shown side by side wherever the record has been revised.
     originalTotalKobo: totals.categoriesTotalKobo,
     revisedTotalKobo: revisedTotalKobo,
     hasRevisions: offering.revisions.length > 0,
-    recordedBy: offering.recordedBy,
-    finalizedBy: offering.finalizedBy,
+    recordedBy: presentPerson(offering.recordedBy),
+    finalizedBy: presentPerson(offering.finalizedBy),
     finalizedAt: offering.finalizedAt,
-    approvedBy: offering.approvedBy,
+    approvedBy: presentPerson(offering.approvedBy),
     approvedAt: offering.approvedAt,
     comments: offering.comments.map((comment) => ({
       id: comment.id,
       body: comment.body,
-      author: comment.author,
+      author: presentPerson(comment.author),
       createdAt: comment.createdAt,
       readAt: comment.readAt,
     })),
@@ -331,6 +369,28 @@ export async function approveOffering(churchId: string, id: string, userId: stri
   }
   if (offering.status === OfferingStatus.APPROVED) {
     throw conflict("This offering has already been approved.");
+  }
+
+  /*
+    DEC-03 interim, decided 2026-12-02: an account may not approve an offering
+    it counted or finalized.
+
+    `UserRole` is a list, so one account can hold TREASURER and PASTOR, and
+    this endpoint became reachable in the slice that mounted the router. Without
+    this the record reads "Approved by the Senior Pastor" against a figure the
+    same person counted, and that is what the weekly report carries.
+
+    Both actors are checked, because finalizing and recording can be different
+    people and either of them approving their own work is the same problem.
+    DEC-03 stays formally open: what it does not decide is whether a church
+    with genuinely one person in both offices has any path at all, which is
+    why this is one condition that reverses in a line rather than a schema
+    rule.
+  */
+  if (userId === offering.finalizedById || userId === offering.recordedById) {
+    throw conflict(
+      "This offering was counted by you, so someone else has to approve it.",
+    );
   }
 
   await prisma.$transaction(async (tx) => {
