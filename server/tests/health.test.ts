@@ -43,12 +43,20 @@ describe("an unmatched route", () => {
   });
 
   it("says nothing about what does exist", async () => {
-    // A 404 that distinguishes "no such route" from "route exists, wrong
-    // method" hands an attacker a map. Both answers must read the same.
-    const unknownRoute = await request(app).get("/api/offerings");
+    /*
+      A 404 that distinguishes "no such route" from "route exists, wrong
+      method" hands an attacker a map. Both answers must read the same.
+
+      The probe was /api/offerings until that router was mounted. It is a
+      protected route now and answers 401, so an unmatched path has to stand
+      in for an unmatched path: /api/members is a resource the build plan will
+      add and /api/x9f2k is nonsense, and today neither exists.
+    */
+    const plannedRoute = await request(app).get("/api/members");
     const randomRoute = await request(app).get("/api/x9f2k");
 
-    expect(unknownRoute.status).toBe(randomRoute.status);
-    expect(unknownRoute.body.error.code).toBe(randomRoute.body.error.code);
+    expect(plannedRoute.status).toBe(randomRoute.status);
+    expect(plannedRoute.body.error.code).toBe(randomRoute.body.error.code);
+    expect(plannedRoute.text).toBe(randomRoute.text);
   });
 });

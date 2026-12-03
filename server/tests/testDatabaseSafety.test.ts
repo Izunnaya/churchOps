@@ -60,7 +60,25 @@ const testHostDigest = digest(hostOf(readUrlFrom(testEnvPath)));
 */
 const developmentUrlExists = readUrlFrom(developmentEnvPath) !== undefined;
 const testUrlExists = readUrlFrom(testEnvPath) !== undefined;
-const testUrlIsRemote = /@(?!localhost|127\.0\.0\.1)/.test(readUrlFrom(testEnvPath) ?? "@localhost");
+
+/*
+  The database NAME only — the path segment after the host, with any query
+  string dropped. Not a credential on its own, but it is still only ever
+  compared as a digest or as a boolean, to keep this file's one rule intact.
+*/
+const databaseNameOf = (url: string | undefined): string | undefined =>
+  url === undefined ? undefined : /\/([^/?]+)(?:\?|$)/.exec(url.replace(/^[a-z]+:\/\//, ""))?.[1];
+
+const developmentDatabaseNameDigest = digest(databaseNameOf(readUrlFrom(developmentEnvPath)));
+const testDatabaseNameDigest = digest(databaseNameOf(readUrlFrom(testEnvPath)));
+
+/*
+  A boolean, computed out here so the name itself is never in scope where an
+  assertion could print it. "Looks like a test database" is deliberately loose:
+  any name carrying "test" passes, and the point is that the name ANNOUNCES
+  what the suite is allowed to do to it.
+*/
+const testDatabaseNameSaysTest = /test/i.test(databaseNameOf(readUrlFrom(testEnvPath)) ?? "");
 
 describe("the environment a test run gets", () => {
   it("runs as NODE_ENV=test", () => {
@@ -73,11 +91,43 @@ describe("the environment a test run gets", () => {
   });
 
   it("has a .env that is a different database from it", () => {
-    // If these were ever the same file or the same URL, every assertion below
-    // would pass while proving nothing.
+    /*
+      If these were ever the same file or the same URL, every assertion below
+      would pass while proving nothing.
+
+      The comparison is on the database NAME, not on the host. It used to be
+      on the host, and that was asserting the wrong thing: the test database is
+      now a separate database on the same Neon endpoint as development, which
+      is a real separation, while the host strings happen to differ only
+      because development uses the `-pooler` form and a test run must not.
+      Two databases on one host are genuinely separate; one database reached
+      through two hosts is not. The name is what decides which rows the suite
+      is about to truncate.
+    */
     expect(developmentUrlExists).toBe(true);
     expect(testUrlDigest).not.toBe(developmentUrlDigest);
-    expect(testHostDigest).not.toBe(developmentHostDigest);
+    expect(testDatabaseNameDigest).not.toBe(developmentDatabaseNameDigest);
+    expect(testDatabaseNameDigest).not.toBe("absent");
+  });
+
+  it("is named as a test database, because the suite truncates what it finds", () => {
+    /*
+      Narrowed from "the test database is local, so a run cannot reach the
+      hosted one", which was true when .env.test pointed at localhost:5432 and
+      is deliberately false now — Michael approved a hosted `churchops_test`
+      on the development endpoint, because this machine has neither Postgres
+      nor Docker and the two-church isolation suite cannot run without a
+      database.
+
+      "Local" was never the safety property. The property is that the suite is
+      pointed at something it is allowed to empty, and the strongest cheap
+      signal of that is a name which says so. `neondb` would fail this;
+      `churchops_test` passes. It is not a substitute for the digest
+      comparison above — it is the second lock, for the case where someone
+      creates a second development database and the digests differ for a
+      reason that has nothing to do with safety.
+    */
+    expect(testDatabaseNameSaysTest).toBe(true);
   });
 
   /*
@@ -93,25 +143,82 @@ describe("the environment a test run gets", () => {
     expect(resolvedDigest).not.toBe(developmentUrlDigest);
   });
 
-  it("the test database is local, so a run cannot reach the hosted one", () => {
-    expect(testUrlIsRemote).toBe(false);
+  /*
+    RETIRED: "no test file in this package opens a database connection yet".
+
+    Its own comment said "It stops being true the moment a router is mounted",
+    and three routers are mounted. tests/offeringsChurchIsolation.test.ts
+    imports src/lib/prisma deliberately: the two-church isolation proof Build
+    Spec 16.12 requires cannot be written without a database. Keeping the
+    assertion would have meant deleting that suite, and keeping it green would
+    have meant it was not checking anything.
+
+    What it was really protecting survives in the two cases below. The risk was
+    never "a test connects" — it was "a test reaches a database WITHOUT going
+    through the one code path that enforces .env.test". That path is
+    src/lib/prisma, which imports ./env, which throws unless .env.test exists
+    and never falls back to .env. So the live rules are: go through that
+    module, and do not build a client or a URL of your own.
+  */
+  const testFiles = readdirSync(__dirname).filter(
+    // This file names the module and the URL scheme in prose; it is the
+    // checker, not a subject.
+    (name) => name.endsWith(".test.ts") && name !== "testDatabaseSafety.test.ts",
+  );
+  const sourceOf = (name: string) => readFileSync(resolve(__dirname, name), "utf8");
+
+  it("no test file builds its own database client", () => {
+    /*
+      `new PrismaClient()` in a test would read whatever DATABASE_URL happened
+      to be in the environment and would bypass src/lib/env entirely — which
+      is exactly how a suite ends up truncating the development database with
+      nothing to say it had. Every test that needs the database imports the one
+      shared client.
+    */
+    const buildingOwnClient = testFiles.filter((name) => /new\s+PrismaClient/.test(sourceOf(name)));
+
+    expect(buildingOwnClient).toEqual([]);
   });
 
-  it("no test file in this package opens a database connection yet", () => {
-    // True today, and the reason the earlier fallback never bit. It stops
-    // being true the moment a router is mounted.
-    const testFiles = readdirSync(__dirname).filter((name) => name.endsWith(".test.ts"));
-
-    const importingPrisma = testFiles
-      // This file names the module in prose; it is the checker, not a subject.
-      .filter((name) => name !== "testDatabaseSafety.test.ts")
-      .filter((name) =>
-        /^\s*import[^;]*lib\/prisma|new PrismaClient/m.test(
-          readFileSync(resolve(__dirname, name), "utf8"),
-        ),
+  it("no test file carries a connection string or loads .env itself", () => {
+    /*
+      A hard-coded URL, or a `dotenv.config` pointing at a path of its own
+      choosing, would both route around the guard above. Neither may appear in
+      a test file — and a literal connection string in a test file would also
+      be a committed credential, which CLAUDE.md forbids outright.
+    */
+    const reachingRoundTheGuard = testFiles.filter((name) => {
+      const source = sourceOf(name);
+      return (
+        /*
+          The scheme must be followed by an actual host for this to be a URL.
+          tests/errorHandlerEnvironments.test.ts holds the bare string
+          "postgresql://" in the list of fragments it asserts must NEVER reach
+          a caller — naming the scheme is how that file does its job, and a
+          crude search for the scheme flagged it. Measured: that file was the
+          only match before this was tightened.
+        */
+        /postgres(?:ql)?:\/\/[^"'`\s,)]/.test(source) ||
+        /dotenv/.test(source) ||
+        /process\.env\.DATABASE_URL\s*=/.test(source)
       );
+    });
 
-    expect(importingPrisma).toEqual([]);
+    expect(reachingRoundTheGuard).toEqual([]);
+  });
+
+  it("names the test files that do open a connection, so adding one is deliberate", () => {
+    /*
+      An allow-list, not a ban. A new database-backed suite is a normal thing
+      to write; doing it by accident is not. This fails when a file starts
+      importing the client, so the diff that adds it also has to say so here —
+      and whoever reviews that diff is told, rather than having to notice.
+    */
+    const connecting = testFiles
+      .filter((name) => /^\s*import[^;]*lib\/prisma/m.test(sourceOf(name)))
+      .sort();
+
+    expect(connecting).toEqual(["offeringsChurchIsolation.test.ts"]);
   });
 });
 

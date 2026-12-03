@@ -6,9 +6,9 @@ import { authenticate } from "../../middleware/authenticate";
 import { authorize, hasRole } from "../../middleware/authorize";
 import { churchOf, scopeToChurch } from "../../middleware/scopeToChurch";
 import { validate } from "../../middleware/validate";
-import { badRequest, conflict, notFound } from "../../lib/errors";
+import { badRequest, conflict, isUniqueViolation, notFound } from "../../lib/errors";
 import { param } from "../../lib/http";
-import { kobo } from "../../lib/money";
+import { kobo, nairaToKobo } from "../../lib/money";
 import { DENOMINATIONS } from "../../domain/offering";
 import {
   approveOffering,
@@ -45,32 +45,63 @@ function viewFor(req: Request): OfferingView {
   };
 }
 
+/*
+  Every money column is a Postgres `Int`, so one amount cannot exceed
+  2,147,483,647 kobo — ₦21,474,836.47. The regex used to cap nothing, so
+  {"transferAmount":"21474837"} validated, the insert overflowed INT4, the
+  transaction rolled back and the Treasurer got an unexplained 500 with no
+  field to correct. It is a field-level message now, which is what the entry
+  screen can render beside the input.
+
+  The digit bound and the ceiling are both needed: eight digits stop an
+  arbitrarily long string ever reaching the parser, and the ceiling is the real
+  limit, which no regex expresses. This is the same reopened ceiling as finding
+  F-13 — the fix there is `BigInt` or deriving the two stored totals, and until
+  that is decided this is a refusal rather than a failure.
+*/
+const MAX_AMOUNT_KOBO = 2_147_483_647;
+const TOO_LARGE = "The most one amount can hold is ₦21,474,836.47. Record the rest separately.";
+
+const withinColumnCeiling = (value: string) => Math.abs(nairaToKobo(value)) <= MAX_AMOUNT_KOBO;
+
 const amount = z
   .string()
-  .regex(/^\d+(\.\d{1,2})?$/, "Enter an amount like 3500 or 3500.00");
+  .regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 3500 or 3500.00")
+  .refine(withinColumnCeiling, TOO_LARGE);
 
 const signedAmount = z
   .string()
-  .regex(/^-?\d+(\.\d{1,2})?$/, "Enter an amount like 3500 or -3500");
+  .regex(/^-?\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 3500 or -3500")
+  .refine(withinColumnCeiling, TOO_LARGE);
 
 // --- history -------------------------------------------------------------
+
+/*
+  Named, because the handler reads it back rather than describing it a second
+  time in a cast. The cast that used to sit here said
+  `req.query as unknown as { take: number; skip: number }` — and
+  `as unknown as` is a claim tsc cannot check, so when the query branch of
+  `validate` turned out not to reach the handler at all, the compiler had
+  nothing to say and `take` arrived as the string "25".
+
+  Reading it back through the schema costs one no-op parse of three fields —
+  `validate` has already replaced `req.query` with this schema's output, and
+  parsing that output again returns it unchanged — and in exchange the types
+  are derived from the validator instead of asserted beside it. If the schema
+  changes, the handler changes with it or stops compiling.
+*/
+const listQuery = z.object({
+  status: z.enum(OfferingStatus).optional(),
+  take: z.coerce.number().int().min(1).max(100).default(25),
+  skip: z.coerce.number().int().min(0).default(0),
+});
 
 offeringsRouter.get(
   "/",
   canView,
-  validate({
-    query: z.object({
-      status: z.enum(OfferingStatus).optional(),
-      take: z.coerce.number().int().min(1).max(100).default(25),
-      skip: z.coerce.number().int().min(0).default(0),
-    }),
-  }),
+  validate({ query: listQuery }),
   async (req, res) => {
-    const { status, take, skip } = req.query as unknown as {
-      status?: OfferingStatus;
-      take: number;
-      skip: number;
-    };
+    const { status, take, skip } = listQuery.parse(req.query);
 
     const churchId = churchOf(req);
     const where = status ? { churchId, status } : { churchId };
@@ -110,19 +141,34 @@ offeringsRouter.post(
 
     // Scoped: a service in another church reads as missing, not forbidden.
     const service = await prisma.service.findFirst({ where: { id: serviceId, churchId } });
-    if (!service) throw notFound("That service");
+    if (!service) throw notFound();
 
     const existing = await prisma.offering.findFirst({ where: { serviceId, churchId } });
-    if (existing) {
-      throw conflict("An offering has already been started for this service.", {
-        offeringId: existing.id,
-      });
-    }
+    if (existing) throw alreadyStarted(existing.id);
 
-    const offering = await prisma.offering.create({
-      data: { churchId, serviceId, recordedById: req.user!.sub },
-      include: offeringInclude,
-    });
+    /*
+      The check above and the insert below are two statements, so two taps on a
+      slow connection both pass the check and the unique index on
+      (churchId, serviceId) refuses the second. Without this catch Prisma's
+      P2002 reaches errorHandler, which cannot classify it, and the Treasurer
+      gets "Something went wrong on our end" — in the one case the 409 above
+      was written for, and without the offeringId her client needs to open the
+      draft the first tap created.
+    */
+    const offering = await prisma.offering
+      .create({
+        data: { churchId, serviceId, recordedById: req.user!.sub },
+        include: offeringInclude,
+      })
+      .catch(async (error: unknown) => {
+        if (!isUniqueViolation(error, "serviceId")) throw error;
+
+        // Scoped, and it cannot be another church's row: the service was
+        // verified above and the index is on (churchId, serviceId).
+        const winner = await prisma.offering.findFirst({ where: { serviceId, churchId } });
+        if (!winner) throw error;
+        throw alreadyStarted(winner.id);
+      });
 
     res.status(201).json({ data: await presentOffering(offering, viewFor(req)) });
   },
@@ -166,26 +212,35 @@ offeringsRouter.post(
     const duplicate = offering.categories.some(
       (c) => c.name.toLowerCase() === name.toLowerCase(),
     );
-    if (duplicate) throw conflict(`${name} is already on this offering.`);
+    if (duplicate) throw alreadyOnThisOffering(name);
 
-    await prisma.$transaction(async (tx) => {
-      // The status above was read before this transaction opened. Re-checking
-      // it under the row lock is what stops this category landing on an
-      // offering finalized in between, where it would sit with no rate
-      // snapshot and set aside ₦0 for the rest of its life.
-      await assertStillDraft(tx, churchId, offering.id);
+    try {
+      await prisma.$transaction(async (tx) => {
+        // The status above was read before this transaction opened. Re-checking
+        // it under the row lock is what stops this category landing on an
+        // offering finalized in between, where it would sit with no rate
+        // snapshot and set aside ₦0 for the rest of its life.
+        await assertStillDraft(tx, churchId, offering.id);
 
-      await tx.offeringCategory.create({
-        data: {
-          churchId,
-          offeringId: offering.id,
-          name,
-          isCash,
-          transferAmountKobo: isCash ? null : kobo(transferAmount),
-          sortOrder: offering.categories.length,
-        },
+        await tx.offeringCategory.create({
+          data: {
+            churchId,
+            offeringId: offering.id,
+            name,
+            isCash,
+            transferAmountKobo: isCash ? null : kobo(transferAmount),
+            sortOrder: offering.categories.length,
+          },
+        });
       });
-    });
+    } catch (error) {
+      // Same race as the offering above: the in-memory check read categories
+      // fetched before the insert, so a double-tapped "Add category" leaves
+      // the unique index on (offeringId, name) to refuse the second. It is the
+      // duplicate this route already has copy for, not a server fault.
+      if (!isUniqueViolation(error, "name")) throw error;
+      throw alreadyOnThisOffering(name);
+    }
 
     res.status(201).json({ data: await presentOffering(await findOffering(offering.churchId, offering.id), viewFor(req)) });
   },
@@ -222,7 +277,7 @@ offeringsRouter.patch(
     assertEditable(offering);
 
     const category = offering.categories.find((c) => c.id === param(req, "categoryId"));
-    if (!category) throw notFound("That category");
+    if (!category) throw notFound();
 
     const { name, transferAmount, denominations } = req.body as {
       name?: string;
@@ -281,7 +336,7 @@ offeringsRouter.delete("/:id/categories/:categoryId", canEdit, async (req, res) 
   assertEditable(offering);
 
   const category = offering.categories.find((c) => c.id === param(req, "categoryId"));
-  if (!category) throw notFound("That category");
+  if (!category) throw notFound();
 
   await prisma.$transaction(async (tx) => {
     // Under the row lock, for the mirror of the PATCH case: a delete that
@@ -361,3 +416,20 @@ offeringsRouter.post(
     res.status(created ? 201 : 200).json({ data: await presentOffering(offering, viewFor(req)) });
   },
 );
+
+/*
+  The two duplicates this router answers, each written once.
+
+  Both are reachable two ways — the check that read a row a moment ago, and the
+  unique index that refuses the insert when two requests race past that check —
+  and the caller must not be able to tell which of the two refused, because
+  they are the same situation. `offeringId` is what lets the client open the
+  draft the winning tap created instead of stranding the Treasurer on an error.
+*/
+function alreadyStarted(offeringId: string) {
+  return conflict("An offering has already been started for this service.", { offeringId });
+}
+
+function alreadyOnThisOffering(name: string) {
+  return conflict(`${name} is already on this offering.`);
+}

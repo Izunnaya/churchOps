@@ -58,8 +58,14 @@ export type ErrorEnvelope = {
 
 // --- Shared fragments ----------------------------------------------------
 
-/// Everyone the server names on a record. Null wherever the account has since
-/// been removed — the relations are `onDelete: SetNull`.
+/*
+  Everyone the server names on a record. Null wherever the account has since
+  been removed: every actor column on an offering is nullable, so the record
+  outlives the account it names rather than disappearing with it. That covers
+  who recorded, finalized, approved or revised an offering, and equally the
+  author of an approval comment — a conversation survives the removal of the
+  person who started it. Render a null as "A removed account".
+*/
 export type PersonRef = { id: string; fullName: string };
 
 export type ServiceRef = {
@@ -138,7 +144,7 @@ export type OfferingRevision = {
 export type OfferingComment = {
   id: string;
   body: string;
-  author: PersonRef;
+  author: PersonRef | null;
   createdAt: string;
   readAt: string | null;
 };

@@ -1,17 +1,17 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
-import { Role, UserStatus } from "../../generated/prisma/enums";
+import { ChurchStatus, Role, UserStatus } from "../../generated/prisma/enums";
 import {
   generateRefreshToken,
   generateResetToken,
-  generateVerificationCode,
   hashPassword,
   refreshTokenExpiry,
   signAccessToken,
   verifyPassword,
 } from "../../lib/auth";
 import { badRequest, forbidden, notFound, unauthorized } from "../../lib/errors";
+import { composeFullName } from "../../lib/names";
 import { authenticate } from "../../middleware/authenticate";
 import { validate } from "../../middleware/validate";
 
@@ -25,11 +25,29 @@ const password = z
   .min(8, "Use at least 8 characters")
   .max(200);
 
+/// Everything the wire shape of a user needs, in one place, so every endpoint
+/// that returns an account returns the same thing. The name comes from the
+/// member record: `User` has no `fullName` of its own.
+const userForResponse = {
+  roles: true,
+  member: { select: { firstName: true, lastName: true } },
+} as const;
+
 async function issueSession(userId: string, userAgent?: string) {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    include: { roles: true },
+    include: { ...userForResponse, church: { select: { status: true } } },
   });
+
+  // The church, not only the account. `scopeToChurch` refuses a church that is
+  // not ACTIVE, but `/me` and `/change-password` do not go through it, so a
+  // Treasurer at a suspended church could otherwise sign in and keep rotating
+  // refresh tokens indefinitely. Refused here, in the one place every session
+  // is issued, with the same wording scoping already uses: it never says which
+  // of removed, suspended or closed, and never names the church.
+  if (user.church.status !== ChurchStatus.ACTIVE) {
+    throw forbidden("Your access has changed.");
+  }
 
   const refreshToken = generateRefreshToken();
   await prisma.session.create({
@@ -41,132 +59,64 @@ async function issueSession(userId: string, userAgent?: string) {
     },
   });
 
-  // BLOCKED ON A SCHEMA CHANGE, NOT A QUESTION. DEC-02 was decided on
-  // 2026-10-07 (CONVENTIONS section 6): one account belongs to exactly one
-  // church, and `User` carries a required `churchId`. What is missing is only
-  // that column and its migration, which the decision already authorises; the
-  // token needs the one church this session acts for and there is nothing to
-  // read it from yet, so this deliberately does not compile. Everything
-  // downstream of the token — the scoping middleware and every scoped query —
-  // is finished and waiting on this one value.
+  // The one church this session acts for, read from the account row and signed
+  // into the token so a client cannot choose it. DEC-02: an account belongs to
+  // exactly one church, so there is never a second candidate to pick between.
   const accessToken = signAccessToken({
     sub: user.id,
-    roles: user.roles.map((r) => r.role),
+    churchId: user.churchId,
+    roles: user.roles.map((role) => role.role),
     departmentIds: user.roles
-      .map((r) => r.departmentId)
+      .map((role) => role.departmentId)
       .filter((id): id is string => Boolean(id)),
   });
 
   return { accessToken, refreshToken, user };
 }
 
+/// The church is deliberately absent from the response. The client never needs
+/// it — every request is scoped from the session — and sending it invites
+/// someone to start passing it back.
 function presentUser(user: {
   id: string;
-  fullName: string;
   email: string;
   phone: string;
   username: string;
   status: UserStatus;
+  member: { firstName: string; lastName: string };
   roles: { role: Role; departmentId: string | null }[];
 }) {
   return {
     id: user.id,
-    fullName: user.fullName,
+    fullName: composeFullName(user.member.firstName, user.member.lastName),
     email: user.email,
     phone: user.phone,
     username: user.username,
     status: user.status,
-    roles: user.roles.map((r) => ({ role: r.role, departmentId: r.departmentId })),
+    roles: user.roles.map((role) => ({ role: role.role, departmentId: role.departmentId })),
   };
 }
 
 // --- signup cycle --------------------------------------------------------
 
-/// Only a department leader signs up. The Secretary, Treasurer and Pastor are
-/// seeded directly — there is one of each, so the brief gives them no screen.
-authRouter.post(
-  "/register",
-  validate({
-    body: z.object({
-      fullName: z.string().trim().min(1, "Enter your name"),
-      email: z.email("Enter a valid email address"),
-      phone: z.string().trim().min(7, "Enter your phone number"),
-      username: z.string().trim().min(3, "Use at least 3 characters"),
-      password,
-      departmentId: z.string().min(1, "Choose your department"),
-    }),
-  }),
-  async (req, res) => {
-    const body = req.body as {
-      fullName: string;
-      email: string;
-      phone: string;
-      username: string;
-      password: string;
-      departmentId: string;
-    };
+/*
+  There is no `/register`. Michael, 2026-10-19: an account is created by the
+  Secretary from an existing member record, because every user is a member of
+  the church first — otherwise someone who is not a member could hold the
+  office of Treasurer. CLAUDE.md defers self-service signup and names manual
+  provisioning as the current baseline, and Build Spec section 17 keeps
+  provisioning out of the application for now.
 
-    // One response, whatever happened. Email and username are unique across
-    // every church, so an answer that distinguishes "already exists" from
-    // "taken" from success tells an unauthenticated caller which addresses
-    // belong to staff at other churches. The department id is equally
-    // probe-able: it is a church-owned row being resolved from an
-    // unauthenticated body, so a differing answer confirms that a department
-    // exists in some church. Both are forbidden by Build Spec 16.6 and brief
-    // section 2 item 4.
-    //
-    // No id is returned either: a userId in the success body is itself the
-    // oracle, and the one thing that made this endpoint's outcome observable.
-    const accepted = {
-      message: "If those details can be registered, a verification code is on its way.",
-    };
+  That leaves no endpoint that creates an account. Recorded as a gap in
+  docs/REVIEW-FINDINGS.md, owned by Michael.
+*/
 
-    const clash = await prisma.user.findFirst({
-      where: { OR: [{ email: body.email }, { username: body.username }] },
-    });
-
-    // Resolving a department from client input is the wrong shape and survives
-    // only until DEC-01/DEC-02 give signup a church-scoped entry point. Until
-    // then it must at least not be a probe.
-    const department = await prisma.department.findUnique({
-      where: { id: body.departmentId },
-    });
-
-    if (clash || !department) {
-      res.status(202).json(accepted);
-      return;
-    }
-
-    const user = await prisma.user.create({
-      data: {
-        fullName: body.fullName,
-        email: body.email,
-        phone: body.phone,
-        username: body.username,
-        passwordHash: await hashPassword(body.password),
-        status: UserStatus.PENDING_VERIFICATION,
-        roles: {
-          create: { role: Role.DEPARTMENT_LEADER, departmentId: department.id },
-        },
-      },
-    });
-
-    const code = generateVerificationCode();
-    // Ten minutes, per Build Spec section 6. It was thirty.
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    await prisma.emailVerificationToken.create({
-      data: { userId: user.id, token: code, expiresAt },
-    });
-
-    // TODO: hand `code` to the mailer once outbound email is wired up. The code
-    // is never logged: several churches share one process, so anyone reading
-    // logs for church A would hold account-takeover credentials for church B.
-    console.log(`[dev] verification code issued for user ${user.id}`);
-
-    res.status(202).json(accepted);
-  },
-);
-
+/// Nothing issues an `EmailVerificationToken` any more — `/register` was the
+/// only writer — so this endpoint is reachable but unreachable in practice
+/// until provisioning exists and decides whether a Secretary-created account
+/// verifies its email at all. Left standing rather than deleted, because
+/// deleting it would also delete the attempt counter and the ten-minute expiry
+/// that Build Spec section 6 asks for, and they would have to be rewritten.
 authRouter.post(
   "/verify-email",
   validate({
@@ -186,15 +136,31 @@ authRouter.post(
     if (!user) throw wrongCode;
     const userId = user.id;
 
+    // A code only ever moves an account out of PENDING_VERIFICATION. Nothing
+    // issues one today, but if provisioning later hands a code to an account
+    // that is already ACTIVE, replaying it would demote a working Treasurer to
+    // PENDING_APPROVAL and lock her out. Answered like every other failure
+    // here, so it still discloses nothing about the address.
+    if (user.status !== UserStatus.PENDING_VERIFICATION) throw wrongCode;
+
     const token = await prisma.emailVerificationToken.findFirst({
       where: { userId, usedAt: null },
       orderBy: { createdAt: "desc" },
     });
     if (!token) throw wrongCode;
-    if (token.expiresAt < new Date()) throw badRequest("That code has expired. Ask for a new one.");
-    if (token.attempts >= MAX_VERIFY_ATTEMPTS) {
-      throw badRequest("Too many attempts. Ask for a new code.");
-    }
+
+    /*
+      Expiry and the attempt ceiling answer with `wrongCode` too (finding
+      F-26). Both branches are reachable only when the address resolves to an
+      account holding an unused token, so a distinct sentence here is a yes/no
+      oracle for "does this person have an account on this platform" — six
+      posts against another church's Pastor's email would change the reply on
+      the sixth. That is the brief's isolation item 4 and Build Spec 16.10, and
+      it outranks telling a genuine owner which of the two went wrong. She asks
+      for a new code either way, which is what the one message says.
+    */
+    if (token.expiresAt < new Date()) throw wrongCode;
+    if (token.attempts >= MAX_VERIFY_ATTEMPTS) throw wrongCode;
 
     // Counted, not just compared: a 6-digit code is 10^6 guesses otherwise.
     if (token.token !== code) {
@@ -211,8 +177,12 @@ authRouter.post(
         where: { id: token.id },
         data: { usedAt: new Date() },
       }),
-      prisma.user.update({
-        where: { id: userId },
+      // Conditional on the status as well as the id, so the check above cannot
+      // be raced: a second request that arrives after the first has already
+      // moved the account matches no row and changes nothing, rather than
+      // setting a live account back to PENDING_APPROVAL.
+      prisma.user.updateMany({
+        where: { id: userId, status: UserStatus.PENDING_VERIFICATION },
         data: { emailVerifiedAt: new Date(), status: UserStatus.PENDING_APPROVAL },
       }),
     ]);
@@ -242,7 +212,7 @@ authRouter.post(
 
     const user = await prisma.user.findUnique({
       where: { username },
-      include: { roles: true },
+      include: userForResponse,
     });
 
     // Same message either way, so the form cannot be used to discover usernames.
@@ -284,7 +254,7 @@ authRouter.post(
 
     const session = await prisma.session.findUnique({
       where: { refreshToken },
-      include: { user: { include: { roles: true } } },
+      include: { user: { include: userForResponse } },
     });
 
     if (!session || session.revokedAt || session.expiresAt < new Date()) {
@@ -389,9 +359,9 @@ authRouter.post(
 authRouter.get("/me", authenticate, async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user!.sub },
-    include: { roles: true },
+    include: userForResponse,
   });
-  if (!user) throw notFound("That account");
+  if (!user) throw notFound();
 
   res.json({ data: presentUser(user) });
 });
@@ -416,11 +386,26 @@ authRouter.post(
       throw badRequest("That is not your current password.");
     }
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await hashPassword(newPassword) },
-    });
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await hashPassword(newPassword) },
+      }),
+      // The same revocation /reset-password performs. Someone who changes her
+      // password because she thinks something is wrong has just taken the one
+      // action available to her; leaving the old sessions alive would keep a
+      // stolen refresh token working for its full thirty days. This signs out
+      // the device doing the changing too, which is the honest trade: there is
+      // nothing on the request that identifies which session it came from, and
+      // guessing wrong is the one that matters.
+      prisma.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
 
-    res.json({ message: "Your password has been changed." });
+    res.json({
+      message: "Your password has been changed. Please sign in again.",
+    });
   },
 );
