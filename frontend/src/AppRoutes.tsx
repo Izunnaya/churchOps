@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/layouts/layout";
 import OwnerLayout from "@/owner/OwnerLayout";
+import AddChurchPage from "@/owner/pages/AddChurchPage";
 import ChurchesPage from "@/owner/pages/ChurchesPage";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
@@ -61,6 +62,7 @@ const AppRoutes = () => {
       */}
       <Route path="/owner" element={<OwnerLayout />}>
         <Route index element={<ChurchesPage />} />
+        <Route path="churches/new" element={<AddChurchPage />} />
       </Route>
     </Routes>
   );
