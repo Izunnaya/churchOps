@@ -212,7 +212,7 @@
   --spacing-field: 54px; /* input height */
   --spacing-pill: 44px;
   --spacing-topbar: 76px;
-  --spacing-sidebar: 240px; /* 240 in the kit; the old spec said 248 */
+  --spacing-sidebar: 248px;
   --spacing-list-pane: 280px;
   --spacing-side-panel: 300px;
   --spacing-modal: 520px;

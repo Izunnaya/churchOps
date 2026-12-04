@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/layouts/layout";
+import OwnerLayout from "@/owner/OwnerLayout";
+import ChurchesPage from "@/owner/pages/ChurchesPage";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
 import SignInPage from "@/pages/SignInPage";
@@ -49,6 +51,16 @@ const AppRoutes = () => {
           path="/preview/offering-entry/:offeringId"
           element={<OfferingEntryPreviewPage />}
         />
+      </Route>
+
+      {/*
+        The platform owner. Its own shell, outside the church layout and
+        outside ProtectedRoute: the owner belongs to no church, so a church
+        session is the wrong thing to gate it with. Sign-in for this role is
+        a later slice; the screens run on invented data held in the browser.
+      */}
+      <Route path="/owner" element={<OwnerLayout />}>
+        <Route index element={<ChurchesPage />} />
       </Route>
     </Routes>
   );
