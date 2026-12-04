@@ -210,10 +210,30 @@ describe("the seed runs, and this file can see what it would write", () => {
   it("captured writes to each model the fixtures need", () => {
     const models = new Set(captured.writes.map((write) => write.model));
 
-    expect(models).toEqual(new Set(["church", "department", "member", "user", "userRole"]));
+    expect(models).toEqual(
+      new Set([
+        "church",
+        "department",
+        // The category list is also the bucket rate table, so without it an
+        // offering has nothing to be counted into and no rate to set aside at.
+        "incomeCategory",
+        "member",
+        // An offering keys on a service and there is no services endpoint yet
+        // (slice 2.1), so the seed is the only thing that can put one here.
+        "service",
+        "user",
+        "userRole",
+      ]),
+    );
     expect(writesTo("church").length).toBe(2);
     expect(writesTo("member").length).toBeGreaterThan(0);
     expect(writesTo("user").length).toBe(writesTo("member").length);
+
+    // The same names in both churches is the point: BUILD-PLAN 0.5 asks for
+    // deliberately confusable data, so a rate lookup that forgets its church
+    // finds a Tithe either way and looks like it worked.
+    expect(writesTo("incomeCategory").length).toBe(2 * 5);
+    expect(writesTo("service").length).toBe(2);
   });
 });
 
