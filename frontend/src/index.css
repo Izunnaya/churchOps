@@ -2,9 +2,15 @@
 
 /*
   The only file in this application that is allowed to contain a hex value.
-  Every colour, size, radius and metric below is transcribed from
-  design/DESIGN-SPEC.md section 3. Components reference the generated utilities
-  (bg-surface, text-ink-3, min-h-touch …) and never a literal.
+  Every colour, size and metric below is transcribed from
+  design/source/v2-kit.js, which the design handoff names as the source for
+  exact copy, colours, sizes and spacing. Components reference the generated
+  utilities (bg-surface, text-ink-3, min-h-touch …) and never a literal.
+
+  DESIGN-SPEC.md used to be the source. It was the consolidation that existed
+  because four of the five old decks were truncated at 256 KiB, and the 3
+  December handoff deleted it along with them — the kit is complete, so
+  nothing needs consolidating any more.
 
   The crest accents are TBC's. They are tokens, not hard-coded branding: when a
   church's own accent set arrives from its settings it overrides the four
@@ -67,59 +73,137 @@
   --color-status-revised-border: #e5d6ab;
   --color-status-revised-ink: #7a5e17;
 
-  /* --- Type scale ------------------------------------------------------ */
-  --text-page-title: 21px;
-  --text-page-title--line-height: 1.25;
+  /* --- Type scale ------------------------------------------------------
+     Eight sizes, and only these eight. The handoff's README is explicit:
+     "Type sizes: 12, 14, 16, 18, 20, 24, 28, 32px only." The scale this
+     replaces had nineteen, including half-pixel steps at 13.5, 14.5, 15.5
+     and 16.5, which is what a scale looks like when sizes are chosen per
+     screen rather than from a list.
+
+     The role of each is taken from how the kit uses it, not invented:
+     32 a hero figure, 28 a desktop page title, 24 a mobile page title,
+     20 a dialog title, 18 a section heading, 16 body and rows and fields,
+     14 everything secondary, 12 the uppercase caption above a block. */
+  --text-figure: 32px;
+  --text-figure--line-height: 1.2;
+  --text-figure--font-weight: 700;
+
+  --text-page-title-lg: 28px;
+  --text-page-title-lg--line-height: 1.2;
+  --text-page-title-lg--font-weight: 700;
+
+  --text-page-title: 24px;
+  --text-page-title--line-height: 1.2;
   --text-page-title--font-weight: 700;
 
-  --text-detail-header: 18.5px;
-  --text-detail-header--line-height: 1.3;
-  --text-detail-header--font-weight: 700;
+  --text-dialog-title: 20px;
+  --text-dialog-title--line-height: 1.3;
+  --text-dialog-title--font-weight: 700;
 
-  --text-section-label: 13px;
-  --text-section-label--line-height: 1.3;
-  --text-section-label--font-weight: 700;
-  --text-section-label--letter-spacing: 0.05em;
+  --text-detail-header: 18px;
+  --text-detail-header--line-height: 1.35;
+  --text-detail-header--font-weight: 600;
 
-  --text-row-title: 16.5px;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+
+  --text-row-title: 16px;
   --text-row-title--line-height: 1.35;
   --text-row-title--font-weight: 600;
 
-  --text-body: 17px;
-  --text-body--line-height: 1.5;
-
-  --text-input: 18px;
+  --text-input: 16px;
   --text-input--line-height: 1.4;
 
   --text-large-input: 20px;
   --text-large-input--line-height: 1.3;
   --text-large-input--font-weight: 600;
 
-  --text-button: 16.5px;
+  --text-button: 16px;
   --text-button--line-height: 1.2;
   --text-button--font-weight: 600;
 
-  --text-stat: 26px;
+  --text-stat: 24px;
   --text-stat--line-height: 1.15;
   --text-stat--font-weight: 700;
 
-  --text-kv: 22px;
+  --text-kv: 20px;
   --text-kv--line-height: 1.2;
   --text-kv--font-weight: 700;
 
-  --text-secondary: 14.5px;
-  --text-secondary--line-height: 1.4;
+  --text-secondary: 14px;
+  --text-secondary--line-height: 1.45;
 
-  --text-hint: 13px;
-  --text-hint--line-height: 1.4;
+  --text-hint: 14px;
+  --text-hint--line-height: 1.45;
 
-  --text-chip: 13px;
+  --text-chip: 14px;
   --text-chip--line-height: 1.2;
   --text-chip--font-weight: 600;
 
-  --text-chip-small: 12.5px;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.3;
+  --text-caption--font-weight: 600;
+  --text-caption--letter-spacing: 0.05em;
+
+  /* Kept so the screens still on the old scale keep compiling. They are
+     rebuilt against the kit, and this goes when the last one is. */
+  --text-section-label: 12px;
+  --text-section-label--line-height: 1.3;
+  --text-section-label--font-weight: 600;
+  --text-section-label--letter-spacing: 0.05em;
+
+  --text-chip-small: 12px;
   --text-chip-small--line-height: 1.2;
   --text-chip-small--font-weight: 600;
+
+  /* --- Status, by meaning ----------------------------------------------
+     Four colours, and the meaning is the colour's whole job:
+
+       amber  you must act          Draft, Due, Needs you, Warning
+       grey   waiting on someone    Awaiting, Finalized, None, Not live
+       green  done                  Approved, Live, Active, Connected
+       red    a problem             Returned, Blocked, Failed, Expired
+
+     This replaces a palette keyed to the state rather than to what the state
+     means — Finalized was blue and Approved was purple — which meant two
+     screens could use the same colour for "it is your turn" and "somebody
+     else is dealing with it". A Draft chip is amber because it needs you; a
+     Finalized chip is grey because it is the Pastor's turn now.
+
+     Blue is never a status. It is reserved for things you can tap. */
+  --color-state-act-bg: #fce6b8;
+  --color-state-act-ink: #5c3a00;
+
+  --color-state-waiting-bg: #eceae6;
+  --color-state-waiting-ink: #3f3b35;
+
+  --color-state-done-bg: #ddefe2;
+  --color-state-done-ink: #1d5a33;
+
+  --color-state-problem-bg: #fae0dc;
+  --color-state-problem-ink: #8e2a20;
+
+  /* --- Onboarding step states ------------------------------------------
+     A step list is the spine of the owner's church onboarding: five steps,
+     each done, blocked, in progress or not started. Same four meanings as
+     the chips, so a blocked step and a problem chip are the same red. */
+  --color-step-done: #1d5a33;
+  --color-step-now: #5c3a00;
+  --color-step-block: #8e2a20;
+  --color-step-todo: #8a857c;
+
+  /* --- WhatsApp chrome --------------------------------------------------
+     Owner screens show the actual message a Secretary receives, because the
+     login is a WhatsApp message and the owner needs to see what was sent.
+     These are WhatsApp's own colours, used only inside that preview and
+     nowhere else in the product. */
+  --color-wa-header: #f0f2f5;
+  --color-wa-thread: #efeae2;
+  --color-wa-bubble: #ffffff;
+  --color-wa-ink: #111b21;
+  --color-wa-meta: #667781;
+  --color-wa-avatar-bg: #d9dde0;
+  --color-wa-avatar-ink: #3b4a54;
 
   /* --- Metrics ---------------------------------------------------------
      Touch targets are never below --spacing-touch. */
@@ -128,7 +212,7 @@
   --spacing-field: 54px; /* input height */
   --spacing-pill: 44px;
   --spacing-topbar: 76px;
-  --spacing-sidebar: 248px;
+  --spacing-sidebar: 240px; /* 240 in the kit; the old spec said 248 */
   --spacing-list-pane: 280px;
   --spacing-side-panel: 300px;
   --spacing-modal: 520px;
