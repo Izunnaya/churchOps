@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/layouts/layout";
 import OwnerLayout from "@/owner/OwnerLayout";
 import AddChurchPage from "@/owner/pages/AddChurchPage";
+import ChurchDetailPage from "@/owner/pages/ChurchDetailPage";
 import ChurchesPage from "@/owner/pages/ChurchesPage";
 import ConnectWhatsAppPage from "@/owner/pages/ConnectWhatsAppPage";
 import LoginSentPage from "@/owner/pages/LoginSentPage";
@@ -65,6 +66,7 @@ const AppRoutes = () => {
       <Route path="/owner" element={<OwnerLayout />}>
         <Route index element={<ChurchesPage />} />
         <Route path="churches/new" element={<AddChurchPage />} />
+        <Route path="churches/:churchId" element={<ChurchDetailPage />} />
         <Route path="churches/:churchId/connect" element={<ConnectWhatsAppPage />} />
         <Route path="churches/:churchId/login-sent" element={<LoginSentPage />} />
       </Route>
