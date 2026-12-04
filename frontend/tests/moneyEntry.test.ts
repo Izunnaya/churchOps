@@ -9,10 +9,15 @@
     `categoryCashTotal`, for every input, including the ones the doc comment
     does not mention: zero, fractional and negative quantities.
   - `koboToAmountInput` is documented as producing "the plain naira string a
-    request carries", which "feeds an input and then the server's
-    /^\d+(\.\d{1,2})?$/". So the requirement is two things at once: the output
-    satisfies that regex, and it round-trips through the server's
+    request carries", which feeds an input and then the server's unsigned
+    `amount` validator. So the requirement is two things at once: the output
+    satisfies that validator, and it round-trips through the server's
     `nairaToKobo` back to the kobo it started from.
+
+  The amount contract itself is checked in both halves, because the server has
+  two: the regex, and the refinement that refuses anything above what an `Int`
+  column holds. A frontend that checks only the first enables Save on a figure
+  the server will refuse — finding F-29.
 
   Both server modules are imported directly. No server process is involved.
 */
@@ -20,7 +25,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NAIRA_AMOUNT, denominationLineKobo, koboToAmountInput } from "../src/lib/money";
+import {
+  AMOUNT_FORMAT_MESSAGE,
+  AMOUNT_TOO_LARGE_MESSAGE,
+  MAX_AMOUNT_KOBO,
+  NAIRA_AMOUNT,
+  SIGNED_AMOUNT_FORMAT_MESSAGE,
+  SIGNED_NAIRA_AMOUNT,
+  amountProblem,
+  denominationLineKobo,
+  koboToAmountInput,
+  signedAmountProblem,
+} from "../src/lib/money";
 import { categoryCashTotal, DENOMINATIONS } from "../../server/src/domain/offering";
 import { kobo as koboOnServer, nairaToKobo } from "../../server/src/lib/money";
 
@@ -35,9 +51,20 @@ const INT_CEILING_KOBO = 2_147_483_647;
 */
 const UNSIGNED_AMOUNT = NAIRA_AMOUNT;
 
-/// The second validator in offerings.router.ts (line 54), for a revision delta,
-/// which is the only request field allowed to be negative.
-const SIGNED_AMOUNT = /^-?\d+(\.\d{1,2})?$/;
+/// The signed validator, for a revision delta, which is the only request field
+/// allowed to be negative. Also imported rather than retyped, for the same
+/// reason: a retyped copy is what drifted.
+const SIGNED_AMOUNT = SIGNED_NAIRA_AMOUNT;
+
+/*
+  The router, read rather than imported: its validators are closed over by
+  `validate()` and are not exported, so there is no handle on them. See the
+  note at the end of this file for what would make these checks behavioural.
+*/
+const routerSource = readFileSync(
+  resolve(__dirname, "..", "..", "server", "src", "modules", "offerings", "offerings.router.ts"),
+  "utf8",
+);
 
 describe("the one shared NAIRA_AMOUNT is still the server's rule", () => {
   /*
@@ -49,10 +76,6 @@ describe("the one shared NAIRA_AMOUNT is still the server's rule", () => {
     Read from the server's source rather than retyped here, so this fails if
     either side is edited.
   */
-  const routerSource = readFileSync(
-    resolve(__dirname, "..", "..", "server", "src", "modules", "offerings", "offerings.router.ts"),
-    "utf8",
-  );
 
   it("appears verbatim in offerings.router.ts", () => {
     expect(routerSource).toContain(NAIRA_AMOUNT.source);
@@ -290,5 +313,77 @@ describe("fractional kobo into koboToAmountInput", () => {
     expect(koboToAmountInput(100)).toBe("1");
     expect(koboToAmountInput(101)).toBe("1.01");
     expect(koboToAmountInput(-100)).toBe("-1");
+  });
+});
+
+describe("amountProblem is the whole rule, not just the shape", () => {
+  /*
+    The regex and the ceiling are two separate checks and the field needs both.
+    Eight digits of naira reach 99,999,999 — about four times what an INT4 kobo
+    column holds — so a figure can match NAIRA_AMOUNT perfectly and still be
+    refused by the server. That gap is finding F-29: the client held only the
+    shape, enabled Save, sent, and the server refused. These assert the client
+    now answers the same question the server does.
+  */
+  it("passes an amount a request may carry", () => {
+    expect(amountProblem("3500")).toBeNull();
+    expect(amountProblem("3500.00")).toBeNull();
+    expect(amountProblem("0.01")).toBeNull();
+    expect(amountProblem(" 3500 ")).toBeNull();
+  });
+
+  it("names the shape when what was typed is not a figure", () => {
+    // Every one of these threw inside the server's validator before F-28 was
+    // fixed, and answered 500. They are what people actually type: a figure
+    // copied off the counting sheet with its comma, a naira sign, a cleared
+    // field.
+    for (const typed of ["3,500", "\u20a63500", "", "five thousand", "3.500,00", "-100"]) {
+      expect(amountProblem(typed)).toBe(AMOUNT_FORMAT_MESSAGE);
+    }
+  });
+
+  it("names the ceiling for a figure that is shaped right but too large", () => {
+    expect(amountProblem("21474836.47")).toBeNull();
+    expect(amountProblem("21474836.48")).toBe(AMOUNT_TOO_LARGE_MESSAGE);
+    expect(amountProblem("21474837")).toBe(AMOUNT_TOO_LARGE_MESSAGE);
+    expect(amountProblem("99999999")).toBe(AMOUNT_TOO_LARGE_MESSAGE);
+  });
+
+  it("agrees with the server's own arithmetic at the boundary", () => {
+    // Not a second opinion about the limit — the same conversion the server
+    // uses, imported from it, checked against the client's constant.
+    expect(nairaToKobo("21474836.47")).toBe(MAX_AMOUNT_KOBO);
+    expect(nairaToKobo("21474836.48")).toBeGreaterThan(MAX_AMOUNT_KOBO);
+  });
+
+  it("the message a field shows carries the figure, not the kobo count", () => {
+    expect(AMOUNT_TOO_LARGE_MESSAGE).toContain("21,474,836.47");
+    expect(AMOUNT_TOO_LARGE_MESSAGE).not.toContain("2147483647");
+  });
+});
+
+describe("signedAmountProblem allows a correction to take money off", () => {
+  /*
+    A revision delta is the one request field allowed to be negative, because a
+    recount that found less has to be recordable without fabricating a positive
+    somewhere else. DEC-05 stands as built on exactly that reasoning.
+  */
+  it("accepts a negative delta the unsigned rule refuses", () => {
+    expect(signedAmountProblem("-12000")).toBeNull();
+    expect(signedAmountProblem("-0.50")).toBeNull();
+    expect(amountProblem("-12000")).toBe(AMOUNT_FORMAT_MESSAGE);
+  });
+
+  it("applies the same ceiling in both directions", () => {
+    expect(signedAmountProblem("-21474836.47")).toBeNull();
+    expect(signedAmountProblem("-21474836.48")).toBe(AMOUNT_TOO_LARGE_MESSAGE);
+    expect(signedAmountProblem("21474837")).toBe(AMOUNT_TOO_LARGE_MESSAGE);
+  });
+
+  it("names its own shape, which permits the sign", () => {
+    expect(signedAmountProblem("3,500")).toBe(SIGNED_AMOUNT_FORMAT_MESSAGE);
+    expect(signedAmountProblem("--100")).toBe(SIGNED_AMOUNT_FORMAT_MESSAGE);
+    expect(SIGNED_NAIRA_AMOUNT.test("-3500")).toBe(true);
+    expect(NAIRA_AMOUNT.test("-3500")).toBe(false);
   });
 });

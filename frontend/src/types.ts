@@ -190,15 +190,21 @@ export type AddOfferingCategoryRequest = {
   /// Defaults to true on the server. A cash category's total comes from its
   /// note counts; a transfer category must carry transferAmount instead.
   isCash?: boolean;
-  /// A naira amount as typed, matching the server's /^\d+(\.\d{1,2})?$/ —
-  /// "3500" or "3500.00". Unsigned.
+  /*
+    A naira amount as typed — "3500" or "3500.00". Unsigned, at most eight
+    digits of naira, and never above a single amount's ceiling of
+    ₦21,474,836.47, which is what the column holds. `amountProblem` in
+    lib/money.ts is the one place that answers whether a typed figure passes;
+    the server checks the same two things again and owns the verdict.
+  */
   transferAmount?: string;
 };
 
 export type UpdateOfferingCategoryRequest = {
   name?: string;
-  /// A naira amount as typed, matching the server's /^\d+(\.\d{1,2})?$/ —
-  /// "3500" or "3500.00". Unsigned. Rejected by the server on a cash category.
+  /// As on AddOfferingCategoryRequest: unsigned, at most eight digits of naira
+  /// and at most ₦21,474,836.47, checked by `amountProblem` in lib/money.ts.
+  /// Rejected by the server on a cash category.
   transferAmount?: string;
   /*
     Replaced wholesale for the category. Rejected on a transfer category.
@@ -221,8 +227,9 @@ export type RecordRevisionRequest = {
     so an explicit null is refused with a 400.
   */
   categoryName?: string;
-  /// A signed naira amount as typed, matching /^-?\d+(\.\d{1,2})?$/ — a
-  /// correction can take money off as well as add it.
+  /// A signed naira amount as typed — a correction can take money off as well
+  /// as add it. Same eight-digit bound and same ₦21,474,836.47 ceiling,
+  /// checked by `signedAmountProblem` in lib/money.ts.
   deltaAmount: string;
   /*
     Required, and a UUID. It belongs to the correction, not to the attempt: the
