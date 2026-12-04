@@ -1,5 +1,5 @@
 import { PrismaClient, type Church } from "../src/generated/prisma/client";
-import { Role, Sex, UserStatus } from "../src/generated/prisma/enums";
+import { Role, ServiceKind, Sex, UserStatus } from "../src/generated/prisma/enums";
 import { hashPassword } from "../src/lib/auth";
 
 const prisma = new PrismaClient();
@@ -57,6 +57,47 @@ const declaredSlugs = churches.map((church) => church.slug);
 /// The same three in both churches, because a department id that resolves in
 /// the wrong congregation is exactly the mistake the isolation suite hunts for.
 const departmentNames = ["Choir", "Ushering", "Media"];
+
+/// The income categories an offering is counted into, and the rate each one
+/// sets aside to the bucket account.
+///
+/// The same five names exist in both churches, which BUILD-PLAN 0.5 asks for:
+/// a rate lookup that forgets its church finds a Tithe either way and looks
+/// like it worked. Matching names across churches is coincidence, not sharing
+/// (Build Spec 16.1).
+///
+/// `Worship Offering` deliberately carries no rate. A category with no rate
+/// and a category whose rate was missed look identical on the entry screen
+/// today — that is finding F-02a — so the seed has to contain the honest case
+/// or nobody developing against it ever sees the ambiguity.
+type SeedCategory = {
+  name: string;
+  isCashByDefault: boolean;
+  bucketRatePercent: string | null;
+};
+
+const incomeCategories: SeedCategory[] = [
+  { name: "Tithe", isCashByDefault: true, bucketRatePercent: "10.00" },
+  { name: "Worship Offering", isCashByDefault: true, bucketRatePercent: null },
+  { name: "Missionary Offering", isCashByDefault: true, bucketRatePercent: "40.00" },
+  { name: "Sunday School Offering", isCashByDefault: true, bucketRatePercent: "30.00" },
+  { name: "Seed Faith", isCashByDefault: false, bucketRatePercent: "10.00" },
+];
+
+/// One Sunday in each church, on the same date and under the same name, so a
+/// service read that forgets its church also looks like it worked.
+///
+/// An offering keys on a service and nothing else (Build Spec section 3), so
+/// without this row there is no offering to create and the entry screen has
+/// nothing real to open. There is no services endpoint yet — that is slice
+/// 2.1 — so the seed is the only thing that can put one here.
+const seedServices = [
+  { suffix: "sunday-first", name: "First service", kind: ServiceKind.SUNDAY_FIRST },
+] as const;
+
+/// A fixed Sunday rather than a date computed from today, so two runs a week
+/// apart produce the same row and the upsert stays an update.
+const seedServiceDate = new Date("2026-10-11T00:00:00.000Z");
 
 /// Invented people. The same five names exist in both churches, so a read that
 /// forgets its church finds a Grace Adeyemi either way and looks like it
@@ -190,6 +231,46 @@ async function main() {
         });
       }
 
+      // Keyed on (churchId, name), the same constraint the API enforces, so a
+      // re-run updates the rate in place rather than colliding.
+      for (const [categoryIndex, category] of incomeCategories.entries()) {
+        const create = {
+          id: seedId(church.slug, `category-${categoryIndex}`),
+          churchId,
+          name: category.name,
+          isCashByDefault: category.isCashByDefault,
+          bucketRatePercent: category.bucketRatePercent,
+          sortOrder: categoryIndex,
+        };
+
+        await tx.incomeCategory.upsert({
+          where: { churchId_name: { churchId, name: category.name } },
+          // The rate is the point of re-running: edit the list above and the
+          // next seed moves it. Everything else about the row stays put.
+          update: {
+            isCashByDefault: category.isCashByDefault,
+            bucketRatePercent: category.bucketRatePercent,
+            sortOrder: categoryIndex,
+          },
+          create,
+        });
+      }
+
+      for (const service of seedServices) {
+        const id = seedId(church.slug, service.suffix);
+        await tx.service.upsert({
+          where: { id },
+          update: {},
+          create: {
+            id,
+            churchId,
+            name: service.name,
+            kind: service.kind,
+            heldOn: seedServiceDate,
+          },
+        });
+      }
+
       for (const [personIndex, person] of people.entries()) {
         // Member first. The account's foreign key is the composite
         // (churchId, memberId), so a member has to exist in this church before
@@ -292,7 +373,8 @@ async function main() {
 
   const total = await prisma.church.count();
   console.log(
-    `${total} churches, each with ${departmentNames.length} departments and ` +
+    `${total} churches, each with ${departmentNames.length} departments, ` +
+      `${incomeCategories.length} income categories, ${seedServices.length} service and ` +
       `${people.length} members holding one account apiece.`,
   );
 }
