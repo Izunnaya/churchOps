@@ -24,6 +24,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { MAX_AMOUNT_KOBO, NAIRA_AMOUNT, SIGNED_NAIRA_AMOUNT } from "@/lib/money";
+
 const offeringsRouterSource = readFileSync(
   new URL("../../server/src/modules/offerings/offerings.router.ts", import.meta.url),
   "utf8",
@@ -34,9 +36,25 @@ const incomeCategoriesRouterSource = readFileSync(
   "utf8",
 );
 
+/*
+  Comments are stripped before anything is searched.
+
+  Without that, this helper found `take: number; skip: number` inside the
+  comment at the top of the list handler — prose explaining the cast that the
+  Express 5 query bug used to need — nineteen lines before the real schema, and
+  returned that instead. Finding F-30: the comment documenting a bug was what
+  broke the test asserting the bug was fixed. Searching code only also means a
+  future comment that happens to quote a field name cannot shadow its validator.
+*/
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
+}
+
 /// The whole validator expression for one field, however many lines it spans,
 /// up to the comma that ends it at the same nesting depth.
-function validatorFor(source: string, field: string): string {
+function validatorFor(rawSource: string, field: string): string {
+  const source = withoutComments(rawSource);
+
   // A field is either spelled out inline (`take: z.coerce...`) or points at a
   // shared validator defined above (`deltaAmount: signedAmount`).
   const match = new RegExp(String.raw`\b${field}:\s*(z\b|[A-Za-z_]\w*\b)`).exec(source);
@@ -91,15 +109,35 @@ describe("IncomeCategory bucketRatePercent is nullish, which is the asymmetry", 
 });
 
 describe("the money and percentage formats the client types promise", () => {
-  it("an unsigned amount is the regex AddOfferingCategoryRequest documents", () => {
-    expect(offeringsRouterSource).toContain(String.raw`.regex(/^\d+(\.\d{1,2})?$/`);
+  /*
+    These compare the client's own constants against the server's source rather
+    than spelling a literal out a third time. A hardcoded copy here is what let
+    the two sides drift apart once already (finding F-29): the server gained an
+    eight-digit bound and a kobo ceiling, the client kept `/^\d+(\.\d{1,2})?$/`,
+    and the form went on enabling Save for a figure the server would refuse. A
+    test that holds its own copy of the rule cannot catch that — it just agrees
+    with whichever side it was copied from.
+
+    The server passes its shape to `amountField(shape, message)` now, not to
+    `.regex(...)`, because the two checks had to become one `superRefine` so the
+    ceiling check is never handed a string the shape check has already rejected.
+  */
+  it("the unsigned amount shape the client enforces is the server's", () => {
+    expect(offeringsRouterSource).toContain(`amountField(/${NAIRA_AMOUNT.source}/`);
   });
 
   it("a revision delta is signed, because a correction can take money off", () => {
-    expect(offeringsRouterSource).toContain(String.raw`.regex(/^-?\d+(\.\d{1,2})?$/`);
+    expect(offeringsRouterSource).toContain(`amountField(/${SIGNED_NAIRA_AMOUNT.source}/`);
 
     const validator = validatorFor(offeringsRouterSource, "deltaAmount");
     expect(validator).toContain("signedAmount");
+  });
+
+  it("the ceiling the client refuses above is the column's, and the server's", () => {
+    // 2_147_483_647 kobo is INT4's maximum, which is the real limit on one
+    // amount. Neither side chose it, so neither side may quietly change it.
+    expect(MAX_AMOUNT_KOBO).toBe(2_147_483_647);
+    expect(offeringsRouterSource).toContain("MAX_AMOUNT_KOBO = 2_147_483_647");
   });
 
   it("a rate is a percentage as written, not kobo", () => {
@@ -117,13 +155,26 @@ describe("the idempotency key the revision endpoint requires", () => {
 });
 
 describe("the list query the client types mirror", () => {
+  /*
+    The bounds, not one exact spelling. This asserted the whole expression as a
+    string and broke when the fields gained human messages — zod's own wording
+    ("Too small: expected number to be >=1") is developer text and CLAUDE.md
+    allows no raw error to reach a user, so the messages had to be added and
+    this had to stop pinning their absence. The four facts below are what the
+    name of this case actually claims.
+  */
   it("bounds take to 1-100 and defaults it to 25, and defaults skip to 0", () => {
-    expect(validatorFor(offeringsRouterSource, "take")).toBe(
-      "take: z.coerce.number().int().min(1).max(100).default(25)",
-    );
-    expect(validatorFor(offeringsRouterSource, "skip")).toBe(
-      "skip: z.coerce.number().int().min(0).default(0)",
-    );
+    const take = validatorFor(offeringsRouterSource, "take");
+    expect(take).toContain("z.coerce");
+    expect(take).toContain(".min(1");
+    expect(take).toContain(".max(100");
+    expect(take).toContain(".default(25)");
+
+    const skip = validatorFor(offeringsRouterSource, "skip");
+    expect(skip).toContain("z.coerce");
+    expect(skip).toContain(".min(0");
+    expect(skip).toContain(".default(0)");
+    expect(skip).not.toContain(".max(");
   });
 });
 

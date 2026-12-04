@@ -58,21 +58,47 @@ function viewFor(req: Request): OfferingView {
   limit, which no regex expresses. This is the same reopened ceiling as finding
   F-13 — the fix there is `BigInt` or deriving the two stored totals, and until
   that is decided this is a refusal rather than a failure.
+
+  The two checks are one `superRefine` and not `.regex().refine()`, because a
+  string schema in zod 4 runs every check rather than stopping at the first
+  failure, so the ceiling check was handed the input the regex had just
+  rejected — and `nairaToKobo` throws on anything that is not an amount.
+  `safeParse` does not catch a throw inside a check, so "3,500" off a counting
+  sheet reached `errorHandler` as a raw error and the Treasurer was told the
+  server had broken and invited to retry. Finding F-28.
+
+  The ordering is the guard: `nairaToKobo` is reached only after the shape
+  regex has matched, and its own accepted shape is a superset of both regexes
+  here, so it cannot throw from this schema. `nairaToKobo` keeps throwing on
+  purpose — it is the money path, where a value that is not an amount must
+  never be quietly read as zero.
+
+  Nothing here decides the money representation reopened by F-13 /
+  CONVENTIONS section 6. Whether the two stored total columns become `BigInt`
+  or stop being stored, this stays a field-level refusal; only
+  `MAX_AMOUNT_KOBO` would move.
 */
 const MAX_AMOUNT_KOBO = 2_147_483_647;
 const TOO_LARGE = "The most one amount can hold is ₦21,474,836.47. Record the rest separately.";
 
-const withinColumnCeiling = (value: string) => Math.abs(nairaToKobo(value)) <= MAX_AMOUNT_KOBO;
+/// One field, one message: the shape first, and the ceiling only once the
+/// shape is known to be readable.
+function amountField(shape: RegExp, shapeMessage: string) {
+  return z.string(shapeMessage).superRefine((value, context) => {
+    if (!shape.test(value)) {
+      context.addIssue({ code: "custom", message: shapeMessage });
+      return;
+    }
 
-const amount = z
-  .string()
-  .regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 3500 or 3500.00")
-  .refine(withinColumnCeiling, TOO_LARGE);
+    if (Math.abs(nairaToKobo(value)) > MAX_AMOUNT_KOBO) {
+      context.addIssue({ code: "custom", message: TOO_LARGE });
+    }
+  });
+}
 
-const signedAmount = z
-  .string()
-  .regex(/^-?\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 3500 or -3500")
-  .refine(withinColumnCeiling, TOO_LARGE);
+const amount = amountField(/^\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 3500 or 3500.00");
+
+const signedAmount = amountField(/^-?\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 3500 or -3500");
 
 // --- history -------------------------------------------------------------
 
@@ -90,10 +116,21 @@ const signedAmount = z
   are derived from the validator instead of asserted beside it. If the schema
   changes, the handler changes with it or stops compiling.
 */
+const TAKE_RANGE = "Ask for between 1 and 100 offerings at a time.";
+const SKIP_RANGE = "Skip a whole number of offerings, or none.";
+
+/// The messages are written out because zod's own are developer wording
+/// ("Too small: expected number to be >=1") and CLAUDE.md allows no raw error
+/// to reach a user, even on three fields a screen never renders.
 const listQuery = z.object({
-  status: z.enum(OfferingStatus).optional(),
-  take: z.coerce.number().int().min(1).max(100).default(25),
-  skip: z.coerce.number().int().min(0).default(0),
+  status: z.enum(OfferingStatus, "Choose a status from the list.").optional(),
+  take: z.coerce
+    .number(TAKE_RANGE)
+    .int(TAKE_RANGE)
+    .min(1, TAKE_RANGE)
+    .max(100, TAKE_RANGE)
+    .default(25),
+  skip: z.coerce.number(SKIP_RANGE).int(SKIP_RANGE).min(0, SKIP_RANGE).default(0),
 });
 
 offeringsRouter.get(
