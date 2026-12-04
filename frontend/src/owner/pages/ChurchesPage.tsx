@@ -34,13 +34,28 @@ const initials = (name: string): string =>
     .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
 
-/// What a row says under the name: for a church being set up, where it has
-/// got to; for a live one, how big it is and which number it sends from.
+/*
+  What a row says under the name.
+
+  Never a repeat of its chip. The chip carries where a church has got to —
+  "Step 1 of 5", "Stuck 4 days" — so this carries which step that is, which is
+  the thing the chip cannot fit. Saying "Step 1 of 5" in both is how a row
+  ends up twice as tall and no more use.
+*/
 const subtitle = (church: Church): string => {
   if (church.status === "onboarding") {
-    const { currentNumber, total, blockedStep } = stepProgress(church);
-    const where = `Step ${currentNumber} of ${total}`;
-    return blockedStep ? `${where} · ${blockedStep.title}` : where;
+    const { blockedStep, currentNumber } = stepProgress(church);
+    const step = blockedStep ?? church.steps[currentNumber - 1];
+    return step ? step.title : "Not started";
+  }
+
+  /*
+    A live church with nobody in it is not an empty church — it is one whose
+    Secretary has not opened her login yet, which is a different thing and the
+    one the owner can do something about. "0 users" reads as broken.
+  */
+  if (church.userCount === 0) {
+    return `Secretary not signed in yet · WhatsApp ${church.whatsapp.number}`;
   }
 
   const users = `${church.userCount} ${church.userCount === 1 ? "user" : "users"}`;
