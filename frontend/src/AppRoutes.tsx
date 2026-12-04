@@ -1,5 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/layouts/layout";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import HomePage from "@/pages/HomePage";
+import SignInPage from "@/pages/SignInPage";
 import OfferingEntryPage from "@/pages/OfferingEntryPage";
 import OfferingEntryPreviewPage from "@/pages/OfferingEntryPreviewPage";
 import ThemeCheckPage from "@/pages/ThemeCheckPage";
@@ -9,20 +12,35 @@ import ThemeCheckPage from "@/pages/ThemeCheckPage";
 
   Offering Entry takes an offering id because an offering belongs to a service
   that already exists; nothing here creates one. Offering History (TRE-003) is
-  the screen that lists them and links in, and until it exists this route is
-  reachable only by typing the address. The theme check stays at the root as
-  the proof the tokens load, and goes when the history screen takes its place.
+  the screen that lists them and links in. Until it exists the Treasurer's home
+  lists them instead, so the route is reachable without typing an address.
 
-  Sign-in and the protected routes arrive with slice 1.4a. No catch-all is
-  declared yet: the unavailable page (state U1) is its own frame, H04, and
+  The root is now the signed-in home; the theme check moved to /theme and goes
+  when the history screen takes its place. No catch-all is declared yet: the
+  unavailable page (state U1) is its own frame, H04 in v1 and N3 in v2, and
   inventing it here would be inventing copy for a state nobody has designed.
 */
 const AppRoutes = () => {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<ThemeCheckPage />} />
-        <Route path="/offerings/:offeringId" element={<OfferingEntryPage />} />
+        {/*
+          Sign-in sits inside the layout but outside the gate: it is the one
+          screen a signed-out person is meant to reach. Everything under
+          ProtectedRoute waits for the server to say who the caller is.
+        */}
+        <Route path="/sign-in" element={<SignInPage />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/offerings/:offeringId" element={<OfferingEntryPage />} />
+        </Route>
+
+        {/*
+          The theme check and the design preview are development screens with
+          no church data in them, so they stay reachable without a session.
+        */}
+        <Route path="/theme" element={<ThemeCheckPage />} />
         <Route
           path="/preview/offering-entry"
           element={<Navigate to="/preview/offering-entry/preview-offering" replace />}

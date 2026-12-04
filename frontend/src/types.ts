@@ -282,3 +282,39 @@ export type UpdateIncomeCategoryRequest = {
   active?: boolean;
   sortOrder?: number;
 };
+
+/*
+  --- the session ---------------------------------------------------------
+
+  Typed against server/src/modules/auth/auth.router.ts. `churchId` is
+  deliberately absent: the server never sends it and no request may carry it.
+  The caller's church comes from the signed session, server-side, on every
+  request (Build Spec 16.2), so a client that held one could only ever be
+  wrong or ignored.
+*/
+export type SignInRequest = {
+  username: string;
+  password: string;
+};
+
+export type RoleGrant = {
+  role: Role;
+  /// Set only for a Department Leader, naming the department they lead.
+  departmentId: string | null;
+};
+
+export type SignedInUser = {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  username: string;
+  status: "ACTIVE" | "PENDING_APPROVAL" | "DISABLED";
+  roles: RoleGrant[];
+};
+
+export type SignInResult = {
+  accessToken: string;
+  refreshToken: string;
+  user: SignedInUser;
+};

@@ -14,6 +14,7 @@ import {
   useGetOffering,
   useUpdateOfferingCategory,
 } from "@/api/OfferingApi";
+import { formatLongDate } from "@/lib/dates";
 import { getDisplayMessage } from "@/lib/api-client";
 
 /*
@@ -29,16 +30,6 @@ import { getDisplayMessage } from "@/lib/api-client";
   recorded — finalized figures are revised, never overwritten. Recording the
   correction itself is its own screen and is not built here.
 */
-
-/// A date in full words. Used for the service date and for when a correction
-/// was recorded, which are different dates and only share a format.
-const formatLongDate = (isoDate: string): string =>
-  new Date(isoDate).toLocaleDateString("en-NG", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 
 /// "Tithe", "Tithe and Seed Faith", "Tithe, Seed Faith and Welfare".
 const joinNames = (names: string[]): string =>

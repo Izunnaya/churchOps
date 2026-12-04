@@ -26,6 +26,7 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
   resource-shaped and plural, so these follow them. Michael settles the spelling
   when 3.2 lands; it changes these two lines and nothing else.
 */
+export const AUTH_PATH = "/api/auth";
 export const OFFERINGS_PATH = "/api/offerings";
 export const INCOME_CATEGORIES_PATH = "/api/income-categories";
 
