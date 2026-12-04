@@ -3,6 +3,8 @@ import Layout from "@/layouts/layout";
 import OwnerLayout from "@/owner/OwnerLayout";
 import AddChurchPage from "@/owner/pages/AddChurchPage";
 import ChurchesPage from "@/owner/pages/ChurchesPage";
+import ConnectWhatsAppPage from "@/owner/pages/ConnectWhatsAppPage";
+import LoginSentPage from "@/owner/pages/LoginSentPage";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
 import SignInPage from "@/pages/SignInPage";
@@ -63,6 +65,8 @@ const AppRoutes = () => {
       <Route path="/owner" element={<OwnerLayout />}>
         <Route index element={<ChurchesPage />} />
         <Route path="churches/new" element={<AddChurchPage />} />
+        <Route path="churches/:churchId/connect" element={<ConnectWhatsAppPage />} />
+        <Route path="churches/:churchId/login-sent" element={<LoginSentPage />} />
       </Route>
     </Routes>
   );
