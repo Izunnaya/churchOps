@@ -15,7 +15,7 @@
 
 import { Fragment } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Layers, MessageSquare, Moon, type LucideIcon, RotateCcw, Sun } from "lucide-react";
+import { Church, Layers, MessageSquare, Moon, type LucideIcon, RotateCcw, Sun } from "lucide-react";
 import { Bell } from "lucide-react";
 import { platformHasProblem, resetOwnerState, unreadNotificationCount, useOwnerState } from "@/owner/store";
 import { useOwnerTheme } from "@/owner/theme";
@@ -46,7 +46,7 @@ const OwnerLayout = () => {
   const [theme, toggleTheme] = useOwnerTheme();
 
   const items: NavItem[] = [
-    { to: "/owner", label: "Churches", icon: Layers },
+    { to: "/owner", label: "Churches", icon: Church },
     {
       to: "/owner/whatsapp",
       label: "WhatsApp health",
