@@ -18,12 +18,15 @@ const ChurchAvatar = ({ name, logoUrl, size = 36 }: Props) => {
 
   if (logoUrl) {
     return (
-      <img
-        src={logoUrl}
-        alt=""
-        className="flex-none rounded-full object-cover"
+      <span
         style={style}
-      />
+        className="flex flex-none items-center justify-center overflow-hidden rounded-full bg-owner-avatar-bg"
+      >
+        {/* object-contain, not cover: a square logo cropped to a circle
+            loses whatever sits in its corners, and a crest's points
+            usually reach close to them. */}
+        <img src={logoUrl} alt="" className="size-full object-contain p-1" />
+      </span>
     );
   }
 
