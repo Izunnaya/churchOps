@@ -1,114 +1,239 @@
 /*
-  O5 — WhatsApp health.
+  O5 — WhatsApp health, and O5a, the same screen filtered to one church via
+  ?church=.
 
-  Every church sends from its own number and pays Meta for its own messages,
-  so there is no single pipe to watch. One church's card can expire while the
-  rest are fine, and nobody at that church will notice: the failure is
-  silent, in a system they did not set up, on an account they rarely log
-  into. The owner is the only person positioned to see it, which the kit says
-  outright — "This is where you spot problems first."
+  Each church sends from its own number and pays Meta for its own messages,
+  so there is no single pipe to watch. One church's card can expire while
+  the rest are fine, and nobody at that church will notice — the owner is
+  the only person positioned to see it. The totals at the top are the
+  platform's; "By church" is where a problem actually lives, which is why a
+  church with one is listed before the healthy ones rather than wherever
+  its name happens to sort.
 
-  The totals at the top are the platform's; the table underneath is where the
-  problem actually lives. A 98% delivery rate across three churches can be one
-  church at 100% and another at 60%, which is why the per-church row carries
-  its own verdict rather than inheriting the average.
+  Delivered + retrying + failed always equals sent, by construction in the
+  store rather than by three numbers happening to agree.
 */
 
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { X } from "lucide-react";
 import Chip from "@/owner/components/Chip";
-import { churchHealthChip, healthTotals, useOwnerState } from "@/owner/store";
+import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
+import {
+  FAILURE_REASON_COPY,
+  cardExpiryEmailContent,
+  churchHealthTotals,
+  findChurch,
+  formatCardExpiry,
+  healthTotals,
+  healthyLiveChurches,
+  liveChurchesWithProblem,
+  onboardingChurches,
+  sendReminder,
+  useOwnerState,
+} from "@/owner/store";
+import { useState } from "react";
+import type { Church, FailureReason } from "@/owner/types";
+
+const periodLabel = (): string => {
+  const now = new Date();
+  const month = new Intl.DateTimeFormat("en-NG", { month: "short" }).format(now);
+  return `1–${now.getDate()} ${month}`;
+};
+
+const Figure = ({ label, value, note }: { label: string; value: React.ReactNode; note?: React.ReactNode }) => (
+  <div className="min-w-0 flex-1">
+    <p className="text-owner-ink-3 text-secondary">{label}</p>
+    <p className="mt-0.5 text-owner-ink text-owner-stat">{value}</p>
+    {note ? <p className="mt-0.5 text-owner-ink-3 text-secondary">{note}</p> : null}
+  </div>
+);
+
+const FailedRow = ({ church, label, recipientRole, maskedNumber, reason, occurredAt }: {
+  church: Church;
+  label: string;
+  recipientRole: string;
+  maskedNumber: string;
+  reason: FailureReason;
+  occurredAt: string;
+}) => {
+  const copy = FAILURE_REASON_COPY[reason];
+  const time = new Intl.DateTimeFormat("en-NG", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(occurredAt));
+
+  return (
+    <div className="flex flex-wrap items-start gap-6 border-b border-owner-line py-5 last:border-b-0">
+      <div className="min-w-50 flex-1">
+        <div className="text-owner-ink text-body font-semibold">
+          {label} · {recipientRole}
+        </div>
+        <p className="mt-0.5 text-owner-ink-3 text-secondary">
+          {church.name} · {maskedNumber} · {time}
+        </p>
+      </div>
+      <div className="max-w-70 flex-none">
+        <Chip tone="problem" label={copy.label} />
+        <p className="mt-2 text-owner-ink-3 text-secondary">{copy.fix}</p>
+      </div>
+    </div>
+  );
+};
 
 const WhatsAppHealthPage = () => {
   const state = useOwnerState();
+  const [params, setParams] = useSearchParams();
+  const [emailChurch, setEmailChurch] = useState<Church | null>(null);
+
+  const filterChurchId = params.get("church");
+  const filterChurch = findChurch(state, filterChurchId ?? undefined);
+
+  if (filterChurch) {
+    const totals = churchHealthTotals(filterChurch);
+    return (
+      <div>
+        <h1 className="text-owner-ink text-owner-page-title">WhatsApp health</h1>
+        <p className="mt-1.5 text-owner-ink-3 text-body">
+          {filterChurch.whatsapp.number} · {periodLabel()}
+        </p>
+
+        <div className="mt-5 flex items-center gap-3">
+          <span className="inline-flex h-owner-chip items-center gap-2 rounded-owner-chip bg-owner-avatar-bg pl-3 pr-1 text-owner-ink-2 text-chip">
+            Church: {filterChurch.name}
+            <button
+              type="button"
+              aria-label="Clear filter"
+              onClick={() => setParams({})}
+              className="flex size-6 items-center justify-center"
+            >
+              <X aria-hidden size={14} />
+            </button>
+          </span>
+          <Link to="/owner/whatsapp" className="text-owner-accent-blue text-secondary font-semibold">
+            Show all churches
+          </Link>
+        </div>
+
+        <div className="mt-8 grid grid-cols-2 gap-6 border-y border-owner-line py-6 sm:grid-cols-4">
+          <Figure label="Sent" value={totals.sent} note="This month" />
+          <Figure label="Delivered" value={totals.delivered} note={totals.deliveredPercent === null ? "—" : `${totals.deliveredPercent}%`} />
+          <Figure label="Retrying" value={totals.retrying} note="Within the hour" />
+          <Figure label="Failed" value={totals.failed} note="Below" />
+        </div>
+
+        <section className="mt-9">
+          <div className="border-b border-owner-line pb-3">
+            <h2 className="text-owner-ink text-detail-header">Failed this month</h2>
+            <p className="mt-1 text-owner-ink-3 text-secondary">The person still sees it in the app.</p>
+          </div>
+          {filterChurch.failedMessages.length === 0 ? (
+            <p className="py-5 text-owner-ink-3 text-body">Nothing failed this month.</p>
+          ) : (
+            filterChurch.failedMessages.map((message) => (
+              <FailedRow key={message.id} church={filterChurch} {...message} />
+            ))
+          )}
+        </section>
+      </div>
+    );
+  }
+
   const totals = healthTotals(state);
+  const problemChurches = liveChurchesWithProblem(state);
+  const healthyChurches = healthyLiveChurches(state);
+  const notLiveCount = onboardingChurches(state).length;
 
   return (
     <div>
-      <h1 className="text-page-title text-ink">WhatsApp health</h1>
-      <p className="mt-1 max-w-2xl text-secondary text-ink-3">
-        Each church sends from its own number. This is where you spot problems first.
+      <h1 className="text-owner-ink text-owner-page-title">WhatsApp health</h1>
+      <p className="mt-1.5 text-owner-ink-3 text-body">
+        Each church sends from its own number · {periodLabel()}
       </p>
 
-      <div className="mt-7 flex flex-wrap gap-6 border-y border-line-2 py-5">
-        <div className="min-w-0 flex-1">
-          <p className="text-secondary text-ink-3">Sent this month</p>
-          <p className="mt-0.5 text-stat tabular-nums text-ink">{totals.sent}</p>
-          <p className="mt-0.5 text-secondary text-ink-3">all churches</p>
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-secondary text-ink-3">Delivered</p>
-          <p className="mt-0.5 text-stat tabular-nums text-ink">{totals.delivered}</p>
-          <p className="mt-0.5 text-secondary text-ink-3">
-            {/*
-              No messages is no answer, not a 0% failure. A month that has not
-              started yet should not read as a platform that is broken.
-            */}
-            {totals.deliveredPercent === null ? "nothing sent yet" : `${totals.deliveredPercent}%`}
-          </p>
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-secondary text-ink-3">Failed, retrying</p>
-          <p className="mt-0.5 text-stat tabular-nums text-ink">{totals.failed}</p>
-        </div>
+      <div className="mt-8 grid grid-cols-2 gap-6 border-y border-owner-line py-6 sm:grid-cols-4">
+        <Figure label="Sent" value={totals.sent} note={`${problemChurches.length + healthyChurches.length} live churches`} />
+        <Figure label="Delivered" value={totals.delivered} note={totals.deliveredPercent === null ? "—" : `${totals.deliveredPercent}%`} />
+        <Figure label="Retrying" value={totals.retrying} note="Within the hour" />
+        <Figure
+          label="Failed"
+          value={totals.failed}
+          note={
+            <Link to="/owner/whatsapp/failed" className="font-semibold text-owner-accent-blue">
+              See why ›
+            </Link>
+          }
+        />
       </div>
 
-      <div className="mt-9 gap-12 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div>
-          {/* A table on a wide screen, a list of rows on a phone. */}
-          <div className="hidden grid-cols-[minmax(0,1fr)_150px_150px] gap-4 border-b border-line-4 pb-2 sm:grid">
-            {["Church", "Number", "Status"].map((heading) => (
-              <p key={heading} className="text-caption uppercase text-ink-4">
-                {heading}
-              </p>
-            ))}
-          </div>
+      <section>
+        <div className="border-b border-owner-line pb-3">
+          <h2 className="text-owner-ink text-detail-header">By church</h2>
+          <p className="mt-1 text-owner-ink-3 text-secondary">Problems first</p>
+        </div>
 
-          <ul>
-            {state.churches.map((church) => {
-              const chip = churchHealthChip(church);
-              return (
-                <li key={church.id} className="border-b border-line-2">
-                  <Link
-                    to={`/owner/churches/${church.id}`}
-                    className="flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-1 py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_150px_150px]"
-                  >
-                    <span className="w-full text-row-title text-ink sm:w-auto">{church.name}</span>
-                    <span className="text-secondary tabular-nums text-ink-2">
-                      {church.whatsapp.number}
-                    </span>
-                    <span>
-                      <Chip tone={chip.tone} label={chip.label} />
-                    </span>
+        {[...problemChurches, ...healthyChurches].map((church) => {
+          const churchTotals = churchHealthTotals(church);
+          const hasProblem = problemChurches.includes(church);
+          return (
+            <div key={church.id} className="flex flex-wrap items-center gap-6 border-b border-owner-line py-5">
+              <div className="min-w-50 flex-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link to={`/owner/churches/${church.id}`} className="text-owner-ink text-body font-semibold">
+                    {church.name}
                   </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+                  {hasProblem ? (
+                    <>
+                      <Chip tone="act" label={`Card expires ${formatCardExpiry(church)}`} />
+                      <button
+                        type="button"
+                        onClick={() => setEmailChurch(church)}
+                        className="text-owner-accent-blue text-secondary font-semibold"
+                      >
+                        Email contact
+                      </button>
+                    </>
+                  ) : (
+                    <Chip tone="done" label="Healthy" />
+                  )}
+                </div>
+                <p className="mt-1 text-owner-ink-3 text-secondary">{church.whatsapp.number}</p>
+              </div>
+              <div className="flex gap-6 text-right">
+                <Figure label="Sent" value={churchTotals.sent} />
+                <Figure label="Delivered" value={churchTotals.delivered} />
+                <Figure label="Retrying" value={churchTotals.retrying} />
+                <Figure label="Failed" value={churchTotals.failed} />
+              </div>
+            </div>
+          );
+        })}
 
-        <aside className="mt-8 lg:mt-0">
-          <p className="rounded-xl bg-neutral-bg p-4 text-secondary text-ink-2">
-            If a message fails, it is retried and still appears in the person&rsquo;s in-app
-            Notifications.
+        {notLiveCount > 0 ? (
+          <p className="mt-4 text-owner-ink-3 text-secondary">
+            {notLiveCount} church{notLiveCount === 1 ? "" : "es"} not live yet.{" "}
+            <Link to="/owner" className="font-semibold text-owner-accent-blue">
+              See onboarding
+            </Link>
           </p>
+        ) : null}
+      </section>
 
-          <div className="mt-5 rounded-xl bg-sunken p-5">
-            <h2 className="text-caption uppercase text-ink-4">Message templates</h2>
-            <dl className="mt-2">
-              <div className="flex justify-between gap-3 py-1.5">
-                <dt className="text-secondary text-ink-3">Templates</dt>
-                <dd className="text-secondary tabular-nums text-ink">7</dd>
-              </div>
-              <div className="flex justify-between gap-3 py-1.5">
-                <dt className="flex-none text-secondary text-ink-3">Copied to each church</dt>
-                <dd className="min-w-0 text-right text-secondary text-ink">
-                  Automatically, when connected
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </aside>
-      </div>
+      {emailChurch ? (
+        <EmailPreviewDialog
+          title={`Email ${emailChurch.shortName} about the card?`}
+          to={`${emailChurch.metaAdminContact.fullName} · ${emailChurch.metaAdminContact.email}`}
+          {...cardExpiryEmailContent(emailChurch)}
+          confirmLabel="Send email"
+          onCancel={() => setEmailChurch(null)}
+          onConfirm={() => {
+            sendReminder(emailChurch.id, "card-expiry");
+            setEmailChurch(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 };
