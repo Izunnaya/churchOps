@@ -15,9 +15,10 @@
 
 import { Fragment } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Layers, MessageSquare, type LucideIcon, RotateCcw } from "lucide-react";
+import { Layers, MessageSquare, Moon, type LucideIcon, RotateCcw, Sun } from "lucide-react";
 import { Bell } from "lucide-react";
 import { platformHasProblem, resetOwnerState, unreadNotificationCount, useOwnerState } from "@/owner/store";
+import { useOwnerTheme } from "@/owner/theme";
 
 const LIST_ROUTES = new Set(["/owner", "/owner/whatsapp", "/owner/notifications"]);
 
@@ -42,6 +43,7 @@ const OwnerLayout = () => {
   const showTabBar = LIST_ROUTES.has(location.pathname);
   const hasProblem = platformHasProblem(state);
   const unread = unreadNotificationCount(state);
+  const [theme, toggleTheme] = useOwnerTheme();
 
   const items: NavItem[] = [
     { to: "/owner", label: "Churches", icon: Layers },
@@ -76,10 +78,20 @@ const OwnerLayout = () => {
           ))}
         </nav>
 
-        <div className="mt-auto px-2.5 text-owner-ink-3 text-secondary">
-          Signed in as
-          <br />
-          <span className="font-semibold text-owner-ink">Platform owner</span>
+        <div className="mt-auto flex items-center justify-between gap-2 px-2.5">
+          <div className="text-owner-ink-3 text-secondary">
+            Signed in as
+            <br />
+            <span className="font-semibold text-owner-ink">Platform owner</span>
+          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex size-9 flex-none items-center justify-center rounded-full text-owner-ink-3 hover:bg-owner-avatar-bg"
+          >
+            {theme === "dark" ? <Sun aria-hidden size={17} /> : <Moon aria-hidden size={17} />}
+          </button>
         </div>
 
         {/*
@@ -106,7 +118,14 @@ const OwnerLayout = () => {
               <span className="font-semibold text-owner-ink">Church Operations</span>
             </Link>
           </Fragment>
-          <span className="text-owner-ink-3 text-secondary">Platform owner</span>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex size-9 flex-none items-center justify-center rounded-full text-owner-ink-3"
+          >
+            {theme === "dark" ? <Sun aria-hidden size={17} /> : <Moon aria-hidden size={17} />}
+          </button>
         </header>
 
         <main className="mx-auto w-full max-w-220 flex-1 px-4 py-8 md:px-16 md:py-12">
