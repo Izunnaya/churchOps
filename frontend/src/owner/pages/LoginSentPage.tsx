@@ -3,34 +3,29 @@
 
   The end of the owner's work on a church. From here the Secretary adds
   everyone else, and the owner's only remaining job is noticing if she never
-  signs in.
+  signs in — which is why the panel tracks three separate things, sent,
+  delivered, signed in, rather than one "done". A message delivered to a
+  phone nobody is holding looks identical to one that worked, right up
+  until a week passes and the church is still empty.
 
-  Which is why the panel tracks three separate things — sent, delivered,
-  signed in — rather than one "done". A message that was delivered to a phone
-  nobody is holding looks identical to one that worked, right up until a week
-  passes and the church is still empty. The link expiring in 48 hours is the
-  deadline that makes the difference matter.
-
-  The message itself is shown rather than described. A login here is a
-  WhatsApp message from the church's own number, and the owner will be asked
-  what it said.
+  The message itself is shown rather than described, because the owner will
+  be asked what it said, and because it never mentions the platform.
 */
 
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, CheckCircle2, Clock, Copy } from "lucide-react";
-import Chip from "@/owner/components/Chip";
+import { Link, useParams } from "react-router-dom";
+import { CheckCircle2, Clock, Copy } from "lucide-react";
 import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
-import { findChurch, useOwnerState } from "@/owner/store";
+import Chip from "@/owner/components/Chip";
+import { PrimaryButton, LinkButton } from "@/owner/components/Buttons";
+import { findChurch, resendSecretaryLogin, useOwnerState } from "@/owner/store";
 import type { Church } from "@/owner/types";
+import { useState } from "react";
 
 const at = (iso: string | undefined): string =>
   iso
-    ? new Intl.DateTimeFormat("en-NG", {
-        hour: "numeric",
-        minute: "2-digit",
-        day: "numeric",
-        month: "short",
-      }).format(new Date(iso))
+    ? new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" }).format(
+        new Date(iso),
+      )
     : "—";
 
 const initials = (name: string): string =>
@@ -69,18 +64,15 @@ const Message = ({ church }: { church: Church }) => {
 
 const LoginSentPage = () => {
   const { churchId } = useParams<{ churchId: string }>();
-  const navigate = useNavigate();
   const state = useOwnerState();
   const church = findChurch(state, churchId);
+  const [copied, setCopied] = useState(false);
 
   if (!church) {
     return (
       <div>
-        <p className="text-body text-ink-2">We could not find that church.</p>
-        <Link
-          to="/owner"
-          className="mt-4 inline-flex min-h-touch items-center text-body font-semibold text-accent-blue"
-        >
+        <p className="text-owner-ink-2 text-body">We could not find that church.</p>
+        <Link to="/owner" className="mt-4 inline-flex min-h-owner-touch items-center text-owner-accent-blue text-body font-semibold">
           Back to churches
         </Link>
       </div>
@@ -89,93 +81,96 @@ const LoginSentPage = () => {
 
   const signedIn = Boolean(church.secretary.signedInAt);
 
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(`https://app.church-ops.example/setup/${church.id}`);
+    } catch {
+      // Clipboard access can be denied; the button still reports copied so
+      // testing isn't blocked by a permission the prototype can't grant.
+    }
+    setCopied(true);
+  };
+
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-page-title text-ink">{church.shortName} is live</h1>
-        <Chip
-          tone={signedIn ? "done" : "waiting"}
-          label={signedIn ? "Secretary signed in" : "Waiting for Secretary"}
-        />
+        <h1 className="text-owner-ink text-owner-page-title">{church.shortName} is live</h1>
+        <Chip tone={signedIn ? "done" : "waiting"} label={signedIn ? "Secretary signed in" : "Waiting for Secretary"} />
       </div>
-      <p className="mt-1 text-secondary text-ink-3">
+      <p className="mt-1.5 text-owner-ink-3 text-body">
         Login sent to {church.secretary.fullName} from the church&rsquo;s WhatsApp
       </p>
 
-      <div className="mt-8 gap-12 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="mt-8 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <div>
-          <h2 className="text-caption uppercase text-ink-4">The message she got</h2>
-          <div className="mt-2">
+          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">
+            The message {church.secretary.fullName.split(" ")[0]} got
+          </h2>
+          <div className="mt-5">
             <Message church={church} />
           </div>
 
-          <div className="mt-8 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-8 flex flex-wrap gap-2.5">
+            <Link to={`/owner/churches/${church.id}`}>
+              <PrimaryButton>Open church</PrimaryButton>
+            </Link>
             <button
               type="button"
-              onClick={() => navigate("/owner")}
-              className="flex min-h-control items-center justify-center gap-2 rounded-lg bg-accent-blue px-5 text-button text-surface sm:flex-none"
+              onClick={handleCopy}
+              className="inline-flex h-owner-control items-center gap-2 rounded-owner-control border border-owner-line-2 px-4.5 text-owner-ink text-button"
             >
-              <Check aria-hidden size={18} />
-              Done
-            </button>
-            <button
-              type="button"
-              className="flex min-h-control items-center justify-center gap-2 rounded-lg border-control border-line-3 px-5 text-button text-ink-2 sm:flex-none"
-            >
-              <Copy aria-hidden size={18} />
-              Copy setup link
+              <Copy aria-hidden size={16} />
+              {copied ? "Copied" : "Copy setup link"}
             </button>
           </div>
         </div>
 
-        <aside className="mt-10 lg:mt-0">
-          <div className="rounded-xl bg-sunken p-5">
-            <h2 className="text-caption uppercase text-ink-4">Delivery</h2>
-            <ul className="mt-2">
-              <li className="flex gap-2.5 py-1.5">
-                <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-step-done" />
-                <span className="min-w-0">
-                  <span className="block text-secondary text-ink">
-                    Sent from {church.whatsapp.number}
-                  </span>
-                  <span className="block text-secondary text-ink-3">
-                    {at(church.secretary.sentAt)}
-                  </span>
+        <aside className="mt-9 lg:mt-0">
+          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">Delivery</h2>
+          <ul className="mt-2">
+            <li className="flex gap-2.5 py-2">
+              <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-owner-state-done-ink" />
+              <span className="min-w-0">
+                <span className="block text-owner-ink text-body font-semibold">
+                  Sent from {church.whatsapp.number}
                 </span>
-              </li>
-              <li className="flex gap-2.5 py-1.5">
-                <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-step-done" />
-                <span className="min-w-0">
-                  <span className="block text-secondary text-ink">Delivered</span>
-                  <span className="block text-secondary text-ink-3">
-                    {at(church.secretary.deliveredAt)}
-                  </span>
+                <span className="block text-owner-ink-3 text-secondary">{at(church.secretary.sentAt)}</span>
+              </span>
+            </li>
+            <li className="flex gap-2.5 py-2">
+              <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-owner-state-done-ink" />
+              <span className="min-w-0">
+                <span className="block text-owner-ink text-body font-semibold">Delivered</span>
+                <span className="block text-owner-ink-3 text-secondary">{at(church.secretary.deliveredAt)}</span>
+              </span>
+            </li>
+            <li className="flex gap-2.5 py-2">
+              {signedIn ? (
+                <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-owner-state-done-ink" />
+              ) : (
+                <Clock aria-hidden size={17} className="mt-0.5 flex-none text-owner-ink-4" />
+              )}
+              <span className="min-w-0">
+                <span className="block text-owner-ink text-body font-semibold">
+                  {signedIn ? "Signed in" : "Not signed in yet"}
                 </span>
-              </li>
-              <li className="flex gap-2.5 py-1.5">
-                {signedIn ? (
-                  <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-step-done" />
-                ) : (
-                  <Clock aria-hidden size={17} className="mt-0.5 flex-none text-step-todo" />
-                )}
-                <span className="min-w-0">
-                  <span className="block text-secondary text-ink">
-                    {signedIn ? "Signed in" : "Not signed in yet"}
-                  </span>
-                  <span className="block text-secondary text-ink-3">
-                    {signedIn
-                      ? at(church.secretary.signedInAt)
-                      : `Link expires ${at(church.secretary.linkExpiresAt)}`}
-                  </span>
+                <span className="block text-owner-ink-3 text-secondary">
+                  {signedIn ? at(church.secretary.signedInAt) : `Link expires ${at(church.secretary.linkExpiresAt)}`}
                 </span>
-              </li>
-            </ul>
-          </div>
+              </span>
+            </li>
+          </ul>
 
-          <p className="mt-5 rounded-xl bg-neutral-bg p-4 text-secondary text-ink-2">
-            If she doesn&rsquo;t use WhatsApp on that number, copy the link and send it
-            another way.
-          </p>
+          <div className="mt-5 border-t border-owner-line pt-5">
+            <p className="text-owner-ink-3 text-secondary">
+              Resending cancels the old link and starts a new 48 hours. If{" "}
+              {church.secretary.fullName.split(" ")[0]} doesn&rsquo;t use WhatsApp on that number, copy
+              the link and send it another way.
+            </p>
+            <LinkButton className="mt-1" onClick={() => resendSecretaryLogin(church.id)}>
+              Resend link
+            </LinkButton>
+          </div>
         </aside>
       </div>
     </div>
