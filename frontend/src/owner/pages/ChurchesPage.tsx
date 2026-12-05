@@ -12,9 +12,10 @@
 */
 
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import Chip from "@/owner/components/Chip";
+import ChurchAvatar from "@/owner/components/ChurchAvatar";
 import ProgressBar from "@/owner/components/ProgressBar";
 import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
@@ -32,19 +33,6 @@ import {
   useOwnerState,
 } from "@/owner/store";
 import type { Church, OnboardingStepId } from "@/owner/types";
-
-const SKIP_WORDS = new Set(["the", "st", "st.", "of", "and"]);
-
-/// Two letters from a church's name, for the row's avatar. Skips small
-/// connecting words so "Christ the Good Shepherd" reads as "CG", not the
-/// "the" that happens to come first.
-const initials = (name: string): string =>
-  name
-    .split(/[\s,]+/)
-    .filter((word) => word && !SKIP_WORDS.has(word.toLowerCase()))
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
 
 const lastReminderLabel = (church: Church): string | null => {
   const last = church.reminders[church.reminders.length - 1];
@@ -72,39 +60,70 @@ const onboardingSubtitle = (church: Church): string => {
   return parts.join(" · ");
 };
 
+/*
+  The whole row opens the church — not just the chevron at its end. A row is
+  a `<div>` with its own click and Enter/Space handling rather than a real
+  `<a>`, because the action button inside it (Remind, Email contact) needs
+  to sit in the same row on a wide screen without nesting one clickable
+  element inside another.
+
+  On a phone there's no room for the action beside the row, so it drops to
+  its own line below, indented under the avatar, and needs no such handling
+  of its own — it's a plain sibling link, not nested in anything.
+*/
 const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church: Church) => void }) => {
   const chip = attentionChip(church);
   const onboarding = church.status === "onboarding";
+  const navigate = useNavigate();
+  const href = onboarding ? `/owner/churches/${church.id}/connect` : `/owner/churches/${church.id}`;
+  const actionLabel = onboarding ? "Remind" : "Email contact";
 
   return (
-    <li className="flex flex-wrap items-center gap-4 border-b border-owner-line py-5 last:border-b-0">
-      <span className="flex size-9 flex-none items-center justify-center rounded-full bg-owner-avatar-bg text-secondary font-semibold text-owner-avatar-ink">
-        {initials(church.name)}
-      </span>
+    <li className="border-b border-owner-line py-5 last:border-b-0">
+      <div
+        role="link"
+        tabIndex={0}
+        aria-label={`Open ${church.shortName}`}
+        onClick={() => navigate(href)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") navigate(href);
+        }}
+        className="flex cursor-pointer items-start gap-3.5 sm:items-center"
+      >
+        <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
 
-      <div className="min-w-0 flex-1">
-        <div className="text-row-title text-owner-ink">{church.name}</div>
-        <p className="mt-0.5 text-owner-ink-3 text-secondary">
-          {onboarding
-            ? onboardingSubtitle(church)
-            : "Live · messages stop if the card on Meta runs out"}
-        </p>
-        {onboarding ? <ProgressBar steps={church.steps} /> : null}
+        <div className="min-w-0 flex-1">
+          <div className="text-row-title text-owner-ink">{church.name}</div>
+          <p className="mt-0.5 text-owner-ink-3 text-secondary">
+            {onboarding
+              ? onboardingSubtitle(church)
+              : "Live · messages stop if the card on Meta runs out"}
+          </p>
+          {onboarding ? <ProgressBar steps={church.steps} /> : null}
+          <div className="mt-2.5 sm:hidden">
+            <Chip tone={chip.tone} label={chip.label} />
+          </div>
+        </div>
+
+        <div className="hidden flex-none items-center gap-3 sm:flex">
+          <Chip tone={chip.tone} label={chip.label} />
+          <SecondaryButton
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemind(church);
+            }}
+          >
+            {actionLabel}
+          </SecondaryButton>
+          <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
+        </div>
       </div>
 
-      <Chip tone={chip.tone} label={chip.label} />
-
-      <SecondaryButton onClick={() => onRemind(church)}>
-        {onboarding ? "Remind" : "Email contact"}
-      </SecondaryButton>
-
-      <Link
-        to={onboarding ? `/owner/churches/${church.id}/connect` : `/owner/churches/${church.id}`}
-        aria-label={`Open ${church.shortName}`}
-        className="flex p-1 text-owner-ink-5"
-      >
-        <ChevronRight aria-hidden size={18} />
-      </Link>
+      <div className="mt-3 pl-12.5 sm:hidden">
+        <button type="button" onClick={() => onRemind(church)} className="text-owner-accent-blue text-button">
+          {actionLabel}
+        </button>
+      </div>
     </li>
   );
 };
@@ -118,10 +137,8 @@ const LiveRow = ({ church }: { church: Church }) => {
 
   return (
     <li className="border-b border-owner-line last:border-b-0">
-      <Link to={`/owner/churches/${church.id}`} className="flex min-h-18 items-center gap-4 py-5">
-        <span className="flex size-9 flex-none items-center justify-center rounded-full bg-owner-avatar-bg text-secondary font-semibold text-owner-avatar-ink">
-          {initials(church.name)}
-        </span>
+      <Link to={`/owner/churches/${church.id}`} className="flex items-center gap-3.5 py-5">
+        <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
         <div className="min-w-0 flex-1">
           <div className="text-row-title text-owner-ink">{church.name}</div>
           <p className="mt-0.5 text-owner-ink-3 text-secondary">
@@ -174,31 +191,31 @@ const ChurchesPage = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-5">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-owner-ink text-owner-page-title">Churches</h1>
+          <h1 className="text-owner-ink owner-page-title">Churches</h1>
           <p className="mt-1.5 text-owner-ink-3 text-body">{churchesSummary(state)}</p>
         </div>
 
-        <div className="flex flex-none items-center gap-2.5">
-          <label className="flex h-owner-control w-60 items-center gap-2 rounded-owner-control border border-owner-line-2 px-3.5 text-owner-ink-3">
-            <Search aria-hidden size={17} />
-            <input
-              aria-label="Search churches"
-              placeholder="Search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-body text-owner-ink outline-none placeholder:text-owner-placeholder"
-            />
-          </label>
-          <Link to="/owner/churches/new">
-            <PrimaryButton>
-              <Plus aria-hidden size={17} strokeWidth={2.2} />
-              Add church
-            </PrimaryButton>
-          </Link>
-        </div>
+        <Link to="/owner/churches/new" className="flex-none">
+          <PrimaryButton>
+            <Plus aria-hidden size={17} strokeWidth={2.2} />
+            <span className="hidden sm:inline">Add church</span>
+            <span className="sm:hidden">Add</span>
+          </PrimaryButton>
+        </Link>
       </div>
+
+      <label className="mt-6 flex h-owner-control w-full items-center gap-2 rounded-owner-control border border-owner-line-2 px-3.5 text-owner-ink-3 sm:mt-5 sm:w-60">
+        <Search aria-hidden size={17} />
+        <input
+          aria-label="Search churches"
+          placeholder="Search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="min-w-0 flex-1 bg-transparent text-body text-owner-ink outline-none placeholder:text-owner-placeholder"
+        />
+      </label>
 
       {filteredAttention.length > 0 ? (
         <Section title="Needs attention">
