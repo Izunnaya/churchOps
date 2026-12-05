@@ -1,11 +1,8 @@
 /*
   One labelled input, with its hint and its error.
 
-  Separate from the church-facing forms on purpose. Those are built to the old
-  scale and are being rebuilt; sharing a field component now would mean
-  changing both screens every time either one moves. This one follows the kit:
-  a 14px label, a 16px value, a 54px box, and the hint under it rather than
-  beside it, because on a phone there is no beside.
+  Follows the kit: a 14px label, a 16px value, a 48px box, and the hint under
+  it rather than beside it, because on a phone there is no beside.
 
   The error replaces the hint rather than joining it. Two lines of grey
   guidance under a red message is how a field ends up saying three things and
@@ -24,40 +21,43 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   optional?: boolean;
 };
 
-const Field = ({ label, hint, error, prefix, optional, id, ...input }: Props) => {
+const Field = ({ label, hint, error, prefix, optional, id, className, ...input }: Props) => {
   const fieldId = id ?? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const describedBy = `${fieldId}-note`;
 
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={fieldId} className="text-secondary font-semibold text-ink">
+    <div className={className}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <label htmlFor={fieldId} className="font-medium text-owner-ink-3 text-secondary">
           {label}
         </label>
-        {optional ? <span className="text-secondary text-ink-3">Optional</span> : null}
+        {optional ? <span className="text-owner-ink-3 text-secondary">Optional</span> : null}
       </div>
 
-      <div
-        className={`mt-1.5 flex min-h-field items-center gap-1.5 rounded-lg border-control bg-surface px-3.5 ${
-          error ? "border-accent-red" : "border-line-3"
-        }`}
-      >
-        {prefix ? <span className="flex-none text-input text-ink-3">{prefix}</span> : null}
+      <div className="flex gap-2">
+        {prefix ? (
+          <span className="flex h-owner-field flex-none items-center rounded-owner-control border border-owner-line-2 bg-owner-sidebar px-3 text-owner-ink-3 text-body">
+            {prefix}
+          </span>
+        ) : null}
         <input
           id={fieldId}
           aria-describedby={hint || error ? describedBy : undefined}
           aria-invalid={error ? true : undefined}
-          className="min-w-0 flex-1 bg-transparent text-input text-ink outline-none"
+          className={`min-w-0 flex-1 rounded-owner-control border bg-owner-surface px-3.5 text-owner-ink text-body outline-none placeholder:text-owner-placeholder focus:border-owner-accent-blue focus:ring-2 focus:ring-owner-accent-blue/20 ${
+            error ? "border-owner-accent-red" : "border-owner-line-2"
+          }`}
+          style={{ height: "var(--spacing-owner-field)" }}
           {...input}
         />
       </div>
 
       {error ? (
-        <p id={describedBy} className="mt-1.5 text-secondary text-accent-red">
+        <p id={describedBy} className="mt-1.5 text-owner-accent-red text-secondary">
           {error}
         </p>
       ) : hint ? (
-        <p id={describedBy} className="mt-1.5 text-secondary text-ink-3">
+        <p id={describedBy} className="mt-1.5 text-owner-ink-3 text-secondary">
           {hint}
         </p>
       ) : null}

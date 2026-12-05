@@ -3,117 +3,137 @@
 
   Deliberately church-less. The owner runs the platform and belongs to none of
   the churches on it, so this carries the product's own identity and never a
-  church name, crest or accent — the handoff says so directly of this group:
-  "Not tied to any church, so no church name or logo appears."
+  church name, crest or accent.
 
-  That is not only tidiness. Every other shell in this product takes its name
-  and colours from the signed-in church's settings. If the owner's shell did
-  the same it would have to pick one, and a platform screen wearing one
-  church's branding while listing another's is the kind of thing nobody
-  notices until a church sees it.
-
-  248px sidebar on desktop, a header on mobile, both from the kit. There is no
-  role switcher: the owner holds one role and the kit marks it as having none.
+  240px sidebar on desktop; a bottom tab bar on mobile with the same three
+  items — Churches, WhatsApp health (a dot when something is wrong),
+  Notifications (the unread count) — exactly as the shared-pieces table
+  names them. "Detail screens on mobile use a back link and no tab bar", so
+  the bar is hidden on every route that is not one of the three list
+  screens; the detail pages supply their own back link.
 */
 
-import { NavLink, Outlet } from "react-router-dom";
-import { Layers, MessageSquare, RotateCcw } from "lucide-react";
-import { resetOwnerState } from "@/owner/store";
+import { Fragment } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Layers, MessageSquare, type LucideIcon, RotateCcw } from "lucide-react";
+import { Bell } from "lucide-react";
+import { platformHasProblem, resetOwnerState, unreadNotificationCount, useOwnerState } from "@/owner/store";
 
-const NAV: { group: string; items: { to: string; label: string; icon: typeof Layers }[] }[] = [
-  { group: "", items: [{ to: "/owner", label: "Churches", icon: Layers }] },
-  {
-    group: "Platform",
-    items: [{ to: "/owner/whatsapp", label: "WhatsApp health", icon: MessageSquare }],
-  },
-];
+const LIST_ROUTES = new Set(["/owner", "/owner/whatsapp", "/owner/notifications"]);
+
+type NavItem = { to: string; label: string; icon: LucideIcon; badge?: React.ReactNode };
+
+const Brand = () => (
+  <Link to="/owner" className="flex items-center gap-2.5 px-2.5 pb-7">
+    <Layers aria-hidden size={20} />
+    <span className="text-row-title text-owner-ink">Church Operations</span>
+  </Link>
+);
 
 const navClass = ({ isActive }: { isActive: boolean }): string =>
   [
-    "flex h-touch items-center gap-3 rounded-lg px-2 text-body",
-    isActive ? "bg-tint-blue font-semibold text-accent-blue" : "text-ink-2",
+    "flex h-owner-control items-center gap-3 rounded-owner-control px-2.5 text-body",
+    isActive ? "bg-owner-surface font-semibold text-owner-ink ring-1 ring-owner-line-3" : "text-owner-ink-2",
   ].join(" ");
 
-const Brand = () => (
-  <div className="flex items-center gap-2.5 px-2">
-    <span className="flex size-8 flex-none items-center justify-center rounded-lg bg-neutral-bg">
-      <Layers aria-hidden size={18} className="text-ink-2" />
-    </span>
-    <span className="text-secondary font-semibold text-ink">Church Operations</span>
-  </div>
-);
-
 const OwnerLayout = () => {
+  const state = useOwnerState();
+  const location = useLocation();
+  const showTabBar = LIST_ROUTES.has(location.pathname);
+  const hasProblem = platformHasProblem(state);
+  const unread = unreadNotificationCount(state);
+
+  const items: NavItem[] = [
+    { to: "/owner", label: "Churches", icon: Layers },
+    {
+      to: "/owner/whatsapp",
+      label: "WhatsApp health",
+      icon: MessageSquare,
+      badge: hasProblem ? (
+        <span className="size-2 flex-none rounded-full bg-owner-state-act-ink" aria-label="1 problem" />
+      ) : null,
+    },
+    {
+      to: "/owner/notifications",
+      label: "Notifications",
+      icon: Bell,
+      badge: unread > 0 ? <span className="font-semibold text-owner-accent-blue text-secondary">{unread}</span> : null,
+    },
+  ];
+
   return (
-    <div className="min-h-dvh bg-page text-ink md:flex">
-      {/* Desktop sidebar. Hidden on a phone, where the header carries it. */}
-      <aside className="hidden w-sidebar flex-none flex-col border-r border-line bg-surface px-4 py-6 md:flex">
+    <div className="min-h-dvh bg-owner-surface text-owner-ink md:flex">
+      <aside className="hidden w-owner-sidebar flex-none flex-col border-r border-owner-line bg-owner-sidebar p-4 md:flex">
         <Brand />
 
-        <p className="mt-1.5 flex min-h-touch items-center px-2 text-secondary text-ink-2">
-          Platform owner
-        </p>
-
-        <nav className="mt-2 flex flex-col gap-0.5">
-          {NAV.map(({ group, items }) => (
-            <div key={group || "primary"}>
-              {group ? (
-                <p className="mt-4 mb-1 px-2 text-caption uppercase text-ink-4">{group}</p>
-              ) : null}
-              {items.map((item) => (
-                <NavLink key={item.to} to={item.to} end className={navClass}>
-                  <item.icon aria-hidden size={19} />
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
+        <nav className="flex flex-col gap-0.5">
+          {items.map((item) => (
+            <NavLink key={item.to} to={item.to} end className={navClass}>
+              <item.icon aria-hidden size={18} />
+              <span className="flex-1">{item.label}</span>
+              {item.badge}
+            </NavLink>
           ))}
         </nav>
 
+        <div className="mt-auto px-2.5 text-owner-ink-3 text-secondary">
+          Signed in as
+          <br />
+          <span className="font-semibold text-owner-ink">Platform owner</span>
+        </div>
+
         {/*
-          Not in the design, and deliberately so. These screens run on invented
-          data in the browser, and anyone testing them needs a way back to a
-          known state after breaking something. It goes when a real API does.
+          Not in the design, and deliberately so. These screens run on
+          invented data in the browser, and anyone testing them needs a way
+          back to a known state after breaking something. It goes when a
+          real API does.
         */}
         <button
           type="button"
           onClick={resetOwnerState}
-          className="mt-auto flex min-h-touch items-center gap-2 rounded-lg px-2 text-secondary text-ink-4"
+          className="mt-4 flex min-h-owner-touch items-center gap-2 px-2.5 text-owner-ink-4 text-secondary"
         >
-          <RotateCcw aria-hidden size={16} />
+          <RotateCcw aria-hidden size={15} />
           Reset the sample data
         </button>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-topbar items-center justify-between gap-3 border-b border-line bg-surface px-4 md:hidden">
-          <Brand />
-          <span className="text-secondary text-ink-3">Platform owner</span>
+        <header className="flex min-h-14 items-center justify-between gap-3 border-b border-owner-line px-4 md:hidden">
+          <Fragment>
+            <Link to="/owner" className="flex items-center gap-2">
+              <Layers aria-hidden size={18} />
+              <span className="font-semibold text-owner-ink">Church Operations</span>
+            </Link>
+          </Fragment>
+          <span className="text-owner-ink-3 text-secondary">Platform owner</span>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-10 md:py-9">
+        <main className="mx-auto w-full max-w-220 flex-1 px-4 py-8 md:px-16 md:py-12">
           <Outlet />
         </main>
 
-        {/* The mobile way to the second screen, since there is no sidebar. */}
-        <nav className="flex border-t border-line bg-surface md:hidden">
-          {NAV.flatMap(({ items }) => items).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end
-              className={({ isActive }) =>
-                [
-                  "flex min-h-touch flex-1 items-center justify-center gap-2 py-3 text-secondary",
-                  isActive ? "font-semibold text-accent-blue" : "text-ink-2",
-                ].join(" ")
-              }
-            >
-              <item.icon aria-hidden size={18} />
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+        {showTabBar ? (
+          <nav className="flex border-t border-owner-line bg-owner-surface md:hidden">
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) =>
+                  [
+                    "flex min-h-owner-touch flex-1 items-center justify-center gap-2 py-3 text-secondary",
+                    isActive ? "font-semibold text-owner-accent-blue" : "text-owner-ink-2",
+                  ].join(" ")
+                }
+              >
+                <item.icon aria-hidden size={18} />
+                {item.label}
+                {item.badge}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
       </div>
     </div>
   );
