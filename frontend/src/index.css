@@ -220,6 +220,78 @@
   --radius-card: 8px;
   --radius-modal: 12px;
   --radius-pill: 999px;
+
+  /* --- Owner screens: a second, lighter treatment ----------------------
+     The 4 Dec handoff draws the platform owner's screens in their own
+     style — "no boxes, more space, one primary button and text links for
+     everything else" — and says plainly not to carry it onto church-facing
+     screens until that treatment has been reviewed for them. A separate
+     token namespace is how that stays true in code rather than policy:
+     nothing here is referenced outside frontend/src/owner, and nothing a
+     church sees can quietly start using it. Transcribed from
+     design/screens/owner/*.html, which design/README.md names as carrying
+     this treatment's exact copy, colours and spacing. */
+  --color-owner-ink: #211f1c;
+  --color-owner-ink-2: #44403c;
+  --color-owner-ink-3: #5f5b54;
+  --color-owner-ink-4: #78716c;
+  --color-owner-ink-5: #a8a29e;
+  --color-owner-placeholder: #8f8a82;
+
+  --color-owner-accent-blue: #2f4bb8;
+  --color-owner-accent-blue-dark: #1e3490;
+  --color-owner-tint-blue: #f5f7fd;
+
+  --color-owner-surface: #ffffff;
+  --color-owner-sidebar: #faf9f7;
+  --color-owner-sunken: #faf9f7;
+
+  --color-owner-line: #efede8;
+  --color-owner-line-2: #dddad4;
+  --color-owner-line-3: #e7e5e0;
+
+  --color-owner-avatar-bg: #f1efeb;
+  --color-owner-avatar-ink: #44403c;
+
+  /* Same four meanings as the church-facing chips — amber act, grey
+     waiting, green done, red problem — in the owner palette's own values. */
+  --color-owner-state-act-bg: #fbefd5;
+  --color-owner-state-act-ink: #5c3a00;
+  --color-owner-state-waiting-bg: #f1efeb;
+  --color-owner-state-waiting-ink: #44403c;
+  --color-owner-state-done-bg: #e6f2ea;
+  --color-owner-state-done-ink: #1d5a33;
+  --color-owner-state-problem-bg: #fae6e3;
+  --color-owner-state-problem-ink: #8e2a20;
+
+  --color-owner-accent-red: #a6342c;
+  --color-owner-line-red: #ebcfcb;
+
+  --color-owner-overlay: rgba(33, 31, 28, 0.45);
+
+  /* Two sizes the church scale doesn't carry at this weight: a 600-weight
+     page title (the church scale's 28px is 700) and a stat figure built for
+     a 4-column row of figures rather than a single hero number. */
+  --text-owner-page-title: 28px;
+  --text-owner-page-title--line-height: 1.3;
+  --text-owner-page-title--font-weight: 600;
+  --text-owner-page-title--letter-spacing: -0.01em;
+
+  --text-owner-stat: 28px;
+  --text-owner-stat--line-height: 1.2;
+  --text-owner-stat--font-weight: 600;
+  --text-owner-stat--letter-spacing: -0.01em;
+
+  --spacing-owner-sidebar: 240px;
+  --spacing-owner-control: 44px;
+  --spacing-owner-field: 48px;
+  --spacing-owner-chip: 28px;
+  --spacing-owner-touch: 44px;
+
+  --radius-owner-control: 8px;
+  --radius-owner-chip: 14px;
+  --radius-owner-dialog: 14px;
+  --radius-owner-card: 12px;
 }
 
 /*
