@@ -16,6 +16,7 @@
   as many rows as the failed count.
 */
 
+import foursquareCrest from "@/owner/assets/foursquare-crest.png";
 import type { FailedMessage, OnboardingStep, OwnerState, Reminder } from "@/owner/types";
 
 /*
@@ -95,20 +96,6 @@ const failed = (
   daysBack: number,
 ): FailedMessage => ({ id, label, recipientRole, maskedNumber, reason, occurredAt: daysAgo(daysBack) });
 
-/*
-  A placeholder mark for the one seeded church that has already uploaded a
-  logo, so O1 shows what a church with one looks like next to churches that
-  still fall back to their initials. Drawn, not a stock photo — nothing
-  claims to be a real church's branding.
-*/
-const FOURSQUARE_LOGO = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
-    '<rect width="64" height="64" rx="32" fill="#0F5C3F"/>' +
-    '<path d="M32 13v7M28.5 16.5h7" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>' +
-    '<path d="M19 49V29l13-9 13 9v20H19z" fill="#fff"/>' +
-    '<rect x="28" y="37" width="8" height="12" fill="#0F5C3F"/>' +
-    "</svg>",
-)}`;
 
 export const OWNER_STATE_VERSION = 2;
 
@@ -165,7 +152,11 @@ export const seedState = (): OwnerState => ({
       name: "Foursquare TBC, Lagos",
       shortName: "Foursquare TBC",
       cityState: "Lagos",
-      logoUrl: FOURSQUARE_LOGO,
+      // The actual tenant's own crest, already the asset the church-facing
+      // kit draws its four accent colours from (design/assets/
+      // foursquare-crest.png) — Foursquare TBC is the one church that has
+      // already uploaded a logo, so this is what a real one looks like.
+      logoUrl: foursquareCrest,
       sundayServices: "1st Service 7:30 AM · 2nd Service 10:00 AM",
       status: "live",
       aiHelp: true,
