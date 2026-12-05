@@ -151,7 +151,7 @@ const AddChurchPage = () => {
 
       <div className="mt-1 flex flex-wrap items-start justify-between gap-5">
         <div>
-          <h1 className="text-owner-ink text-owner-page-title">Add a church</h1>
+          <h1 className="text-owner-ink owner-page-title">Add a church</h1>
           <p className="mt-1.5 text-owner-ink-3 text-body">
             Copy the details from the church&rsquo;s onboarding form.
           </p>

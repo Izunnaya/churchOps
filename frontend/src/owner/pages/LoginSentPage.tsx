@@ -94,7 +94,7 @@ const LoginSentPage = () => {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-owner-ink text-owner-page-title">{church.shortName} is live</h1>
+        <h1 className="text-owner-ink owner-page-title">{church.shortName} is live</h1>
         <Chip tone={signedIn ? "done" : "waiting"} label={signedIn ? "Secretary signed in" : "Waiting for Secretary"} />
       </div>
       <p className="mt-1.5 text-owner-ink-3 text-body">

@@ -103,7 +103,7 @@ const NotificationsPage = () => {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div>
-          <h1 className="text-owner-ink text-owner-page-title">Notifications</h1>
+          <h1 className="text-owner-ink owner-page-title">Notifications</h1>
           <p className="mt-1.5 text-owner-ink-3 text-body">
             {unread === 0 ? "All caught up" : `${unread} unread`}
           </p>

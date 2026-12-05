@@ -60,7 +60,7 @@ const initials = (name: string): string =>
 const Figure = ({ label, value, note }: { label: string; value: string; note?: string }) => (
   <div className="min-w-0 flex-1">
     <p className="text-owner-ink-3 text-secondary">{label}</p>
-    <p className="mt-0.5 text-owner-ink text-owner-stat">{value}</p>
+    <p className="mt-0.5 text-owner-ink owner-stat">{value}</p>
     {note ? <p className="mt-0.5 text-owner-ink-3 text-secondary">{note}</p> : null}
   </div>
 );
@@ -181,7 +181,7 @@ const ChurchDetailPage = () => {
       </div>
 
       <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 className="text-owner-ink text-owner-page-title">{church.name}</h1>
+        <h1 className="text-owner-ink owner-page-title">{church.name}</h1>
         <Chip tone={church.status === "paused" ? "waiting" : "done"} label={church.status === "paused" ? "Paused" : "Live"} />
         {pending ? <Chip tone="waiting" label="Name change waiting for Meta" /> : null}
       </div>
