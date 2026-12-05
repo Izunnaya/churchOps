@@ -87,6 +87,19 @@ export const resetOwnerState = (): void => update(() => seedState());
 export const findChurch = (state: OwnerState, id: string | undefined): Church | undefined =>
   state.churches.find((church) => church.id === id);
 
+const SKIP_WORDS = new Set(["the", "st", "st.", "of", "and"]);
+
+/// Two letters from a church's name, for its avatar when it has no logo.
+/// Skips small connecting words so "Christ the Good Shepherd" reads as
+/// "CG", not the "the" that happens to come first.
+export const churchInitials = (name: string): string =>
+  name
+    .split(/[\s,]+/)
+    .filter((word) => word && !SKIP_WORDS.has(word.toLowerCase()))
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+
 export type StepProgress = {
   done: number;
   total: number;

@@ -121,6 +121,10 @@ export type Church = {
   cityState: string;
   /// A file name only — the prototype never uploads or stores an image.
   logoName?: string;
+  /// Set once a logo has actually been uploaded. The seed gives one church
+  /// this so the list shows what a church with a logo looks like next to
+  /// ones that still fall back to initials.
+  logoUrl?: string;
   sundayServices: string;
   status: ChurchStatus;
   /// Whether the church agreed to AI help on its onboarding form. It only
