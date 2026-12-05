@@ -28,7 +28,7 @@ const FailedMessagesPage = () => {
         WhatsApp health
       </Link>
 
-      <h1 className="mt-1 text-owner-ink text-owner-page-title">Failed messages</h1>
+      <h1 className="mt-1 text-owner-ink owner-page-title">Failed messages</h1>
 
       <section className="mt-9">
         <div className="border-b border-owner-line pb-3">

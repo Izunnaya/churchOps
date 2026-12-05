@@ -159,7 +159,7 @@ const ConnectWhatsAppPage = () => {
       <div className="mt-1 flex flex-wrap items-start justify-between gap-5">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-owner-ink text-owner-page-title">{church.name}</h1>
+            <h1 className="text-owner-ink owner-page-title">{church.name}</h1>
             <Chip tone={chip.tone} label={chip.label} />
           </div>
           <p className="mt-1.5 text-owner-ink-3 text-body">

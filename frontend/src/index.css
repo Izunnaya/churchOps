@@ -269,19 +269,6 @@
 
   --color-owner-overlay: rgba(33, 31, 28, 0.45);
 
-  /* Two sizes the church scale doesn't carry at this weight: a 600-weight
-     page title (the church scale's 28px is 700) and a stat figure built for
-     a 4-column row of figures rather than a single hero number. */
-  --text-owner-page-title: 28px;
-  --text-owner-page-title--line-height: 1.3;
-  --text-owner-page-title--font-weight: 600;
-  --text-owner-page-title--letter-spacing: -0.01em;
-
-  --text-owner-stat: 28px;
-  --text-owner-stat--line-height: 1.2;
-  --text-owner-stat--font-weight: 600;
-  --text-owner-stat--letter-spacing: -0.01em;
-
   --spacing-owner-sidebar: 240px;
   --spacing-owner-control: 44px;
   --spacing-owner-field: 48px;
@@ -308,6 +295,46 @@
   border-width: 1.5px;
 }
 
+/*
+  The owner screens' page title and stat figure, both a size smaller on a
+  phone than on a desktop — 24px and 28px, the same two sizes the mobile and
+  desktop decks use for every owner screen. A `--text-*` theme value can only
+  ever be one size, which is why these are hand-written utilities instead of
+  theme tokens: the thing that needed saying was the breakpoint, not a ninth
+  size added to the scale.
+*/
+@utility owner-page-title {
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+
+  @variant sm {
+    font-size: 28px;
+  }
+}
+
+@utility owner-stat {
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+
+  @variant sm {
+    font-size: 28px;
+  }
+}
+
+/* The per-church figures on O5 ("Sent 226", "Failed 3") — a plain number
+   among several in a row, not a hero stat, so it stays at body size. */
+@utility owner-mini-stat {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -331,5 +358,15 @@
   :focus-visible {
     outline: 2px solid var(--color-accent-blue);
     outline-offset: 2px;
+  }
+
+  /* A <button> has no special cursor in the UA stylesheet — browsers only
+     give that to <a>. Every button in this app is clickable, so this is the
+     one place that needs saying rather than repeating `cursor-pointer` on
+     every button in every file. */
+  button:not(:disabled),
+  summary,
+  [role="button"] {
+    cursor: pointer;
   }
 }
