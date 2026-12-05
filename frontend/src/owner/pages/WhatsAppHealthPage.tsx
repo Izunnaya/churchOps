@@ -43,8 +43,18 @@ const periodLabel = (): string => {
 const Figure = ({ label, value, note }: { label: string; value: React.ReactNode; note?: React.ReactNode }) => (
   <div className="min-w-0 flex-1">
     <p className="text-owner-ink-3 text-secondary">{label}</p>
-    <p className="mt-0.5 text-owner-ink text-owner-stat">{value}</p>
+    <p className="mt-0.5 text-owner-ink owner-stat">{value}</p>
     {note ? <p className="mt-0.5 text-owner-ink-3 text-secondary">{note}</p> : null}
+  </div>
+);
+
+/// A per-church figure — one of four in a row, not the platform's own hero
+/// stat, so it stays at body size rather than competing with the totals
+/// above it.
+const MiniFigure = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <div className="min-w-0">
+    <p className="text-caption text-owner-ink-4">{label}</p>
+    <p className="owner-mini-stat mt-0.5 text-owner-ink">{value}</p>
   </div>
 );
 
@@ -97,7 +107,7 @@ const WhatsAppHealthPage = () => {
     const totals = churchHealthTotals(filterChurch);
     return (
       <div>
-        <h1 className="text-owner-ink text-owner-page-title">WhatsApp health</h1>
+        <h1 className="text-owner-ink owner-page-title">WhatsApp health</h1>
         <p className="mt-1.5 text-owner-ink-3 text-body">
           {filterChurch.whatsapp.number} · {periodLabel()}
         </p>
@@ -150,7 +160,7 @@ const WhatsAppHealthPage = () => {
 
   return (
     <div>
-      <h1 className="text-owner-ink text-owner-page-title">WhatsApp health</h1>
+      <h1 className="text-owner-ink owner-page-title">WhatsApp health</h1>
       <p className="mt-1.5 text-owner-ink-3 text-body">
         Each church sends from its own number · {periodLabel()}
       </p>
@@ -180,34 +190,32 @@ const WhatsAppHealthPage = () => {
           const churchTotals = churchHealthTotals(church);
           const hasProblem = problemChurches.includes(church);
           return (
-            <div key={church.id} className="flex flex-wrap items-center gap-6 border-b border-owner-line py-5">
-              <div className="min-w-50 flex-1">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link to={`/owner/churches/${church.id}`} className="text-owner-ink text-body font-semibold">
-                    {church.name}
-                  </Link>
-                  {hasProblem ? (
-                    <>
-                      <Chip tone="act" label={`Card expires ${formatCardExpiry(church)}`} />
-                      <button
-                        type="button"
-                        onClick={() => setEmailChurch(church)}
-                        className="text-owner-accent-blue text-secondary font-semibold"
-                      >
-                        Email contact
-                      </button>
-                    </>
-                  ) : (
-                    <Chip tone="done" label="Healthy" />
-                  )}
-                </div>
-                <p className="mt-1 text-owner-ink-3 text-secondary">{church.whatsapp.number}</p>
+            <div key={church.id} className="border-b border-owner-line py-5">
+              <Link to={`/owner/churches/${church.id}`} className="text-owner-ink text-body font-semibold">
+                {church.name}
+              </Link>
+              <p className="mt-0.5 text-owner-ink-3 text-secondary">{church.whatsapp.number}</p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                {hasProblem ? (
+                  <>
+                    <Chip tone="act" label={`Card expires ${formatCardExpiry(church)}`} />
+                    <button
+                      type="button"
+                      onClick={() => setEmailChurch(church)}
+                      className="text-owner-accent-blue text-secondary font-semibold"
+                    >
+                      Email contact
+                    </button>
+                  </>
+                ) : (
+                  <Chip tone="done" label="Healthy" />
+                )}
               </div>
-              <div className="flex gap-6 text-right">
-                <Figure label="Sent" value={churchTotals.sent} />
-                <Figure label="Delivered" value={churchTotals.delivered} />
-                <Figure label="Retrying" value={churchTotals.retrying} />
-                <Figure label="Failed" value={churchTotals.failed} />
+              <div className="mt-3.5 grid grid-cols-4 gap-2">
+                <MiniFigure label="Sent" value={churchTotals.sent} />
+                <MiniFigure label="Delivered" value={churchTotals.delivered} />
+                <MiniFigure label="Retrying" value={churchTotals.retrying} />
+                <MiniFigure label="Failed" value={churchTotals.failed} />
               </div>
             </div>
           );
