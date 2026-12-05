@@ -5,7 +5,9 @@ import AddChurchPage from "@/owner/pages/AddChurchPage";
 import ChurchDetailPage from "@/owner/pages/ChurchDetailPage";
 import ChurchesPage from "@/owner/pages/ChurchesPage";
 import ConnectWhatsAppPage from "@/owner/pages/ConnectWhatsAppPage";
+import FailedMessagesPage from "@/owner/pages/FailedMessagesPage";
 import LoginSentPage from "@/owner/pages/LoginSentPage";
+import NotificationsPage from "@/owner/pages/NotificationsPage";
 import WhatsAppHealthPage from "@/owner/pages/WhatsAppHealthPage";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
@@ -71,6 +73,8 @@ const AppRoutes = () => {
         <Route path="churches/:churchId/connect" element={<ConnectWhatsAppPage />} />
         <Route path="churches/:churchId/login-sent" element={<LoginSentPage />} />
         <Route path="whatsapp" element={<WhatsAppHealthPage />} />
+        <Route path="whatsapp/failed" element={<FailedMessagesPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
     </Routes>
   );
