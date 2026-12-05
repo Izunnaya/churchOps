@@ -282,6 +282,56 @@
 }
 
 /*
+  The owner screens' dark mode. Scoped to `html[data-owner-theme="dark"]`
+  rather than `@media (prefers-color-scheme)`, because the toggle in
+  OwnerLayout is a choice the owner makes, not just the OS's — the same
+  reasoning the crest-override comment above already states for why a
+  church's own accent set overrides tokens at the root instead of a
+  stylesheet picking for it.
+
+  Only --color-owner-* changes. Nothing here touches the church-facing
+  tokens, so this can never leak into a church's own screens regardless of
+  where `data-owner-theme` ends up living in the document.
+*/
+html[data-owner-theme="dark"] {
+  --color-owner-ink: #ede9e3;
+  --color-owner-ink-2: #c7c2b8;
+  --color-owner-ink-3: #a39d8f;
+  --color-owner-ink-4: #8a8476;
+  --color-owner-ink-5: #6b6558;
+  --color-owner-placeholder: #6b6558;
+
+  --color-owner-accent-blue: #7b93e0;
+  --color-owner-accent-blue-dark: #a0b3ea;
+  --color-owner-tint-blue: #1a2036;
+
+  --color-owner-surface: #1a1816;
+  --color-owner-sidebar: #141311;
+  --color-owner-sunken: #201e1b;
+
+  --color-owner-line: #2d2b27;
+  --color-owner-line-2: #3a3733;
+  --color-owner-line-3: #322f2b;
+
+  --color-owner-avatar-bg: #2d2b27;
+  --color-owner-avatar-ink: #c7c2b8;
+
+  --color-owner-state-act-bg: #43350f;
+  --color-owner-state-act-ink: #f0c56a;
+  --color-owner-state-waiting-bg: #2d2b27;
+  --color-owner-state-waiting-ink: #b8b3a8;
+  --color-owner-state-done-bg: #163826;
+  --color-owner-state-done-ink: #7fd9a0;
+  --color-owner-state-problem-bg: #3d1e1a;
+  --color-owner-state-problem-ink: #f0a99e;
+
+  --color-owner-accent-red: #e2897e;
+  --color-owner-line-red: #4a2e2a;
+
+  --color-owner-overlay: rgba(0, 0, 0, 0.6);
+}
+
+/*
   Every Naira figure carries this. Kobo arrive from the server as whole
   integers and are formatted for display only; tabular numerals keep the
   columns lined up when they are.
