@@ -4,14 +4,9 @@
   The spine of onboarding: five steps, and the one the church is actually
   stuck on. Four of the five happen outside this product — Meta approves a
   display name, Meta approves the message templates, somebody at the church
-  puts a card on its Meta account — so this screen cannot do them. What it can
-  do is say which one is waiting, how long it has been waiting, and who to
-  chase.
-
-  That is why the primary action is a reminder and not a retry. There is
-  nothing to retry. The person who can unblock it is named on the screen, and
-  the note explains why the reminder goes by email: the church's WhatsApp is
-  precisely the thing that does not work yet.
+  puts a card on its Meta account — so this screen cannot do them. What it
+  can do is say which one is waiting, how long, and who to chase, and keep
+  the ones already finished out of the way behind one collapsed row.
 
   Sending the Secretary's login is the last step and it is gated, not just
   hidden. `sendSecretaryLogin` refuses when an earlier step is unfinished, so
@@ -21,57 +16,109 @@
 */
 
 import { useState } from "react";
+import { CheckCircle2, ChevronLeft, Send } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, Copy, Send } from "lucide-react";
 import Chip from "@/owner/components/Chip";
-import StepList from "@/owner/components/StepList";
+import Collapsible from "@/owner/components/Collapsible";
+import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
+import InstructionsDialog from "@/owner/components/InstructionsDialog";
+import ChangeContactDialog from "@/owner/components/ChangeContactDialog";
+import { PrimaryButton, LinkButton } from "@/owner/components/Buttons";
 import {
   canSendSecretaryLogin,
+  changeMetaAdminContact,
   churchChip,
-  daysBlocked,
   findChurch,
+  reminderEmailContent,
+  sendReminder,
   sendSecretaryLogin,
   setStepState,
   stepProgress,
   useOwnerState,
 } from "@/owner/store";
-import type { Church } from "@/owner/types";
+import type { Church, OnboardingStepId } from "@/owner/types";
 
-const started = (church: Church): string =>
-  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(church.startedAt),
-  );
+const dateLabel = (iso: string): string =>
+  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 
-/*
-  Why the blocked step is blocked, in the words of whoever has to fix it. Each
-  of the five fails for a different reason and needs a different person, so a
-  single "something went wrong" would send the owner to the wrong place.
-*/
-const WHY_WAITING: Record<string, string> = {
-  "number-connected":
-    "The number has not been connected yet. Only the person named below can do it, using Meta's connect button.",
-  "messages-approved":
-    "Meta is still checking the display name and the message wording. Nothing can be sent until it passes.",
-  "payment-card":
-    "The church's Meta account has no payment card. Only someone with admin access there can add it.",
-  "test-message":
-    "The test message has not arrived. Until it does there is no proof the church's number can deliver.",
-  "secretary-login": "Everything else is done. The login can go out.",
+const dateTimeLabel = (iso: string): string =>
+  new Intl.DateTimeFormat("en-NG", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+
+const NEXT_INSTRUCTIONS: Record<OnboardingStepId, { next: string; steps: string[]; closing: string }> = {
+  "number-connected": {
+    next: "connect the church's WhatsApp number",
+    steps: [
+      "Open business.facebook.com and choose the church's business account.",
+      "Go to WhatsApp Manager and connect the number using the connect button.",
+    ],
+    closing: "That's all. Meta will then check the name and the message wording.",
+  },
+  "messages-approved": {
+    next: "wait for Meta's approval",
+    steps: ["Nothing to do yet — Meta is checking the display name and the message wording."],
+    closing: "We'll move to the next step once it's approved.",
+  },
+  "payment-card": {
+    next: "add a payment card on Meta",
+    steps: [
+      "Open business.facebook.com and choose the church's business account.",
+      "Go to Billing and payments.",
+      "Add a debit or credit card.",
+    ],
+    closing: "That's all. We'll send a test message once the card is in.",
+  },
+  "test-message": {
+    next: "wait for the test message",
+    steps: ["Nothing to do yet — we'll send a test message from the church's own number."],
+    closing: "Once it arrives, the Secretary's login goes out.",
+  },
+  "secretary-login": {
+    next: "nothing — everything is ready",
+    steps: [],
+    closing: "The Secretary's login can be sent now.",
+  },
 };
+
+const setupInstructionsText = (church: Church): string => {
+  const { blockedStep, currentNumber, total } = stepProgress(church);
+  const current = blockedStep ?? church.steps[currentNumber - 1];
+  const done = church.steps.filter((step) => step.state === "done");
+  const instr = current ? NEXT_INSTRUCTIONS[current.id] : undefined;
+
+  const lines = [
+    `${church.name}: WhatsApp setup`,
+    "",
+    `Where you are: step ${currentNumber} of ${total}.`,
+  ];
+  if (done.length > 0) lines.push(`Done: ${done.map((s) => s.title.toLowerCase()).join(", ")}.`);
+  if (instr) {
+    lines.push("", `Next: ${instr.next}.`);
+    instr.steps.forEach((step, index) => lines.push(`${index + 1}. ${step}`));
+    lines.push("", instr.closing);
+  }
+  return lines.join("\n");
+};
+
+type DialogState = "reminder" | "instructions" | "contact" | null;
 
 const ConnectWhatsAppPage = () => {
   const { churchId } = useParams<{ churchId: string }>();
   const navigate = useNavigate();
   const state = useOwnerState();
   const church = findChurch(state, churchId);
-  const [copied, setCopied] = useState(false);
-  const [reminderSent, setReminderSent] = useState(false);
+  const [dialog, setDialog] = useState<DialogState>(null);
 
   if (!church) {
     return (
       <div>
-        <p className="text-body text-ink-2">We could not find that church.</p>
-        <Link to="/owner" className="mt-4 inline-flex min-h-touch items-center text-body font-semibold text-accent-blue">
+        <p className="text-owner-ink-2 text-body">We could not find that church.</p>
+        <Link to="/owner" className="mt-4 inline-flex min-h-owner-touch items-center text-owner-accent-blue text-body font-semibold">
           Back to churches
         </Link>
       </div>
@@ -80,9 +127,13 @@ const ConnectWhatsAppPage = () => {
 
   const progress = stepProgress(church);
   const chip = churchChip(church);
-  const stuckDays = daysBlocked(church);
-  const blocked = progress.blockedStep;
   const canSend = canSendSecretaryLogin(church);
+  const finished = church.steps.filter((step) => step.state === "done");
+  const current = church.steps.find((step) => step.state === "block" || step.state === "now");
+  const upcoming = church.steps.filter(
+    (step) => step.state !== "done" && step.id !== current?.id,
+  );
+  const firstName = church.metaAdminContact.fullName.split(" ")[0] ?? church.metaAdminContact.fullName;
 
   const handleSendLogin = () => {
     if (sendSecretaryLogin(church.id)) navigate(`/owner/churches/${church.id}/login-sent`);
@@ -93,69 +144,125 @@ const ConnectWhatsAppPage = () => {
       <button
         type="button"
         onClick={() => navigate("/owner")}
-        className="-ml-1 flex min-h-touch items-center gap-1 text-body font-semibold text-accent-blue"
+        className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
       >
         <ChevronLeft aria-hidden size={18} />
         Churches
       </button>
 
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 className="text-page-title text-ink">{church.name}</h1>
-        <Chip tone={chip.tone} label={chip.label} />
-      </div>
-      <p className="mt-1 text-secondary text-ink-3">
-        WhatsApp {church.whatsapp.number} · started {started(church)}
-      </p>
-
-      <div className="mt-8 gap-12 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="mt-1 flex flex-wrap items-start justify-between gap-5">
         <div>
-          <StepList steps={church.steps} tense="report" />
-
-          <div className="mt-8 flex flex-col gap-2 sm:flex-row">
-            {canSend ? (
-              <button
-                type="button"
-                onClick={handleSendLogin}
-                className="flex min-h-control items-center justify-center gap-2 rounded-lg bg-accent-blue px-5 text-button text-surface sm:flex-none"
-              >
-                <Send aria-hidden size={18} />
-                Send {church.secretary.fullName.split(" ")[0]}&rsquo;s login
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setReminderSent(true)}
-                className="flex min-h-control items-center justify-center gap-2 rounded-lg bg-accent-blue px-5 text-button text-surface sm:flex-none"
-              >
-                <Send aria-hidden size={18} />
-                {reminderSent
-                  ? "Reminder sent"
-                  : `Send reminder to ${church.whatsapp.connectedBy.name}`}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setCopied(true)}
-              className="flex min-h-control items-center justify-center gap-2 rounded-lg border-control border-line-3 px-5 text-button text-ink-2 sm:flex-none"
-            >
-              <Copy aria-hidden size={18} />
-              {copied ? "Copied" : "Copy setup instructions"}
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-owner-ink text-owner-page-title">{church.name}</h1>
+            <Chip tone={chip.tone} label={chip.label} />
           </div>
+          <p className="mt-1.5 text-owner-ink-3 text-body">
+            {church.whatsapp.number} · started {dateLabel(church.startedAt)}
+          </p>
+        </div>
+
+        <div className="flex flex-none items-center gap-3">
+          <LinkButton onClick={() => setDialog("instructions")}>View instructions</LinkButton>
+          {canSend ? (
+            <PrimaryButton onClick={handleSendLogin}>
+              <Send aria-hidden size={17} />
+              Send {church.secretary.fullName.split(" ")[0]}&rsquo;s login
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton onClick={() => setDialog("reminder")}>
+              <Send aria-hidden size={17} />
+              Send reminder
+            </PrimaryButton>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-9 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
+        <div>
+          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">Setup</h2>
+
+          {finished.length > 0 ? (
+            <Collapsible
+              className="border-b border-owner-line"
+              summary={
+                <>
+                  <span className="flex size-7 flex-none items-center justify-center rounded-full bg-owner-state-done-bg text-owner-state-done-ink">
+                    <CheckCircle2 aria-hidden size={15} />
+                  </span>
+                  <span className="flex-1 text-owner-ink text-body font-semibold">
+                    {finished.length} steps done
+                  </span>
+                </>
+              }
+            >
+              <div className="flex flex-col gap-3 pb-4.5 pl-11">
+                {finished.map((step) => (
+                  <div key={step.id}>
+                    <div className="text-owner-ink text-body font-semibold">{step.title}</div>
+                    <p className="text-owner-ink-3 text-secondary">{step.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </Collapsible>
+          ) : null}
+
+          {current ? (
+            <div className="my-3 flex gap-4 rounded-owner-card bg-owner-sidebar p-5">
+              <span className="flex size-7 flex-none items-center justify-center rounded-full bg-owner-state-act-bg text-owner-state-act-ink text-secondary font-semibold">
+                {progress.currentNumber}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-owner-ink text-body font-semibold">{current.title}</div>
+                <p className="mt-1 text-owner-ink-3 text-secondary">{current.detail}</p>
+
+                {church.reminders.length > 0 ? (
+                  <Collapsible
+                    className="mt-3"
+                    summary={
+                      <span className="text-owner-ink-3 text-secondary">
+                        Last reminder {dateTimeLabel(church.reminders[church.reminders.length - 1]!.sentAt)} ·{" "}
+                        {church.reminders.length} sent
+                      </span>
+                    }
+                  >
+                    <div className="flex flex-col gap-1 pt-1">
+                      {church.reminders.map((reminder) => (
+                        <p key={reminder.id} className="text-owner-ink-3 text-secondary">
+                          {dateTimeLabel(reminder.sentAt)} by {reminder.channel}
+                        </p>
+                      ))}
+                    </div>
+                  </Collapsible>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {upcoming.map((step) => (
+            <div key={step.id} className="flex gap-4 py-4.5">
+              <span className="flex size-7 flex-none items-center justify-center rounded-full bg-owner-avatar-bg text-owner-ink-3 text-secondary font-semibold">
+                {church.steps.findIndex((s) => s.id === step.id) + 1}
+              </span>
+              <div>
+                <div className="text-owner-ink-3 text-body font-semibold">{step.title}</div>
+                <p className="mt-0.5 text-owner-ink-3 text-secondary">{step.detail}</p>
+              </div>
+            </div>
+          ))}
 
           {/*
-            Not in the design. The four middle steps happen at Meta or at the
-            church, so without this the seeded church stays stuck for ever and
-            the rest of the journey — the login, the live church — cannot be
-            reached at all. Kept visually apart from the screen so it is never
-            mistaken for part of it, and it goes with the real API.
+            Not in the design. The four middle steps happen at Meta or at
+            the church, so without this the seeded church stays stuck for
+            ever and the rest of the journey — the login, the live church —
+            cannot be reached at all. Kept visually apart from the screen so
+            it is never mistaken for part of it, and it goes with the real
+            API.
           */}
-          <section className="mt-10 rounded-xl border border-dashed border-line-3 p-4">
-            <h2 className="text-caption uppercase text-ink-4">Sample data only</h2>
-            <p className="mt-1.5 text-secondary text-ink-3">
-              These steps really happen at Meta or at the church. Move them here to walk
-              through the rest of the journey.
+          <section className="mt-9 rounded-owner-card border border-dashed border-owner-line-2 p-4">
+            <h2 className="text-caption uppercase text-owner-ink-4">Sample data only</h2>
+            <p className="mt-1.5 text-owner-ink-3 text-secondary">
+              These steps really happen at Meta or at the church. Move them here to walk through the
+              rest of the journey.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {church.steps
@@ -164,10 +271,8 @@ const ConnectWhatsAppPage = () => {
                   <button
                     key={step.id}
                     type="button"
-                    onClick={() =>
-                      setStepState(church.id, step.id, step.state === "done" ? "block" : "done")
-                    }
-                    className="min-h-touch rounded-lg border-control border-line-3 px-3 text-secondary text-ink-2"
+                    onClick={() => setStepState(church.id, step.id, step.state === "done" ? "block" : "done")}
+                    className="min-h-owner-touch rounded-owner-control border border-owner-line-2 px-3 text-owner-ink-2 text-secondary"
                   >
                     {step.state === "done" ? "Undo" : "Mark done"}: {step.title}
                   </button>
@@ -176,46 +281,62 @@ const ConnectWhatsAppPage = () => {
           </section>
         </div>
 
-        <aside className="mt-10 lg:mt-0">
-          <div className="rounded-xl bg-sunken p-5">
-            <h2 className="text-caption uppercase text-ink-4">
-              {blocked ? "Why it's waiting" : "Where it stands"}
-            </h2>
-            <p className="mt-2 text-secondary text-ink-2">
-              {blocked
-                ? WHY_WAITING[blocked.id]
-                : canSend
-                  ? WHY_WAITING["secretary-login"]
-                  : `Step ${progress.currentNumber} of ${progress.total} is under way.`}
-            </p>
-            {stuckDays !== null ? (
-              <p className="mt-2 text-secondary text-ink-3">
-                Waiting {stuckDays} {stuckDays === 1 ? "day" : "days"}.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="mt-5 rounded-xl bg-sunken p-5">
-            <h2 className="text-caption uppercase text-ink-4">Contact</h2>
-            <dl className="mt-2">
-              {[
-                ["Connecting", church.whatsapp.connectedBy.name],
-                ["Email", church.whatsapp.connectedBy.email],
-                ["Phone", church.whatsapp.connectedBy.phone],
-              ].map(([term, value]) => (
-                <div key={term} className="flex justify-between gap-3 py-1.5">
-                  <dt className="flex-none text-secondary text-ink-3">{term}</dt>
-                  <dd className="min-w-0 text-right text-secondary text-ink">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <p className="mt-5 rounded-xl bg-neutral-bg p-4 text-secondary text-ink-2">
-            The reminder goes by email, since the church&rsquo;s WhatsApp can&rsquo;t send yet.
+        <aside className="mt-9 lg:mt-0">
+          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">
+            Meta admin contact
+          </h2>
+          <div className="mt-4 text-owner-ink text-body font-semibold">{church.metaAdminContact.fullName}</div>
+          <p className="mt-1 text-owner-ink-3 text-secondary">{church.metaAdminContact.email}</p>
+          <p className="text-owner-ink-3 text-secondary">{church.metaAdminContact.phone}</p>
+          <p className="mt-4 text-owner-ink-3 text-secondary">
+            Reminders go by email until the church&rsquo;s WhatsApp can send.
           </p>
+          <LinkButton className="mt-2" onClick={() => setDialog("contact")}>
+            Change contact
+          </LinkButton>
         </aside>
       </div>
+
+      {dialog === "reminder" ? (
+        <EmailPreviewDialog
+          title={`Send a reminder to ${firstName}?`}
+          to={`${church.metaAdminContact.fullName} · ${church.metaAdminContact.email}`}
+          {...reminderEmailContent(church)}
+          note={
+            church.reminders.length > 0
+              ? `This will be the ${church.reminders.length + 1}th reminder. The last one went ${dateLabel(
+                  church.reminders[church.reminders.length - 1]!.sentAt,
+                )}.`
+              : "This will be the first reminder."
+          }
+          confirmLabel="Send reminder"
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            sendReminder(church.id, "step");
+            setDialog(null);
+          }}
+        />
+      ) : null}
+
+      {dialog === "instructions" ? (
+        <InstructionsDialog
+          contactFirstName={firstName}
+          text={setupInstructionsText(church)}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+
+      {dialog === "contact" ? (
+        <ChangeContactDialog
+          churchName={church.name}
+          current={church.metaAdminContact}
+          onCancel={() => setDialog(null)}
+          onSave={(contact) => {
+            changeMetaAdminContact(church.id, contact);
+            setDialog(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 };
