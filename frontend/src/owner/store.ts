@@ -362,6 +362,46 @@ export type NewChurch = {
   secretaryWhatsappNumber: string;
 };
 
+const HONORIFICS = new Set([
+  "pastor",
+  "deacon",
+  "deaconess",
+  "dr",
+  "mr",
+  "mrs",
+  "ms",
+  "prophet",
+  "evangelist",
+  "apostle",
+  "rev",
+  "reverend",
+]);
+
+/// "1st", "2nd", "3rd", "4th" — for "This will be the 3rd reminder."
+export const ordinal = (n: number): string => {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+};
+
+/// The name to greet someone by, skipping a leading honorific — "Pastor
+/// Uche Obi" is greeted as Uche, not as "Pastor". Several of the seeded
+/// contacts carry one, and a plain `.split(" ")[0]` would address every
+/// email and dialog title to "Pastor" instead of the person.
+export const firstName = (fullName: string): string => {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const first = parts.find((part) => !HONORIFICS.has(part.replace(/\.$/, "").toLowerCase()));
+  return first ?? parts[0] ?? fullName;
+};
+
 /// A username from a full name: first initial, dot, surname. The same shape
 /// the design shows ("Ngozi Eze" → "n.eze").
 export const usernameFor = (fullName: string): string => {
@@ -541,8 +581,8 @@ export const sendReminder = (churchId: string, type: "step" | "card-expiry"): vo
       type: "reminder-sent",
       title:
         type === "step"
-          ? `Reminder emailed to ${church.metaAdminContact.fullName.split(" ")[0]}`
-          : `Card-expiry email sent to ${church.metaAdminContact.fullName.split(" ")[0]}`,
+          ? `Reminder emailed to ${firstName(church.metaAdminContact.fullName)}`
+          : `Card-expiry email sent to ${firstName(church.metaAdminContact.fullName)}`,
       detail:
         type === "step"
           ? `${church.name} · payment card on Meta`
@@ -576,20 +616,20 @@ const BLOCKED_STEP_REASON: Record<OnboardingStepId, string> = {
 
 export const reminderEmailContent = (church: Church): { subject: string; body: string } => {
   const blocked = church.steps.find((step) => step.state === "block");
-  const firstName = church.metaAdminContact.fullName.split(" ")[0];
+  const greeting = firstName(church.metaAdminContact.fullName);
   return {
     subject: `${church.shortName} WhatsApp: one step left`,
-    body: `Hello ${firstName},\n\n${church.shortName}'s WhatsApp is almost ready. ${
+    body: `Hello ${greeting},\n\n${church.shortName}'s WhatsApp is almost ready. ${
       blocked ? BLOCKED_STEP_REASON[blocked.id] : "One step is still outstanding"
     }.\n\nOnce it's done, we'll send a test message and then the Secretary's login.`,
   };
 };
 
 export const cardExpiryEmailContent = (church: Church): { subject: string; body: string } => {
-  const firstName = church.metaAdminContact.fullName.split(" ")[0];
+  const greeting = firstName(church.metaAdminContact.fullName);
   return {
     subject: `Your church's WhatsApp card expires ${formatCardExpiry(church)}`,
-    body: `Hello ${firstName},\n\nThe payment card on ${church.shortName}'s Meta account expires on ${formatCardExpiry(
+    body: `Hello ${greeting},\n\nThe payment card on ${church.shortName}'s Meta account expires on ${formatCardExpiry(
       church,
     )}. When it does, Meta stops delivering the church's WhatsApp messages, including offering approvals and reports.\n\nTo update it, open the church's Meta Business settings, go to Billing and payments, and add a new card.`,
   };

@@ -29,6 +29,8 @@ import {
   changeMetaAdminContact,
   churchChip,
   findChurch,
+  firstName,
+  ordinal,
   reminderEmailContent,
   sendReminder,
   sendSecretaryLogin,
@@ -39,7 +41,9 @@ import {
 import type { Church, OnboardingStepId } from "@/owner/types";
 
 const dateLabel = (iso: string): string =>
-  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
+  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(iso))
+    .replace(/,/g, "");
 
 const dateTimeLabel = (iso: string): string =>
   new Intl.DateTimeFormat("en-NG", {
@@ -48,7 +52,9 @@ const dateTimeLabel = (iso: string): string =>
     month: "short",
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(iso));
+  })
+    .format(new Date(iso))
+    .replace(/,/g, "");
 
 const NEXT_INSTRUCTIONS: Record<OnboardingStepId, { next: string; steps: string[]; closing: string }> = {
   "number-connected": {
@@ -133,7 +139,7 @@ const ConnectWhatsAppPage = () => {
   const upcoming = church.steps.filter(
     (step) => step.state !== "done" && step.id !== current?.id,
   );
-  const firstName = church.metaAdminContact.fullName.split(" ")[0] ?? church.metaAdminContact.fullName;
+  const contactFirstName = firstName(church.metaAdminContact.fullName);
 
   const handleSendLogin = () => {
     if (sendSecretaryLogin(church.id)) navigate(`/owner/churches/${church.id}/login-sent`);
@@ -299,12 +305,12 @@ const ConnectWhatsAppPage = () => {
 
       {dialog === "reminder" ? (
         <EmailPreviewDialog
-          title={`Send a reminder to ${firstName}?`}
+          title={`Send a reminder to ${contactFirstName}?`}
           to={`${church.metaAdminContact.fullName} · ${church.metaAdminContact.email}`}
           {...reminderEmailContent(church)}
           note={
             church.reminders.length > 0
-              ? `This will be the ${church.reminders.length + 1}th reminder. The last one went ${dateLabel(
+              ? `This will be the ${ordinal(church.reminders.length + 1)} reminder. The last one went ${dateLabel(
                   church.reminders[church.reminders.length - 1]!.sentAt,
                 )}.`
               : "This will be the first reminder."
@@ -320,7 +326,7 @@ const ConnectWhatsAppPage = () => {
 
       {dialog === "instructions" ? (
         <InstructionsDialog
-          contactFirstName={firstName}
+          contactFirstName={contactFirstName}
           text={setupInstructionsText(church)}
           onClose={() => setDialog(null)}
         />

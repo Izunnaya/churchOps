@@ -22,8 +22,10 @@ import {
   attentionChip,
   cardExpiryEmailContent,
   churchesSummary,
+  firstName,
   healthyLiveChurches,
   needsAttentionChurches,
+  ordinal,
   reminderEmailContent,
   sendReminder,
   stepProgress,
@@ -31,12 +33,15 @@ import {
 } from "@/owner/store";
 import type { Church, OnboardingStepId } from "@/owner/types";
 
-/// Two letters from a church's name, for the row's avatar.
+const SKIP_WORDS = new Set(["the", "st", "st.", "of", "and"]);
+
+/// Two letters from a church's name, for the row's avatar. Skips small
+/// connecting words so "Christ the Good Shepherd" reads as "CG", not the
+/// "the" that happens to come first.
 const initials = (name: string): string =>
   name
-    .replace(/^(The|St\.?)\s+/i, "")
     .split(/[\s,]+/)
-    .filter(Boolean)
+    .filter((word) => word && !SKIP_WORDS.has(word.toLowerCase()))
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
@@ -44,9 +49,9 @@ const initials = (name: string): string =>
 const lastReminderLabel = (church: Church): string | null => {
   const last = church.reminders[church.reminders.length - 1];
   if (!last) return null;
-  const date = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(last.sentAt),
-  );
+  const date = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(last.sentAt))
+    .replace(/,/g, "");
   return `last reminder ${date}`;
 };
 
@@ -222,12 +227,12 @@ const ChurchesPage = () => {
       {remindChurch ? (
         remindType === "step" ? (
           <EmailPreviewDialog
-            title={`Send a reminder to ${remindChurch.metaAdminContact.fullName.split(" ")[0]}?`}
+            title={`Send a reminder to ${firstName(remindChurch.metaAdminContact.fullName)}?`}
             to={`${remindChurch.metaAdminContact.fullName} · ${remindChurch.metaAdminContact.email}`}
             {...reminderEmailContent(remindChurch)}
             note={
               remindChurch.reminders.length > 0
-                ? `This will be the ${remindChurch.reminders.length + 1}th reminder.`
+                ? `This will be the ${ordinal(remindChurch.reminders.length + 1)} reminder.`
                 : "This will be the first reminder."
             }
             confirmLabel="Send reminder"

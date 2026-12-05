@@ -8,6 +8,7 @@ import { useState } from "react";
 import Dialog from "@/owner/components/Dialog";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import Field from "@/owner/components/Field";
+import { firstName } from "@/owner/store";
 import type { MetaAdminContact } from "@/owner/types";
 
 type Props = {
@@ -70,7 +71,7 @@ const ChangeContactDialog = ({ churchName, current, onCancel, onSave }: Props) =
         Email them the setup instructions now
       </label>
       <p className="mt-3 text-owner-ink-3 text-secondary">
-        {current.fullName.split(" ")[0]} stops getting reminders.
+        {firstName(current.fullName)} stops getting reminders.
       </p>
     </Dialog>
   );

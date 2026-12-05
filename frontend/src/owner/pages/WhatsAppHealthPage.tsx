@@ -63,7 +63,9 @@ const FailedRow = ({ church, label, recipientRole, maskedNumber, reason, occurre
     month: "short",
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(occurredAt));
+  })
+    .format(new Date(occurredAt))
+    .replace(/,/g, "");
 
   return (
     <div className="flex flex-wrap items-start gap-6 border-b border-owner-line py-5 last:border-b-0">
