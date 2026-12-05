@@ -3,16 +3,20 @@
 
   Invented, like everything in the design handoff: the names, numbers and
   figures are the kit's own fixtures, already committed in
-  design/source/v2-kit.js. No real church, person or number appears here, and
-  none may.
+  design/screens/owner/*.html. No real church, person or number appears
+  here, and none may.
 
   Three churches on purpose, because the owner's list is only interesting when
   it holds more than one kind of thing: one stuck mid-onboarding, two live,
   and of the two live ones a problem brewing on one. A seed where everything
   is fine tests nothing.
+
+  The figures hold together the way O5 requires: for every live church,
+  delivered + retrying + failed equals sent, and `failedMessages` has exactly
+  as many rows as the failed count.
 */
 
-import type { OnboardingStep, OwnerState } from "@/owner/types";
+import type { FailedMessage, OnboardingStep, OwnerState, Reminder } from "@/owner/types";
 
 /*
   The same five steps for every church. Worded twice: a step is described one
@@ -26,7 +30,7 @@ const steps = (): OnboardingStep[] => [
     titleBefore: "Connect the church's WhatsApp",
     title: "Number connected",
     detailBefore: "With the person named, using Meta's connect button",
-    detail: "The church keeps using WhatsApp Business on its phone.",
+    detail: "Connected with Meta.",
     state: "todo",
   },
   {
@@ -42,7 +46,8 @@ const steps = (): OnboardingStep[] => [
     titleBefore: "Payment card on Meta",
     title: "Payment card on Meta",
     detailBefore: "The church pays Meta per message",
-    detail: "Meta won't deliver messages until a card is on the account.",
+    detail:
+      "Not added yet, so Meta won't deliver messages. Someone with admin access needs to add a card in the billing settings of the church's Meta business account.",
     state: "todo",
   },
   {
@@ -50,7 +55,7 @@ const steps = (): OnboardingStep[] => [
     titleBefore: "Test message",
     title: "Test message",
     detailBefore: "Sent to you, from the church's number",
-    detail: "Sent to you from the church's number.",
+    detail: "Sent to you from the church's number once the card is added.",
     state: "todo",
   },
   {
@@ -74,7 +79,23 @@ const completed = (count: number, over: Partial<OnboardingStep>[] = []): Onboard
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number): string => new Date(Date.now() - days * DAY).toISOString();
 
-export const OWNER_STATE_VERSION = 1;
+const reminder = (id: string, type: Reminder["type"], daysBack: number): Reminder => ({
+  id,
+  type,
+  sentAt: daysAgo(daysBack),
+  channel: "email",
+});
+
+const failed = (
+  id: string,
+  label: string,
+  recipientRole: string,
+  maskedNumber: string,
+  reason: FailedMessage["reason"],
+  daysBack: number,
+): FailedMessage => ({ id, label, recipientRole, maskedNumber, reason, occurredAt: daysAgo(daysBack) });
+
+export const OWNER_STATE_VERSION = 2;
 
 export const seedState = (): OwnerState => ({
   version: OWNER_STATE_VERSION,
@@ -89,77 +110,82 @@ export const seedState = (): OwnerState => ({
       status: "onboarding",
       aiHelp: true,
       whatsapp: {
-        number: "0806 902 3315",
+        number: "+234 806 902 3315",
         displayName: "Grace Assembly Enugu",
-        connectedBy: {
-          name: "Pastor Uche Obi",
-          email: "uche.obi@graceassembly.example",
-          phone: "0806 902 3315",
-        },
         templatesApproved: 7,
         templatesTotal: 7,
       },
+      metaAdminContact: {
+        fullName: "Pastor Uche Obi",
+        email: "uche.obi@graceassembly.ng",
+        phone: "+234 803 225 6610",
+      },
       secretary: {
         fullName: "Ngozi Eze",
-        whatsappNumber: "0803 512 9047",
+        whatsappNumber: "+234 803 512 9047",
         username: "n.eze",
       },
       /*
         Stuck on the payment card, which is the interesting case: the first
         two steps are Meta's to approve and this one is the church's to do,
-        so it is the step that goes quiet. O1 surfaces it as "Stuck 4 days"
-        and O3 explains that only somebody with admin on the church's Meta
-        account can add it.
+        so it is the step that goes quiet. O1 surfaces it as a grey "Waiting
+        4 days" — grey, because the church is the one who must act, not the
+        owner — and O3 explains that only somebody with admin on the
+        church's Meta account can add it.
       */
-      steps: completed(2, [
-        {},
-        {},
-        { state: "block", blockedSince: daysAgo(4) },
-      ]),
-      startedAt: daysAgo(8),
+      steps: completed(2, [{}, {}, { state: "block", blockedSince: daysAgo(4) }]),
+      reminders: [reminder("r-ga-1", "step", 4), reminder("r-ga-2", "step", 2)],
+      startedAt: daysAgo(5),
       userCount: 0,
       activeUserCount: 0,
       lastActivity: "—",
       lastActivityDetail: "Not live yet",
       messagesSentThisMonth: 0,
       messagesDeliveredThisMonth: 0,
+      messagesRetryingThisMonth: 0,
+      failedMessages: [],
     },
     {
       id: "foursquare-tbc",
-      name: "Foursquare TBC",
+      name: "Foursquare TBC, Lagos",
       shortName: "Foursquare TBC",
       cityState: "Lagos",
       sundayServices: "1st Service 7:30 AM · 2nd Service 10:00 AM",
       status: "live",
       aiHelp: true,
       whatsapp: {
-        number: "0809 114 2200",
+        number: "+234 809 114 2200",
         displayName: "Foursquare TBC",
-        connectedBy: {
-          name: "Bisi Ade",
-          email: "bisi.ade@foursquaretbc.example",
-          phone: "0802 114 3398",
-        },
         templatesApproved: 7,
         templatesTotal: 7,
       },
+      metaAdminContact: {
+        fullName: "Deacon Femi Adeyemi",
+        email: "femi.adeyemi@foursquaretbc.ng",
+        phone: "+234 802 114 3398",
+      },
       secretary: {
         fullName: "Bisi Ade",
-        whatsappNumber: "0802 114 3398",
+        whatsappNumber: "+234 802 114 3398",
         username: "b.ade",
         sentAt: daysAgo(186),
         deliveredAt: daysAgo(186),
         signedInAt: daysAgo(0),
       },
       steps: completed(5),
+      reminders: [],
       startedAt: daysAgo(190),
       liveSince: daysAgo(186),
       userCount: 14,
       activeUserCount: 12,
       lastActivity: "Today",
-      lastActivityDetail: "Sunday Offering saved",
+      lastActivityDetail: "Offering saved",
       messagesSentThisMonth: 86,
       messagesDeliveredThisMonth: 84,
+      messagesRetryingThisMonth: 1,
+      failedMessages: [
+        failed("f-ft-1", "Weekly report ready", "Senior Pastor", "+234 802 *** 5530", "blocked", 4),
+      ],
     },
     {
       id: "christ-the-good-shepherd",
@@ -170,33 +196,94 @@ export const seedState = (): OwnerState => ({
       status: "live",
       aiHelp: false,
       whatsapp: {
-        number: "0803 771 0045",
+        number: "+234 803 771 0045",
         displayName: "Christ the Good Shepherd Ibadan",
-        connectedBy: {
-          name: "Tunde Ibrahim",
-          email: "tunde.ibrahim@ctgs.example",
-          phone: "0803 771 0045",
-        },
         templatesApproved: 7,
         templatesTotal: 7,
       },
+      metaAdminContact: {
+        fullName: "Pastor Daniel Akin",
+        email: "d.akin@goodshepherdibadan.org",
+        phone: "+234 803 771 0045",
+      },
       secretary: {
         fullName: "Funmi Eze",
-        whatsappNumber: "0812 990 4413",
+        whatsappNumber: "+234 812 990 4413",
         username: "f.eze",
         sentAt: daysAgo(95),
         deliveredAt: daysAgo(95),
         signedInAt: daysAgo(2),
       },
       steps: completed(5),
+      reminders: [],
       startedAt: daysAgo(99),
       liveSince: daysAgo(95),
+      // 26 days out from 5 Dec, inside the 30-day window the owner watches.
+      cardExpiresAt: "2026-12-31T00:00:00.000Z",
       userCount: 9,
       activeUserCount: 9,
       lastActivity: "Yesterday",
       lastActivityDetail: "Weekly report approved",
       messagesSentThisMonth: 226,
       messagesDeliveredThisMonth: 222,
+      messagesRetryingThisMonth: 1,
+      failedMessages: [
+        failed("f-cg-1", "Setup link", "Usher", "+234 816 *** 4410", "number-not-on-whatsapp", 2),
+        failed("f-cg-2", "Report returned", "Department Leader", "+234 705 *** 2281", "phone-off", 3),
+        failed("f-cg-3", "Offering approved", "Treasurer", "+234 809 *** 1172", "phone-off", 4),
+      ],
+    },
+  ],
+  notifications: [
+    {
+      id: "n-1",
+      type: "stuck",
+      title: "Grace Assembly has waited 4 days on step 3",
+      detail: "No payment card on Meta yet. Last reminder went by email.",
+      createdAt: daysAgo(0),
+      churchId: "grace-assembly",
+    },
+    {
+      id: "n-2",
+      type: "card-expiring",
+      title: "Card expires 31 Dec at Christ the Good Shepherd",
+      detail: "The church's messages stop if it runs out.",
+      createdAt: daysAgo(0),
+      churchId: "christ-the-good-shepherd",
+    },
+    {
+      id: "n-3",
+      type: "message-failed",
+      title: "A setup link didn't arrive at Christ the Good Shepherd",
+      detail: "The Usher's number isn't on WhatsApp.",
+      createdAt: daysAgo(1),
+      churchId: "christ-the-good-shepherd",
+    },
+    {
+      id: "n-4",
+      type: "reminder-sent",
+      title: "Reminder emailed to Pastor Uche",
+      detail: "Grace Assembly, Enugu · payment card on Meta",
+      createdAt: daysAgo(1),
+      readAt: daysAgo(1),
+      churchId: "grace-assembly",
+    },
+    {
+      id: "n-5",
+      type: "monthly-summary",
+      title: "November delivery: 97% across 2 churches",
+      detail: "Monthly summary. No church below 95%.",
+      createdAt: daysAgo(4),
+      readAt: daysAgo(4),
+    },
+    {
+      id: "n-6",
+      type: "meta-approval",
+      title: "Meta approved Grace Assembly's name and messages",
+      detail: "7 of 7 approved. Next: payment card.",
+      createdAt: daysAgo(5),
+      readAt: daysAgo(5),
+      churchId: "grace-assembly",
     },
   ],
 });
