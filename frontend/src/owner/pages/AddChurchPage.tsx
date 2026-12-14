@@ -17,8 +17,10 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import Field from "@/owner/components/Field";
+import LogoUpload from "@/owner/components/LogoUpload";
+import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, SecondaryButton, LinkButton } from "@/owner/components/Buttons";
-import { addChurch, usernameFor } from "@/owner/store";
+import { addChurch, churchInitials, usernameFor } from "@/owner/store";
 
 type Draft = {
   name: string;
@@ -82,9 +84,8 @@ const Section = ({
   children: React.ReactNode;
 }) => (
   <section className="mt-10 first:mt-0">
-    <div className="border-b border-owner-line pb-3">
-      <h2 className="text-owner-ink text-detail-header">{title}</h2>
-      {description ? <p className="mt-1 text-owner-ink-3 text-secondary">{description}</p> : null}
+    <div className="border-b border-owner-line pb-2.5">
+      <SectionHeader label={title} description={description} />
     </div>
     <div className="mt-5 flex flex-col gap-5">{children}</div>
   </section>
@@ -96,6 +97,13 @@ const AddChurchPage = () => {
   const [displayNameTouched, setDisplayNameTouched] = useState(false);
   const [aiHelp, setAiHelp] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
+
+  const handleLogoSelected = (file: File) => {
+    if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+    setLogoPreviewUrl(URL.createObjectURL(file));
+    setDraft((current) => ({ ...current, logoName: file.name }));
+  };
 
   const set = (key: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setDraft((current) => ({ ...current, [key]: event.target.value }));
@@ -132,6 +140,7 @@ const AddChurchPage = () => {
       ...draft,
       shortName: draft.shortName.trim() || draft.name.trim(),
       logoName: draft.logoName.trim() || undefined,
+      logoUrl: logoPreviewUrl ?? undefined,
       metaAdminContactPhone: draft.metaAdminContactPhone || draft.whatsappNumber,
       aiHelp,
     });
@@ -187,13 +196,10 @@ const AddChurchPage = () => {
                 placeholder="e.g. Enugu, Enugu State"
               />
             </div>
-            <Field
-              label="Logo"
-              value={draft.logoName}
-              onChange={set("logoName")}
-              optional
-              hint="Without one, the church's initials are used."
-              placeholder="PNG or JPG, 256px or larger"
+            <LogoUpload
+              initials={churchInitials(draft.name || draft.shortName || "?")}
+              previewUrl={logoPreviewUrl}
+              onFileSelected={handleLogoSelected}
             />
           </Section>
 
@@ -334,9 +340,9 @@ const AddChurchPage = () => {
         </div>
 
         <aside className="mt-10 lg:mt-0">
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">
-            After you create it
-          </h2>
+          <div className="border-b border-owner-line pb-2.5">
+            <SectionHeader label="After you create it" />
+          </div>
           {AFTER_CREATE.map((step, index) => (
             <div key={step.title} className="flex gap-3 py-3.5">
               <span className="flex size-6 flex-none items-center justify-center rounded-full bg-owner-avatar-bg text-caption font-semibold">

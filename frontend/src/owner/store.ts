@@ -365,6 +365,10 @@ export type NewChurch = {
   cityState: string;
   sundayServices: string;
   logoName?: string;
+  /// An object URL for the file the owner picked on O2. Session-only — the
+  /// prototype never uploads an image, the same reasoning logoName already
+  /// carries.
+  logoUrl?: string;
   aiHelp: boolean;
   whatsappNumber: string;
   whatsappDisplayName: string;
@@ -452,6 +456,7 @@ export const addChurch = (input: NewChurch): string => {
         shortName: input.shortName || input.name,
         cityState: input.cityState,
         logoName: input.logoName,
+        logoUrl: input.logoUrl,
         sundayServices: input.sundayServices,
         status: "onboarding",
         aiHelp: input.aiHelp,

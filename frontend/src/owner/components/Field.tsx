@@ -44,7 +44,7 @@ const Field = ({ label, hint, error, prefix, optional, id, className, ...input }
           id={fieldId}
           aria-describedby={hint || error ? describedBy : undefined}
           aria-invalid={error ? true : undefined}
-          className={`min-w-0 flex-1 rounded-owner-control border bg-owner-surface px-3.5 text-owner-ink text-body outline-none placeholder:text-owner-placeholder focus:border-owner-accent-blue focus:ring-2 focus:ring-owner-accent-blue/20 ${
+          className={`min-w-0 flex-1 rounded-owner-control border bg-owner-field px-3.5 text-owner-ink text-body outline-none transition-colors duration-150 placeholder:text-owner-placeholder hover:border-owner-ink-4 focus:border-owner-accent-blue focus:ring-2 focus:ring-owner-accent-blue/20 ${
             error ? "border-owner-accent-red" : "border-owner-line-2"
           }`}
           style={{ height: "var(--spacing-owner-field)" }}
