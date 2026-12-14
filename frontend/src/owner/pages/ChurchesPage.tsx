@@ -13,16 +13,16 @@
 
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, CreditCard, Plus, Search } from "lucide-react";
 import Chip from "@/owner/components/Chip";
 import ChurchAvatar from "@/owner/components/ChurchAvatar";
 import ProgressBar from "@/owner/components/ProgressBar";
+import SectionHeader from "@/owner/components/SectionHeader";
 import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import {
   attentionChip,
   cardExpiryEmailContent,
-  churchesSummary,
   firstName,
   healthyLiveChurches,
   needsAttentionChurches,
@@ -51,14 +51,27 @@ const BLOCKED_SHORT: Record<OnboardingStepId, string> = {
   "secretary-login": "ready to send the Secretary login",
 };
 
-const onboardingSubtitle = (church: Church): string => {
+/// Desktop: "Onboarding step 3 of 5 · no payment card on Meta · last
+/// reminder Tue 1 Dec". Mobile drops the "Onboarding" word and the
+/// reminder fragment — there isn't room, and the chip already says
+/// how long it's been waiting.
+const onboardingSubtitle = (church: Church, variant: "desktop" | "mobile"): string => {
   const { currentNumber, total, blockedStep } = stepProgress(church);
-  const parts = [`Onboarding step ${currentNumber} of ${total}`];
+  const stepLabel = variant === "desktop" ? `Onboarding step ${currentNumber} of ${total}` : `Step ${currentNumber} of ${total}`;
+  const parts = [stepLabel];
   if (blockedStep) parts.push(BLOCKED_SHORT[blockedStep.id]);
-  const reminder = lastReminderLabel(church);
-  if (reminder) parts.push(reminder);
+  if (variant === "desktop") {
+    const reminder = lastReminderLabel(church);
+    if (reminder) parts.push(reminder);
+  }
   return parts.join(" · ");
 };
+
+/// The chip the row shows uses the generic amber triangle by default, but
+/// a card-expiry problem carries its own mark — a credit card, matching
+/// the design's O1 and O5.
+const chipIcon = (tone: ReturnType<typeof attentionChip>["tone"], label: string) =>
+  tone === "act" && label.startsWith("Card expires") ? CreditCard : undefined;
 
 /*
   The whole row opens the church — not just the chevron at its end. A row is
@@ -71,6 +84,11 @@ const onboardingSubtitle = (church: Church): string => {
   its own line below, indented under the avatar, and needs no such handling
   of its own — it's a plain sibling link, not nested in anything.
 */
+/// The 3px left rail every Needs-attention row carries — grey for a church
+/// waiting on itself, amber for one the owner must act on.
+const railClassName = (tone: ReturnType<typeof attentionChip>["tone"]): string =>
+  tone === "act" ? "before:bg-owner-mark-amber" : "before:bg-owner-ink-4";
+
 const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church: Church) => void }) => {
   const chip = attentionChip(church);
   const onboarding = church.status === "onboarding";
@@ -88,25 +106,32 @@ const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church:
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") navigate(href);
         }}
-        className="flex cursor-pointer items-start gap-3.5 sm:items-center"
+        className={`relative flex cursor-pointer items-start gap-3.5 pl-4 before:absolute before:top-0 before:bottom-0 before:left-0 before:w-[3px] before:rounded-sm sm:items-center ${railClassName(chip.tone)}`}
       >
         <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
 
         <div className="min-w-0 flex-1">
           <div className="text-row-title text-owner-ink">{church.name}</div>
           <p className="mt-0.5 text-owner-ink-3 text-secondary">
-            {onboarding
-              ? onboardingSubtitle(church)
-              : "Live · messages stop if the card on Meta runs out"}
+            <span className="sm:hidden">
+              {onboarding
+                ? onboardingSubtitle(church, "mobile")
+                : "Live · messages stop if the card on Meta runs out"}
+            </span>
+            <span className="hidden sm:inline">
+              {onboarding
+                ? onboardingSubtitle(church, "desktop")
+                : "Live · messages stop if the card on Meta runs out"}
+            </span>
           </p>
-          {onboarding ? <ProgressBar steps={church.steps} /> : null}
+          {onboarding ? <ProgressBar steps={church.steps} widthClassName="w-40 sm:w-45" /> : null}
           <div className="mt-2.5 sm:hidden">
-            <Chip tone={chip.tone} label={chip.label} />
+            <Chip tone={chip.tone} label={chip.label} icon={chipIcon(chip.tone, chip.label)} />
           </div>
         </div>
 
         <div className="hidden flex-none items-center gap-3 sm:flex">
-          <Chip tone={chip.tone} label={chip.label} />
+          <Chip tone={chip.tone} label={chip.label} icon={chipIcon(chip.tone, chip.label)} />
           <SecondaryButton
             onClick={(event) => {
               event.stopPropagation();
@@ -141,12 +166,27 @@ const LiveRow = ({ church }: { church: Church }) => {
         <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
         <div className="min-w-0 flex-1">
           <div className="text-row-title text-owner-ink">{church.name}</div>
-          <p className="mt-0.5 text-owner-ink-3 text-secondary">
-            {church.userCount} {church.userCount === 1 ? "user" : "users"} · {church.whatsapp.number}
-            {deliveredPercent !== null ? ` · ${deliveredPercent}% delivered` : ""}
+          <p className="mt-0.5 text-owner-ink-3 text-secondary sm:hidden">
+            {church.userCount} {church.userCount === 1 ? "user" : "users"}
+            {deliveredPercent !== null ? (
+              <>
+                {" "}
+                · <span className="owner-num font-semibold text-owner-ink">{deliveredPercent}%</span> delivered
+              </>
+            ) : null}
+          </p>
+          <p className="mt-0.5 hidden text-owner-ink-3 text-secondary sm:block">
+            {church.userCount} {church.userCount === 1 ? "user" : "users"} ·{" "}
+            <span className="owner-num">{church.whatsapp.number}</span>
           </p>
         </div>
-        <Chip tone={chip.tone} label={chip.label} />
+        {deliveredPercent !== null ? (
+          <div className="hidden flex-none flex-col items-end sm:flex">
+            <b className="owner-num text-owner-ink">{deliveredPercent}%</b>
+            <span className="text-owner-ink-3 text-caption">delivered</span>
+          </div>
+        ) : null}
+        <Chip tone={chip.tone} label={chip.label} icon={chipIcon(chip.tone, chip.label)} />
         <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
       </Link>
     </li>
@@ -155,19 +195,16 @@ const LiveRow = ({ church }: { church: Church }) => {
 
 const Section = ({
   title,
-  description,
+  count,
   children,
 }: {
   title: string;
-  description?: string;
+  count: number;
   children: React.ReactNode;
 }) => (
-  <section className="mt-9 first:mt-0">
-    <div className="flex items-end justify-between gap-4 border-b border-owner-line pb-3">
-      <div>
-        <h2 className="text-owner-ink text-detail-header">{title}</h2>
-        {description ? <p className="mt-0.5 text-owner-ink-3 text-secondary">{description}</p> : null}
-      </div>
+  <section className="mt-11 first:mt-0">
+    <div className="border-b border-owner-line pb-2.5">
+      <SectionHeader label={title} count={count} />
     </div>
     {children}
   </section>
@@ -189,36 +226,65 @@ const ChurchesPage = () => {
 
   const remindType = remindChurch?.status === "onboarding" ? "step" : "card-expiry";
 
+  const total = state.churches.length;
+  const attentionCount = attention.length;
+
+  const searchField = (
+    <label className="flex h-owner-control w-full items-center gap-2 rounded-owner-control border border-owner-line-2 px-3.5 text-owner-ink-3 sm:w-60">
+      <Search aria-hidden size={17} />
+      <input
+        aria-label="Search churches"
+        placeholder="Search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        className="min-w-0 flex-1 bg-transparent text-body text-owner-ink outline-none placeholder:text-owner-placeholder"
+      />
+    </label>
+  );
+
   return (
     <div>
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      {/*
+        The search field sits beside Add church on desktop, in the same row
+        as the title. There's no room for that on a phone, so it drops to
+        its own full-width row below the subtitle instead.
+      */}
+      <div className="flex items-start justify-between gap-4 sm:mb-8">
+        <div className="min-w-0">
           <h1 className="text-owner-ink owner-page-title">Churches</h1>
-          <p className="mt-1.5 text-owner-ink-3 text-body">{churchesSummary(state)}</p>
+          <p className="mt-2 text-owner-ink-3 text-body">
+            {total} {total === 1 ? "church" : "churches"}
+            {attentionCount > 0 ? (
+              <>
+                {" "}
+                · <span className="font-semibold text-owner-state-act-ink">{attentionCount} need attention</span>
+              </>
+            ) : null}
+          </p>
         </div>
 
-        <Link to="/owner/churches/new" className="flex-none">
+        <div className="hidden flex-none items-center gap-2.5 sm:flex">
+          {searchField}
+          <Link to="/owner/churches/new" className="flex-none">
+            <PrimaryButton>
+              <Plus aria-hidden size={17} strokeWidth={2.2} />
+              Add church
+            </PrimaryButton>
+          </Link>
+        </div>
+
+        <Link to="/owner/churches/new" className="flex-none sm:hidden">
           <PrimaryButton>
             <Plus aria-hidden size={17} strokeWidth={2.2} />
-            <span className="hidden sm:inline">Add church</span>
-            <span className="sm:hidden">Add</span>
+            Add
           </PrimaryButton>
         </Link>
       </div>
 
-      <label className="mt-6 flex h-owner-control w-full items-center gap-2 rounded-owner-control border border-owner-line-2 px-3.5 text-owner-ink-3 sm:mt-5 sm:w-60">
-        <Search aria-hidden size={17} />
-        <input
-          aria-label="Search churches"
-          placeholder="Search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-body text-owner-ink outline-none placeholder:text-owner-placeholder"
-        />
-      </label>
+      <div className="mt-6 sm:hidden">{searchField}</div>
 
       {filteredAttention.length > 0 ? (
-        <Section title="Needs attention">
+        <Section title="Needs attention" count={filteredAttention.length}>
           <ul>
             {filteredAttention.map((church) => (
               <AttentionRow key={church.id} church={church} onRemind={setRemindChurch} />
@@ -227,7 +293,7 @@ const ChurchesPage = () => {
         </Section>
       ) : null}
 
-      <Section title="Live">
+      <Section title="Live" count={filteredLive.length}>
         {filteredLive.length === 0 ? (
           <p className="py-5 text-owner-ink-3 text-body">
             {query.trim() ? "No church matches that search." : "No church is live and healthy yet."}
