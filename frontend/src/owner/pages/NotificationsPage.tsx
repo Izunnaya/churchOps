@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertCircle,
+  CircleAlert,
   Check,
   Clock,
   CreditCard,
@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { LinkButton } from "@/owner/components/Buttons";
+import SectionHeader from "@/owner/components/SectionHeader";
 import {
   markAllNotificationsRead,
   markNotificationRead,
@@ -35,7 +36,7 @@ import type { OwnerNotification, OwnerNotificationType } from "@/owner/types";
 const TYPE_STYLE: Record<OwnerNotificationType, { icon: LucideIcon; bg: string; ink: string }> = {
   stuck: { icon: Clock, bg: "bg-owner-avatar-bg", ink: "text-owner-avatar-ink" },
   "card-expiring": { icon: CreditCard, bg: "bg-owner-state-act-bg", ink: "text-owner-state-act-ink" },
-  "message-failed": { icon: AlertCircle, bg: "bg-owner-state-problem-bg", ink: "text-owner-state-problem-ink" },
+  "message-failed": { icon: CircleAlert, bg: "bg-owner-state-problem-bg", ink: "text-owner-state-problem-ink" },
   "reminder-sent": { icon: Send, bg: "bg-owner-avatar-bg", ink: "text-owner-avatar-ink" },
   "meta-approval": { icon: Check, bg: "bg-owner-state-done-bg", ink: "text-owner-state-done-ink" },
   "monthly-summary": { icon: MessageSquare, bg: "bg-owner-avatar-bg", ink: "text-owner-avatar-ink" },
@@ -110,15 +111,15 @@ const NotificationsPage = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <div role="group" aria-label="Filter" className="flex gap-0.5 rounded-owner-dialog bg-owner-avatar-bg p-0.5">
+          <div role="group" aria-label="Filter" className="flex rounded-[9px] bg-owner-sunken p-0.75">
             {(["all", "unread"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
-                className={`h-9 rounded-owner-control px-3.5 text-secondary font-semibold ${
-                  filter === value ? "bg-owner-surface text-owner-ink shadow-sm" : "text-owner-ink-3"
+                className={`h-9 rounded-[7px] px-3.5 text-secondary font-semibold ${
+                  filter === value ? "bg-owner-page text-owner-ink shadow-owner-lift" : "text-owner-ink-3"
                 }`}
               >
                 {value === "all" ? "All" : "Unread"}
@@ -138,7 +139,9 @@ const NotificationsPage = () => {
       ) : (
         [...groups.entries()].map(([label, items]) => (
           <section key={label} className="mt-9">
-            <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">{label}</h2>
+            <div className="border-b border-owner-line pb-3">
+              <SectionHeader label={label} />
+            </div>
             <div>
               {items.map((notification) => (
                 <NotificationRow key={notification.id} notification={notification} />

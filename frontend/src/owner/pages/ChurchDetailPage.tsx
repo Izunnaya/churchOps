@@ -106,7 +106,7 @@ const Switch = ({ on, onToggle, label }: { on: boolean; onToggle: () => void; la
     }`}
   >
     <span
-      className={`absolute top-0.75 size-5 rounded-full bg-owner-surface transition-all duration-150 ${
+      className={`absolute top-0.75 size-5 rounded-full bg-owner-page transition-all duration-150 ${
         on ? "right-0.75" : "left-0.75"
       }`}
     />

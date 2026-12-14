@@ -255,6 +255,13 @@
      design gives these two different values (--warn-dot vs --warn). */
   --color-owner-mark-amber: #d97706;
 
+  /* The page itself (--bg) and a raised surface sitting on it (--raised) —
+     identical in light (both white) but not in dark, where the page is
+     darker than a dialog or card floating on it. Conflating them into one
+     token is invisible in light mode and wrong in dark: it was caught by
+     O7's filter control, whose selected segment is explicitly --bg, not
+     --raised, unlike the sidebar's theme switch a few lines of CSS away. */
+  --color-owner-page: #ffffff;
   --color-owner-surface: #ffffff;
   --color-owner-sidebar: #f7f7f5;
   --color-owner-sunken: #f1f1ee;
@@ -338,6 +345,7 @@ html[data-owner-theme="dark"] {
 
   --color-owner-mark-amber: #f59e0b;
 
+  --color-owner-page: #111214;
   --color-owner-surface: #1b1d21;
   --color-owner-sidebar: #0c0d0f;
   --color-owner-sunken: #1f2126;

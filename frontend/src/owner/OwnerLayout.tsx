@@ -64,7 +64,7 @@ const OwnerLayout = () => {
   ];
 
   return (
-    <div className="min-h-dvh bg-owner-surface text-owner-ink md:flex">
+    <div className="min-h-dvh bg-owner-page text-owner-ink md:flex">
       <aside className="hidden w-owner-sidebar flex-none flex-col bg-owner-sidebar px-4 py-7 md:flex">
         <Brand />
 
@@ -158,7 +158,7 @@ const OwnerLayout = () => {
         </main>
 
         {showTabBar ? (
-          <nav className="flex border-t border-owner-line bg-owner-surface md:hidden">
+          <nav className="flex border-t border-owner-line bg-owner-page md:hidden">
             {items.map((item) => (
               <NavLink
                 key={item.to}
