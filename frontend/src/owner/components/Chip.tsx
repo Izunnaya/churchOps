@@ -22,6 +22,12 @@
 import { AlertTriangle, Check, Clock, type LucideIcon } from "lucide-react";
 import type { Tone } from "@/owner/store";
 
+/*
+  "act" defaults to a warning triangle — the generic "you must act" mark.
+  A chip whose act is specifically a card problem passes its own `icon`
+  (CreditCard) at the call site instead; the triangle is reserved for
+  "problem" and for act states that have no more specific mark of their own.
+*/
 const TONES: Record<Tone, { className: string; icon: LucideIcon }> = {
   act: { className: "bg-owner-state-act-bg text-owner-state-act-ink", icon: AlertTriangle },
   waiting: { className: "bg-owner-state-waiting-bg text-owner-state-waiting-ink", icon: Clock },
@@ -42,7 +48,7 @@ const Chip = ({ tone, label, icon }: Props) => {
 
   return (
     <span
-      className={`inline-flex h-owner-chip flex-none items-center gap-1.5 whitespace-nowrap rounded-owner-chip px-2.5 text-chip ${className}`}
+      className={`inline-flex h-owner-chip flex-none items-center gap-1.5 whitespace-nowrap rounded-owner-chip py-0 pr-2.5 pl-2 text-chip ${className}`}
     >
       <Icon aria-hidden size={13} strokeWidth={2.4} />
       {label}

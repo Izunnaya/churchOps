@@ -29,7 +29,7 @@ const Dialog = ({ titleId, title, children, footer, wide }: Props) => (
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className={`w-full rounded-t-owner-dialog bg-owner-surface p-6 shadow-xl sm:w-[540px] sm:rounded-owner-dialog ${
+      className={`w-full rounded-t-owner-dialog border border-owner-dialog-line bg-owner-surface p-6 shadow-owner-dialog sm:w-[540px] sm:p-8 sm:rounded-owner-dialog ${
         wide ? "sm:w-[600px]" : ""
       }`}
     >

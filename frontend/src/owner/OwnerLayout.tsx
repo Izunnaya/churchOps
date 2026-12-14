@@ -65,7 +65,7 @@ const OwnerLayout = () => {
 
   return (
     <div className="min-h-dvh bg-owner-surface text-owner-ink md:flex">
-      <aside className="hidden w-owner-sidebar flex-none flex-col border-r border-owner-line bg-owner-sidebar p-4 md:flex">
+      <aside className="hidden w-owner-sidebar flex-none flex-col bg-owner-sidebar px-4 py-7 md:flex">
         <Brand />
 
         <nav className="flex flex-col gap-0.5">
@@ -78,20 +78,45 @@ const OwnerLayout = () => {
           ))}
         </nav>
 
-        <div className="mt-auto flex items-center justify-between gap-2 px-2.5">
-          <div className="text-owner-ink-3 text-secondary">
+        <div className="mt-auto">
+          <div className="px-2.5 text-owner-ink-3 text-secondary">
             Signed in as
             <br />
             <span className="font-semibold text-owner-ink">Platform owner</span>
           </div>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="flex size-9 flex-none items-center justify-center rounded-full text-owner-ink-3 hover:bg-owner-avatar-bg"
-          >
-            {theme === "dark" ? <Sun aria-hidden size={17} /> : <Moon aria-hidden size={17} />}
-          </button>
+
+          {/*
+            A two-option segmented switch, not an icon toggle — the design's
+            `.thm` / `.thm-o` pair. Each option carries its own icon and
+            label; the selected one takes the raised surface and the lift
+            shadow rather than a colour alone.
+          */}
+          <div className="mt-3 flex gap-0.5 rounded-[10px] border border-owner-line bg-owner-sunken p-[3px]">
+            {(
+              [
+                { value: "light", label: "Light", icon: Sun },
+                { value: "dark", label: "Dark", icon: Moon },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  if (option.value !== theme) toggleTheme();
+                }}
+                aria-pressed={theme === option.value}
+                className={[
+                  "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-secondary font-semibold",
+                  theme === option.value
+                    ? "bg-owner-surface text-owner-ink shadow-owner-lift"
+                    : "text-owner-ink-3 hover:text-owner-ink hover:bg-owner-hover",
+                ].join(" ")}
+              >
+                <option.icon aria-hidden size={14} />
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/*
@@ -122,13 +147,13 @@ const OwnerLayout = () => {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="flex size-9 flex-none items-center justify-center rounded-full text-owner-ink-3"
+            className="flex size-11 flex-none items-center justify-center rounded-[10px] text-owner-ink-3 hover:bg-owner-hover"
           >
             {theme === "dark" ? <Sun aria-hidden size={17} /> : <Moon aria-hidden size={17} />}
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-220 flex-1 px-4 py-8 md:px-16 md:py-12">
+        <main className="w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16">
           <Outlet />
         </main>
 
@@ -141,14 +166,18 @@ const OwnerLayout = () => {
                 end
                 className={({ isActive }) =>
                   [
-                    "flex min-h-owner-touch flex-1 items-center justify-center gap-2 py-3 text-secondary",
-                    isActive ? "font-semibold text-owner-accent-blue" : "text-owner-ink-2",
+                    "relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[12px]",
+                    isActive
+                      ? "font-bold text-owner-accent-blue after:absolute after:inset-x-[32%] after:top-0 after:h-[3px] after:rounded-b-[3px] after:bg-owner-accent-blue"
+                      : "font-semibold text-owner-ink-3",
                   ].join(" ")
                 }
               >
-                <item.icon aria-hidden size={18} />
-                {item.label}
-                {item.badge}
+                <item.icon aria-hidden size={22} />
+                <span className="flex items-center gap-1">
+                  {item.label}
+                  {item.badge}
+                </span>
               </NavLink>
             ))}
           </nav>
