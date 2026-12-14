@@ -11,7 +11,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
 export const PrimaryButton = ({ className = "", ...props }: ButtonProps) => (
   <button
     type="button"
-    className={`inline-flex h-owner-control flex-none items-center justify-center gap-2 rounded-owner-control bg-owner-button px-4.5 text-button text-owner-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(16,18,24,0.22)] transition-colors duration-150 hover:bg-owner-button-hover ${className}`}
+    className={`inline-flex h-owner-control flex-none items-center justify-center gap-2 rounded-owner-control bg-owner-button px-4.5 text-button text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(16,18,24,0.22)] transition-colors duration-150 hover:bg-owner-button-hover ${className}`}
     {...props}
   />
 );
