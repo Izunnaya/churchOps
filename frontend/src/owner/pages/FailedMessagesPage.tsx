@@ -12,6 +12,7 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import Chip from "@/owner/components/Chip";
+import SectionHeader from "@/owner/components/SectionHeader";
 import { FAILURE_REASON_COPY, allFailedMessages, useOwnerState } from "@/owner/store";
 
 const FailedMessagesPage = () => {
@@ -32,12 +33,10 @@ const FailedMessagesPage = () => {
 
       <section className="mt-9">
         <div className="border-b border-owner-line pb-3">
-          <h2 className="text-owner-ink text-detail-header">
-            {rows.length} this month
-          </h2>
-          <p className="mt-1 text-owner-ink-3 text-secondary">
-            Each person still sees the message in the app. Fix the reason so the next one arrives.
-          </p>
+          <SectionHeader
+            label={`${rows.length} this month`}
+            description="Each person still sees the message in the app. Fix the reason so the next one arrives."
+          />
         </div>
 
         {rows.length === 0 ? (

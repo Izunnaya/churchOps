@@ -13,7 +13,7 @@
 
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, CreditCard, Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import Chip from "@/owner/components/Chip";
 import ChurchAvatar from "@/owner/components/ChurchAvatar";
 import ProgressBar from "@/owner/components/ProgressBar";
@@ -66,12 +66,6 @@ const onboardingSubtitle = (church: Church, variant: "desktop" | "mobile"): stri
   }
   return parts.join(" · ");
 };
-
-/// The chip the row shows uses the generic amber triangle by default, but
-/// a card-expiry problem carries its own mark — a credit card, matching
-/// the design's O1 and O5.
-const chipIcon = (tone: ReturnType<typeof attentionChip>["tone"], label: string) =>
-  tone === "act" && label.startsWith("Card expires") ? CreditCard : undefined;
 
 /*
   The whole row opens the church — not just the chevron at its end. A row is
@@ -126,12 +120,12 @@ const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church:
           </p>
           {onboarding ? <ProgressBar steps={church.steps} widthClassName="w-40 sm:w-45" /> : null}
           <div className="mt-2.5 sm:hidden">
-            <Chip tone={chip.tone} label={chip.label} icon={chipIcon(chip.tone, chip.label)} />
+            <Chip tone={chip.tone} label={chip.label} />
           </div>
         </div>
 
         <div className="hidden flex-none items-center gap-3 sm:flex">
-          <Chip tone={chip.tone} label={chip.label} icon={chipIcon(chip.tone, chip.label)} />
+          <Chip tone={chip.tone} label={chip.label} />
           <SecondaryButton
             onClick={(event) => {
               event.stopPropagation();
@@ -186,7 +180,7 @@ const LiveRow = ({ church }: { church: Church }) => {
             <span className="text-owner-ink-3 text-caption">delivered</span>
           </div>
         ) : null}
-        <Chip tone={chip.tone} label={chip.label} icon={chipIcon(chip.tone, chip.label)} />
+        <Chip tone={chip.tone} label={chip.label} />
         <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
       </Link>
     </li>
