@@ -7,9 +7,12 @@
 import { useState } from "react";
 import { Check, Clock } from "lucide-react";
 import Dialog from "@/owner/components/Dialog";
+import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
+import { churchInitials } from "@/owner/store";
 
 type Props = {
+  churchName: string;
   whatsappNumber: string;
   /// The prototype has no owner phone of its own on file, so this is the
   /// one placeholder the 4 Dec spec names outright as invented and to be
@@ -18,7 +21,7 @@ type Props = {
   onClose: () => void;
 };
 
-const SendTestDialog = ({ whatsappNumber, ownerNumberEnding = "0188", onClose }: Props) => {
+const SendTestDialog = ({ churchName, whatsappNumber, ownerNumberEnding = "0188", onClose }: Props) => {
   const [sent, setSent] = useState(false);
 
   if (!sent) {
@@ -26,6 +29,7 @@ const SendTestDialog = ({ whatsappNumber, ownerNumberEnding = "0188", onClose }:
       <Dialog
         titleId="send-test-title"
         title="Send a test message?"
+        wide
         footer={
           <>
             <SecondaryButton onClick={onClose}>Not yet</SecondaryButton>
@@ -34,8 +38,21 @@ const SendTestDialog = ({ whatsappNumber, ownerNumberEnding = "0188", onClose }:
         }
       >
         <p className="text-owner-ink-3 text-secondary">
-          From {whatsappNumber}, to your WhatsApp ending {ownerNumberEnding}. It checks the number can
-          still send.
+          From {churchName}&rsquo;s number, {whatsappNumber}, to your WhatsApp ending{" "}
+          {ownerNumberEnding}. It checks the number can still send.
+        </p>
+
+        <div className="mt-4">
+          <WhatsAppPreview
+            senderName={churchName}
+            senderInitials={churchInitials(churchName)}
+            body={`This is a test message from ${churchName}. If you can read this, the church's WhatsApp is working.`}
+            time="3:42 PM"
+          />
+        </div>
+
+        <p className="mt-3.5 text-owner-ink-3 text-secondary">
+          WhatsApp only sends wording Meta has approved, so this message can&rsquo;t be edited.
         </p>
       </Dialog>
     );

@@ -683,6 +683,7 @@ export type EditableChurchDetails = {
   shortName: string;
   cityState: string;
   logoName?: string;
+  logoUrl?: string;
 };
 
 /// Short name, city and logo change immediately. A changed church name does
@@ -697,6 +698,7 @@ export const editChurchDetails = (churchId: string, input: EditableChurchDetails
       shortName: input.shortName || input.name,
       cityState: input.cityState,
       logoName: input.logoName,
+      logoUrl: input.logoUrl ?? church.logoUrl,
       name: renaming ? church.name : input.name,
       whatsapp: renaming
         ? { ...church.whatsapp, pendingDisplayName: { name: input.name.trim(), sentAt: new Date().toISOString() } }
