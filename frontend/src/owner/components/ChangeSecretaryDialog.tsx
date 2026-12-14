@@ -10,7 +10,6 @@ import Dialog from "@/owner/components/Dialog";
 import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import Field from "@/owner/components/Field";
-import { churchInitials } from "@/owner/store";
 
 /// A short, invented setup code for the preview bubble — the real backend
 /// issues the actual token; this only has to look like one, the same way
@@ -76,8 +75,6 @@ const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel, onS
         {fullName.trim() ? (
           <div className="mt-3">
             <WhatsAppPreview
-              senderName={churchName}
-              senderInitials={churchInitials(churchName)}
               body={`Hello, you've been added as Church Secretary for ${churchName}. Tap the link to set up your account: churchops.app/s/${previewSetupCode(fullName)}`}
               time="now"
             />

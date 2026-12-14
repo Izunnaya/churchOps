@@ -9,7 +9,6 @@ import { Check, Clock } from "lucide-react";
 import Dialog from "@/owner/components/Dialog";
 import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
-import { churchInitials } from "@/owner/store";
 
 type Props = {
   churchName: string;
@@ -44,8 +43,6 @@ const SendTestDialog = ({ churchName, whatsappNumber, ownerNumberEnding = "0188"
 
         <div className="mt-4">
           <WhatsAppPreview
-            senderName={churchName}
-            senderInitials={churchInitials(churchName)}
             body={`This is a test message from ${churchName}. If you can read this, the church's WhatsApp is working.`}
             time="3:42 PM"
           />

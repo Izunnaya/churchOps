@@ -13,10 +13,12 @@
 */
 
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, Copy } from "lucide-react";
+import { Check, Clock, Copy } from "lucide-react";
 import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
 import Chip from "@/owner/components/Chip";
+import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, LinkButton } from "@/owner/components/Buttons";
+
 import { findChurch, resendSecretaryLogin, useOwnerState } from "@/owner/store";
 import type { Church } from "@/owner/types";
 import { useState } from "react";
@@ -43,19 +45,17 @@ const Message = ({ church }: { church: Church }) => {
     <WhatsAppPreview
       senderName={church.name}
       senderInitials={initials(church.name)}
+      subtitle="Business account"
       time={at(church.secretary.sentAt).split(",")[0] ?? ""}
       buttonLabel="Set up my account"
       body={
         <>
-          Hello {firstName}, you have been set up as the first Secretary on{" "}
-          <strong>{church.name}</strong>&rsquo;s operations app.
+          Hello {firstName}, you&rsquo;ve been added as Church Secretary for {church.name}.
           <br />
           <br />
           Your username: <strong>{church.secretary.username}</strong>
           <br />
-          <br />
-          Tap the button to set your password. The link works once and expires in 48 hours.
-          If you weren&rsquo;t expecting this, ignore this message.
+          Set your own password with the button below. The link works once and expires in 48 hours.
         </>
       }
     />
@@ -93,62 +93,64 @@ const LoginSentPage = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-owner-ink owner-page-title">{church.shortName} is live</h1>
-        <Chip tone={signedIn ? "done" : "waiting"} label={signedIn ? "Secretary signed in" : "Waiting for Secretary"} />
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-owner-ink owner-page-title">{church.shortName} is live</h1>
+            <Chip tone={signedIn ? "done" : "waiting"} label={signedIn ? "Secretary signed in" : "Waiting for Secretary"} />
+          </div>
+          <p className="mt-1.5 text-owner-ink-3 text-body">
+            Login sent to {church.secretary.fullName} from the church&rsquo;s WhatsApp
+          </p>
+        </div>
+
+        <div className="flex flex-none items-center gap-3">
+          <LinkButton onClick={handleCopy}>
+            <Copy aria-hidden size={16} />
+            {copied ? "Copied" : "Copy setup link"}
+          </LinkButton>
+          <Link to={`/owner/churches/${church.id}`}>
+            <PrimaryButton>Open church</PrimaryButton>
+          </Link>
+        </div>
       </div>
-      <p className="mt-1.5 text-owner-ink-3 text-body">
-        Login sent to {church.secretary.fullName} from the church&rsquo;s WhatsApp
-      </p>
 
       <div className="mt-8 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <div>
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">
-            The message {church.secretary.fullName.split(" ")[0]} got
-          </h2>
+          <div className="border-b border-owner-line pb-3">
+            <SectionHeader label={`The message ${church.secretary.fullName.split(" ")[0]} got`} />
+          </div>
           <div className="mt-5">
             <Message church={church} />
-          </div>
-
-          <div className="mt-8 flex flex-wrap gap-2.5">
-            <Link to={`/owner/churches/${church.id}`}>
-              <PrimaryButton>Open church</PrimaryButton>
-            </Link>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex h-owner-control items-center gap-2 rounded-owner-control border border-owner-line-2 px-4.5 text-owner-ink text-button"
-            >
-              <Copy aria-hidden size={16} />
-              {copied ? "Copied" : "Copy setup link"}
-            </button>
           </div>
         </div>
 
         <aside className="mt-9 lg:mt-0">
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">Delivery</h2>
+          <div className="border-b border-owner-line pb-3">
+            <SectionHeader label="Delivery" />
+          </div>
           <ul className="mt-2">
-            <li className="flex gap-2.5 py-2">
-              <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-owner-state-done-ink" />
+            <li className="flex gap-3 py-3">
+              <Check aria-hidden size={18} strokeWidth={2.2} className="mt-0.5 flex-none text-owner-state-done-ink" />
               <span className="min-w-0">
                 <span className="block text-owner-ink text-body font-semibold">
-                  Sent from {church.whatsapp.number}
+                  Sent from <span className="owner-num">{church.whatsapp.number}</span>
                 </span>
                 <span className="block text-owner-ink-3 text-secondary">{at(church.secretary.sentAt)}</span>
               </span>
             </li>
-            <li className="flex gap-2.5 py-2">
-              <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-owner-state-done-ink" />
+            <li className="flex gap-3 py-3">
+              <Check aria-hidden size={18} strokeWidth={2.2} className="mt-0.5 flex-none text-owner-state-done-ink" />
               <span className="min-w-0">
                 <span className="block text-owner-ink text-body font-semibold">Delivered</span>
                 <span className="block text-owner-ink-3 text-secondary">{at(church.secretary.deliveredAt)}</span>
               </span>
             </li>
-            <li className="flex gap-2.5 py-2">
+            <li className="flex gap-3 py-3">
               {signedIn ? (
-                <CheckCircle2 aria-hidden size={17} className="mt-0.5 flex-none text-owner-state-done-ink" />
+                <Check aria-hidden size={18} strokeWidth={2.2} className="mt-0.5 flex-none text-owner-state-done-ink" />
               ) : (
-                <Clock aria-hidden size={17} className="mt-0.5 flex-none text-owner-ink-4" />
+                <Clock aria-hidden size={18} strokeWidth={2.2} className="mt-0.5 flex-none text-owner-ink-3" />
               )}
               <span className="min-w-0">
                 <span className="block text-owner-ink text-body font-semibold">
