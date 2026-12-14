@@ -20,6 +20,8 @@ import { CheckCircle2, ChevronLeft, Send } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Chip from "@/owner/components/Chip";
 import Collapsible from "@/owner/components/Collapsible";
+import ProgressBar from "@/owner/components/ProgressBar";
+import SectionHeader from "@/owner/components/SectionHeader";
 import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
 import InstructionsDialog from "@/owner/components/InstructionsDialog";
 import ChangeContactDialog from "@/owner/components/ChangeContactDialog";
@@ -165,6 +167,7 @@ const ConnectWhatsAppPage = () => {
           <p className="mt-1.5 text-owner-ink-3 text-body">
             {church.whatsapp.number} · started {dateLabel(church.startedAt)}
           </p>
+          <ProgressBar steps={church.steps} widthClassName="w-60" />
         </div>
 
         <div className="flex flex-none items-center gap-3">
@@ -185,7 +188,9 @@ const ConnectWhatsAppPage = () => {
 
       <div className="mt-9 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
         <div>
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">Setup</h2>
+          <div className="border-b border-owner-line pb-3">
+            <SectionHeader label="Setup" />
+          </div>
 
           {finished.length > 0 ? (
             <Collapsible
@@ -288,10 +293,10 @@ const ConnectWhatsAppPage = () => {
         </div>
 
         <aside className="mt-9 lg:mt-0">
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">
-            Meta admin contact
-          </h2>
-          <div className="mt-4 text-owner-ink text-body font-semibold">{church.metaAdminContact.fullName}</div>
+          <div className="mb-4 border-b border-owner-line pb-3">
+            <SectionHeader label="Meta admin contact" />
+          </div>
+          <div className="text-owner-ink text-body font-semibold">{church.metaAdminContact.fullName}</div>
           <p className="mt-1 text-owner-ink-3 text-secondary">{church.metaAdminContact.email}</p>
           <p className="text-owner-ink-3 text-secondary">{church.metaAdminContact.phone}</p>
           <p className="mt-4 text-owner-ink-3 text-secondary">
