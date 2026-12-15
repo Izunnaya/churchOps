@@ -809,7 +809,10 @@ withDatabase("the lists, counts and duplicate checks", () => {
     });
     expect(churchARow!.churchId).toBe(CHURCH_A.id);
 
-    await prisma.incomeCategory.deleteMany({ where: { name: "Harvest Thanksgiving" } });
+    // By id, not by name: a third church may hold a category of this name.
+    await prisma.incomeCategory.deleteMany({
+      where: { id: { in: [`${CHURCH_A.id}-income-only-a`, response.body.data.id] } },
+    });
   });
 });
 
