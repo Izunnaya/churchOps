@@ -33,8 +33,10 @@ const Brand = () => (
 
 const navClass = ({ isActive }: { isActive: boolean }): string =>
   [
-    "flex h-owner-control items-center gap-3 rounded-owner-control px-2.5 text-body",
-    isActive ? "bg-owner-surface font-semibold text-owner-ink ring-1 ring-owner-line-3" : "text-owner-ink-2",
+    "flex h-owner-control items-center gap-3 rounded-owner-control px-2.5 text-body transition-[background-color,border-color,box-shadow,color] duration-150 ease-out",
+    isActive
+      ? "bg-owner-surface font-semibold text-owner-ink ring-1 ring-owner-line-3"
+      : "text-owner-ink-2 hover:bg-owner-sunken hover:text-owner-ink",
   ].join(" ");
 
 const OwnerLayout = () => {
@@ -106,7 +108,7 @@ const OwnerLayout = () => {
                 }}
                 aria-pressed={theme === option.value}
                 className={[
-                  "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-secondary font-semibold",
+                  "owner-press flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-[13px] font-semibold transition-[background-color,border-color,box-shadow,color,transform] duration-150 ease-out active:scale-[0.97]",
                   theme === option.value
                     ? "bg-owner-surface text-owner-ink shadow-owner-lift"
                     : "text-owner-ink-3 hover:text-owner-ink hover:bg-owner-hover",
@@ -158,7 +160,7 @@ const OwnerLayout = () => {
           against the sidebar, not centred in the remaining space — every
           frame in the export wraps its main content in that cap.
         */}
-        <main className="w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16">
+        <main className="owner-main w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16">
           <div className="max-w-220">
             <Outlet />
           </div>
@@ -173,7 +175,7 @@ const OwnerLayout = () => {
                 end
                 className={({ isActive }) =>
                   [
-                    "relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[12px]",
+                    "relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[12px] transition-[background-color,border-color,box-shadow,color] duration-150 ease-out",
                     isActive
                       ? "font-bold text-owner-accent-blue after:absolute after:inset-x-[32%] after:top-0 after:h-[3px] after:rounded-b-[3px] after:bg-owner-accent-blue"
                       : "font-semibold text-owner-ink-3",

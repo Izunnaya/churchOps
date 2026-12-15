@@ -31,7 +31,7 @@ const ProgressBar = ({
   /// with 10px above it, O3's header bar 240px with 14px.
   className?: string;
 }) => (
-  <div className={`flex gap-1 ${className}`} aria-hidden="true">
+  <div className={`owner-fill flex gap-1 ${className}`} aria-hidden="true">
     {steps.map((step) => (
       <span key={step.id} className={`h-1 flex-1 rounded-full ${COLOR[step.state]}`} />
     ))}

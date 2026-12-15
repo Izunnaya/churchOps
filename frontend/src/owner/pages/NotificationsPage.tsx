@@ -66,7 +66,9 @@ const NotificationRow = ({ notification }: { notification: OwnerNotification }) 
     <Link
       to={notificationHref(notification)}
       onClick={() => markNotificationRead(notification.id)}
-      className={`-mx-4 flex items-start gap-3.5 px-4 py-4.5 ${unread ? "bg-owner-tint-blue" : ""}`}
+      className={`-mx-4 flex items-start gap-3.5 px-4 py-4.5 transition-[background-color,box-shadow] duration-150 ease-out ${
+        unread ? "bg-owner-tint-blue" : "hover:bg-owner-hover"
+      }`}
     >
       {unread ? (
         <span className="mt-3.5 size-2 flex-none rounded-full bg-owner-accent-blue" aria-label="Unread" />

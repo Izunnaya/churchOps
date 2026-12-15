@@ -49,7 +49,7 @@ const WhatsAppPreview = ({ senderName, senderInitials, subtitle, body, time, but
 
     <div className="flex flex-col gap-2 bg-owner-wa-bg p-3">
       <div className="max-w-[86%] self-start rounded-e-lg rounded-es-lg bg-owner-wa-bubble px-2.5 pt-2 pb-1.5 shadow-sm">
-        <div className="text-body text-owner-ink">{body}</div>
+        <div className="text-[15px] leading-[22px] text-owner-ink">{body}</div>
         <div className="mt-1 text-right text-caption text-owner-ink-3">{time}</div>
         {buttonLabel ? (
           <div className="mt-1.5 border-t border-owner-line-2 pt-1.5 text-center text-secondary font-semibold text-owner-accent-blue">

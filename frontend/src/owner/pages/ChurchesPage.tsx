@@ -100,7 +100,7 @@ const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church:
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") navigate(href);
         }}
-        className={`relative flex cursor-pointer items-start gap-3.5 pl-4 before:absolute before:top-0 before:bottom-0 before:left-0 before:w-[3px] before:rounded-sm sm:items-center ${railClassName(chip.tone)}`}
+        className={`relative flex cursor-pointer items-start gap-3.5 pl-4 transition-[background-color,box-shadow] duration-150 ease-out before:absolute before:top-0 before:bottom-0 before:left-0 before:w-[3px] before:rounded-sm hover:bg-owner-hover hover:shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)] sm:items-center ${railClassName(chip.tone)}`}
       >
         <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
 
@@ -156,7 +156,10 @@ const LiveRow = ({ church }: { church: Church }) => {
 
   return (
     <li className="border-b border-owner-line last:border-b-0">
-      <Link to={`/owner/churches/${church.id}`} className="flex items-center gap-3.5 py-5">
+      <Link
+        to={`/owner/churches/${church.id}`}
+        className="flex items-center gap-3.5 py-5 transition-[background-color,box-shadow] duration-150 ease-out hover:bg-owner-hover hover:shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)]"
+      >
         <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
         <div className="min-w-0 flex-1">
           <div className="text-row-title text-owner-ink">{church.name}</div>

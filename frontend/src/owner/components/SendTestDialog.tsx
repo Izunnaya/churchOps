@@ -61,7 +61,9 @@ const SendTestDialog = ({ churchName, whatsappNumber, ownerNumberEnding = "0188"
       title="Test message sent"
       footer={<PrimaryButton onClick={onClose}>Done</PrimaryButton>}
     >
-      <div className="flex flex-col gap-3">
+      {/* The result replaces the question in place, so it swaps rather than
+          arriving as a new screen. */}
+      <div className="owner-swap flex flex-col gap-3">
         <div className="flex items-center gap-2.5 text-owner-ink text-body">
           <Check aria-hidden size={17} className="text-owner-state-done-ink" />
           Sent just now

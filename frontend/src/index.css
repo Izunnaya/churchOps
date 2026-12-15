@@ -466,6 +466,139 @@ html[data-owner-theme="dark"] {
   letter-spacing: -0.02em;
 }
 
+/*
+  The owner screens' motion, transcribed from the design canvas
+  ("Platform owner screens redesign"): short ease-out entrances, a press
+  that gives under the finger, and nothing that moves for longer than it
+  takes to read it.
+
+  Scoped to the owner screens like the rest of this treatment — the
+  church-facing screens have not been reviewed for it.
+
+  Reduced motion doesn't switch everything off, it switches movement for a
+  plain fade: the same cue, without travel. Only the press feedback and the
+  progress fill stop entirely, because neither says anything a still frame
+  doesn't.
+*/
+@theme {
+  --ease-owner-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-owner-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes owner-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes owner-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes owner-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes owner-swap {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(2px);
+  }
+}
+
+@keyframes owner-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes owner-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Each block of a screen rises in turn, four steps and then together. */
+.owner-main > * > * > * {
+  animation: owner-rise 0.24s var(--ease-owner-out) both;
+}
+.owner-main > * > * > :nth-child(2) {
+  animation-delay: 0.03s;
+}
+.owner-main > * > * > :nth-child(3) {
+  animation-delay: 0.06s;
+}
+.owner-main > * > * > :nth-child(4) {
+  animation-delay: 0.09s;
+}
+.owner-main > * > * > :nth-child(n + 5) {
+  animation-delay: 0.12s;
+}
+
+/* A dialog is a sheet from the bottom on a phone and a small pop on a
+   desktop, over a scrim that only fades. */
+.owner-scrim {
+  animation: owner-fade 0.2s ease both;
+}
+
+.owner-dialog {
+  animation: owner-sheet 0.32s var(--ease-owner-drawer) both;
+}
+
+@media (width >= 40rem) {
+  .owner-dialog {
+    animation: owner-pop 0.24s var(--ease-owner-out) both;
+    transform-origin: center top;
+  }
+}
+
+/* One state replacing another in place — the test message's result
+   arriving where the question was. */
+.owner-swap {
+  animation: owner-swap 0.2s var(--ease-owner-out) both;
+}
+
+/* The onboarding bar fills a segment at a time, left to right. */
+.owner-fill > * {
+  transform-origin: left center;
+  animation: owner-fill 0.45s var(--ease-owner-out) both;
+}
+.owner-fill > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.owner-fill > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+.owner-fill > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+.owner-fill > :nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-main > * > * > *,
+  .owner-dialog,
+  .owner-swap {
+    animation-name: owner-fade;
+  }
+
+  .owner-fill > * {
+    animation: none;
+  }
+
+  .owner-press:active {
+    transform: none;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
