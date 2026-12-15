@@ -4,7 +4,8 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import AppRoutes from "@/AppRoutes";
-import { RequestFailed, isNoConnection } from "@/lib/api-client";
+import { expireSession } from "@/api/AuthApi";
+import { RequestFailed, isNoConnection, setSessionExpiredHandler } from "@/lib/api-client";
 import "@/index.css";
 
 /*
@@ -36,6 +37,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+setSessionExpiredHandler(() => expireSession(queryClient));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

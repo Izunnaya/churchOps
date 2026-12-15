@@ -14,7 +14,7 @@
   there is no token, `/me` answers 401, and ProtectedRoute sends you to sign in.
 */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AUTH_PATH,
@@ -88,6 +88,18 @@ export const useSignOut = () => {
     setAccessToken(null);
     queryClient.clear();
   };
+};
+
+/*
+  Runs when the server refuses the current token. The session entry is set to
+  null rather than removed: a removed query does not tell the components
+  watching it, so ProtectedRoute would keep admitting the person. Everything
+  else is dropped, for the same reason sign-out drops it.
+*/
+export const expireSession = (queryClient: QueryClient): void => {
+  const sessionHash = hashKey(authKeys.me());
+  queryClient.removeQueries({ predicate: (query) => query.queryHash !== sessionHash });
+  queryClient.setQueryData(authKeys.me(), null);
 };
 
 /// The sign-in failure a person should see. The server answers the same way for

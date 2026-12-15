@@ -88,6 +88,17 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
+/*
+  What to do when the server stops accepting the token. main.tsx sets it,
+  because ending a session means emptying the query cache and this file knows
+  nothing about that cache.
+*/
+let onSessionExpired: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  onSessionExpired = handler;
+}
+
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
@@ -104,6 +115,7 @@ export async function requestWithStatus<T>(
   options: RequestOptions = {},
 ): Promise<Answered<T>> {
   const { method = "GET", body, query } = options;
+  const sentToken = accessToken;
 
   let response: Response;
   try {
@@ -111,7 +123,7 @@ export async function requestWithStatus<T>(
       method,
       headers: {
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -124,6 +136,21 @@ export async function requestWithStatus<T>(
   }
 
   const payload = await readJson(response);
+
+  /*
+    A 401 ends the session only if it refused the token still in use. A late
+    answer to an older token must not sign out whoever signed in since, and a
+    401 from the sign-in endpoint means a wrong password, not an expired session.
+  */
+  if (
+    response.status === 401 &&
+    sentToken !== null &&
+    sentToken === accessToken &&
+    path !== `${AUTH_PATH}/login`
+  ) {
+    accessToken = null;
+    onSessionExpired?.();
+  }
 
   if (!response.ok) {
     const failure = readErrorEnvelope(payload);
