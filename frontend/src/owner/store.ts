@@ -308,7 +308,13 @@ export const churchHealthChip = (church: Church): { tone: Tone; label: string } 
   return { tone: "done", label: "Healthy" };
 };
 
-export type FailedMessageRow = FailedMessage & { churchId: string; churchName: string };
+export type FailedMessageRow = FailedMessage & {
+  churchId: string;
+  churchName: string;
+  /// O5's wide panel names the church in a 400px column, where the full
+  /// registered name does not fit on one line.
+  churchShortName: string;
+};
 
 /// Every failed message across every church, newest first — the list O5b
 /// shows, and the thing O5's per-church "Failed" count is counted from.
@@ -319,6 +325,7 @@ export const allFailedMessages = (state: OwnerState): FailedMessageRow[] =>
         ...message,
         churchId: church.id,
         churchName: church.name,
+        churchShortName: church.shortName,
       })),
     )
     .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
