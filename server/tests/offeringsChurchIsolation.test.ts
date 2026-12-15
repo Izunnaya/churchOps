@@ -282,7 +282,38 @@ async function buildChurch(
   };
 }
 
+/*
+  The database this process is actually connected to must announce itself as a
+  test database before any fixture write or delete.
+
+  `src/lib/env.ts` loads .env.test without `override`, so a DATABASE_URL already
+  present in the shell wins over the file, and `SELECT 1` would pass against a
+  development database. testDatabaseSafety.test.ts checks the files, not the
+  live environment, and does not run when this file is selected alone.
+
+  Returns a message, never the URL: it carries a password.
+*/
+function unsafeDatabaseTarget(): string | null {
+  const name = /\/([^/?]+)(?:\?|$)/.exec(
+    (process.env.DATABASE_URL ?? "").replace(/^[a-z]+:\/\//i, ""),
+  )?.[1];
+
+  if (!name) return "DATABASE_URL has no readable database name.";
+  if (!/test/i.test(name)) {
+    return `DATABASE_URL names the database "${name}", which is not a test database. Unset DATABASE_URL in your shell so server/.env.test applies.`;
+  }
+  return null;
+}
+
 beforeAll(async () => {
+  // Checked before connecting, so a wrong target is never written to. Setting
+  // databaseError also makes afterAll skip its delete.
+  const unsafe = unsafeDatabaseTarget();
+  if (unsafe !== null) {
+    databaseError = new Error(unsafe);
+    return;
+  }
+
   try {
     await prisma.$queryRaw`SELECT 1`;
   } catch (error) {
