@@ -19,7 +19,7 @@ const FailedMessagesPage = () => {
   const rows = allFailedMessages(state);
 
   return (
-    <div>
+    <div className="min-[1600px]:max-w-220">
       <BackLink to="/owner/whatsapp">WhatsApp health</BackLink>
 
       <h1 className="mb-8 text-owner-ink owner-page-title sm:mb-12">Failed messages</h1>

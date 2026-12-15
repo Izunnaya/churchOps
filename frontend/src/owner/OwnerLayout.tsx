@@ -156,12 +156,18 @@ const OwnerLayout = () => {
         </header>
 
         {/*
-          The content column is capped at 880px and sits left-aligned
-          against the sidebar, not centred in the remaining space — every
-          frame in the export wraps its main content in that cap.
+          The content column is left-aligned against the sidebar, not
+          centred in what's left.
+
+          880px up to 1600px wide. Past that the canvas doesn't widen the
+          lines, it puts the spare width to work as a panel beside the list
+          — see the "Wide monitors" note and the W-* artboards. Each screen
+          opts into that itself; until a screen has its panel, it stays at
+          880px rather than stretching, which is the one thing that note
+          rules out.
         */}
-        <main className="owner-main w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16">
-          <div className="max-w-220">
+        <main className="owner-main w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16 min-[1600px]:px-20">
+          <div className="max-w-220 min-[1600px]:max-w-[1600px]">
             <Outlet />
           </div>
         </main>
