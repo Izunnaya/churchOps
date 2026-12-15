@@ -16,6 +16,7 @@ import { ChevronRight, CreditCard } from "lucide-react";
 import Chip from "@/owner/components/Chip";
 import ProgressBar from "@/owner/components/ProgressBar";
 import { SecondaryButton } from "@/owner/components/Buttons";
+import WidePanel from "@/owner/components/WidePanel";
 import {
   churchChip,
   churchHasLiveProblem,
@@ -52,10 +53,7 @@ const SelectedChurchPanel = ({ church }: { church: Church }) => {
   const hasCardProblem = churchHasLiveProblem(church);
 
   return (
-    <aside
-      aria-label="Selected church"
-      className="sticky top-12 self-start border-l border-owner-line pl-10"
-    >
+    <WidePanel label="Selected church">
       <div className="flex items-center gap-3">
         <span className="flex size-11 flex-none items-center justify-center overflow-hidden rounded-full bg-owner-sunken text-body font-semibold text-owner-ink-2 shadow-[inset_0_0_0_1px_var(--color-owner-line-2)]">
           {church.logoUrl ? (
@@ -117,7 +115,7 @@ const SelectedChurchPanel = ({ church }: { church: Church }) => {
           <PanelLink to={`/owner/whatsapp?church=${church.id}`}>View delivery</PanelLink>
         )}
       </div>
-    </aside>
+    </WidePanel>
   );
 };
 
