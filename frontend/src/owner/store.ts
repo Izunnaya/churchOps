@@ -377,6 +377,24 @@ export const notificationHref = (notification: OwnerNotification): string => {
   }
 };
 
+/// What the panel's link says. The canvas draws only "Open church", on the
+/// card-expiry one; the rest name their own destination rather than send
+/// the owner somewhere unnamed.
+export const notificationOpenLabel = (notification: OwnerNotification): string => {
+  switch (notification.type) {
+    case "stuck":
+    case "reminder-sent":
+    case "meta-approval":
+      return "Open setup";
+    case "card-expiring":
+      return "Open church";
+    case "message-failed":
+      return "Open failed messages";
+    case "monthly-summary":
+      return "Open WhatsApp health";
+  }
+};
+
 export const markNotificationRead = (id: string): void =>
   update((state) => ({
     ...state,

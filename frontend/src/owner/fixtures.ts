@@ -124,7 +124,7 @@ const failed = (
 });
 
 
-export const OWNER_STATE_VERSION = 2;
+export const OWNER_STATE_VERSION = 3;
 
 export const seedState = (): OwnerState => ({
   version: OWNER_STATE_VERSION,
@@ -282,6 +282,10 @@ export const seedState = (): OwnerState => ({
       type: "card-expiring",
       title: "Card expires 31 Dec at Christ the Good Shepherd",
       detail: "The church's messages stop if it runs out.",
+      body: [
+        "The payment card on the church's Meta account expires on 31 December. If it runs out, the church's WhatsApp messages stop, including setup links and approvals.",
+        "Only their Meta admin contact can update the card, so the fix is an email to them.",
+      ],
       createdAt: daysAgo(0, 8, 30),
       churchId: "christ-the-good-shepherd",
     },

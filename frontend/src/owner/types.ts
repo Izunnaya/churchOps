@@ -173,6 +173,10 @@ export type OwnerNotification = {
   type: OwnerNotificationType;
   title: string;
   detail: string;
+  /// What the wide panel reads out in full, a paragraph per entry. Only
+  /// the card-expiry notification has this copy drawn on the canvas; the
+  /// rest fall back to `detail`, which is the one line the row shows.
+  body?: string[];
   createdAt: string;
   readAt?: string;
   /// Where it opens. A church-specific one carries the church's id so the
