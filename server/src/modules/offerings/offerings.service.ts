@@ -15,6 +15,9 @@ import {
 /// A person's name lives on their Member record, not on their account, so
 /// every actor is read through the member relation. `presentPerson` below puts
 /// it back together, and the wire shape — `{ id, fullName }` — is unchanged.
+/// Largest value a Postgres `Int` money column holds.
+const MAX_STORED_TOTAL_KOBO = 2_147_483_647;
+
 const actorSelect = {
   select: { id: true, member: { select: { firstName: true, lastName: true } } },
 } as const;
@@ -533,6 +536,19 @@ export async function recordRevision(
       const priorDelta = sum(priorRevisions.map((revision) => revision.deltaAmountKobo));
       const originalTotalKobo = counted.categoriesTotalKobo + priorDelta;
       const revisedTotalKobo = originalTotalKobo + delta;
+
+      // Both stored totals are Postgres `Int`. A sum past that would fail the
+      // insert and surface as a 500 the Treasurer can only retry, so refuse it
+      // here with a message instead. Throwing inside the transaction also rolls
+      // back the status change above (F-13 stays open for the storage fix).
+      if (
+        Math.abs(originalTotalKobo) > MAX_STORED_TOTAL_KOBO ||
+        Math.abs(revisedTotalKobo) > MAX_STORED_TOTAL_KOBO
+      ) {
+        throw badRequest(
+          "This correction would take the offering total past ₦21,474,836.47, the most the record can hold. Record it as a separate offering.",
+        );
+      }
 
       await tx.offeringRevision.create({
         data: {
