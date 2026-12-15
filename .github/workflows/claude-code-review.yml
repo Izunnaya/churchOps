@@ -18,6 +18,9 @@ jobs:
     #   github.event.pull_request.user.login == 'new-developer' ||
     #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
 
+    # The action refuses bot actors, so a push from @claude would only ever fail here.
+    if: github.actor != 'claude[bot]'
+
     runs-on: ubuntu-latest
     permissions:
       contents: read
