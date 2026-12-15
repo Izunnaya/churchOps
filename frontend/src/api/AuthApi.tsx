@@ -86,7 +86,9 @@ export const useSignOut = () => {
 
   return () => {
     setAccessToken(null);
-    queryClient.clear();
+    // Not `queryClient.clear()`: that drops the entries without telling the
+    // mounted session observer, so the protected screen would stay up.
+    expireSession(queryClient);
   };
 };
 
