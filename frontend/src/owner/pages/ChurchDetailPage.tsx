@@ -16,6 +16,8 @@ import { useState } from "react";
 import { Navigate, Link, useNavigate, useParams } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import BackLink from "@/owner/components/BackLink";
+import ChurchPanel from "@/owner/components/ChurchPanel";
+import { useWideLayout } from "@/owner/useWideLayout";
 import Chip from "@/owner/components/Chip";
 import ConfirmDialog from "@/owner/components/ConfirmDialog";
 import Collapsible from "@/owner/components/Collapsible";
@@ -130,6 +132,8 @@ const ChurchDetailPage = () => {
   const church = findChurch(state, churchId);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [newNumber, setNewNumber] = useState("");
+  /// Above the not-found return below, because a hook cannot sit after one.
+  const wide = useWideLayout();
 
   if (!church) {
     return (
@@ -182,6 +186,14 @@ const ChurchDetailPage = () => {
         </SecondaryButton>
       </div>
 
+      {/*
+        From 1600px People moves out of the column and into a 400px panel,
+        with Recent activity under it — the W-O4 artboard's grid, which
+        opens here, with the figures inside the left column.
+      */}
+      <div className="min-[1600px]:grid min-[1600px]:grid-cols-[minmax(0,1fr)_400px] min-[1600px]:items-start min-[1600px]:gap-14">
+      <div className="min-w-0">
+
       <div className="mt-8 grid grid-cols-2 gap-8 sm:mt-0 sm:grid-cols-4 sm:mb-14">
         <Figure label="Users" value={String(church.userCount)} note={`${church.activeUserCount} active${waiting > 0 ? `, ${waiting} waiting` : ""}`} />
         <Figure label="Last activity" value={church.lastActivity} note={church.lastActivityDetail} />
@@ -228,6 +240,7 @@ const ChurchDetailPage = () => {
         />
       </Section>
 
+      {wide ? null : (
       <Section title="People">
         <DetailRow
           label="Secretary"
@@ -252,6 +265,7 @@ const ChurchDetailPage = () => {
           trailing={<LinkButton onClick={() => setDialog("changeContact")}>Change</LinkButton>}
         />
       </Section>
+      )}
 
       <Section title="Settings" tight>
         <DetailRow
@@ -302,6 +316,16 @@ const ChurchDetailPage = () => {
           </button>
         </section>
       ) : null}
+      </div>
+
+        {wide ? (
+          <ChurchPanel
+            church={church}
+            onChangeSecretary={() => setDialog("changeSecretary")}
+            onChangeContact={() => setDialog("changeContact")}
+          />
+        ) : null}
+      </div>
 
       {dialog === "edit" ? (
         <EditDetailsDialog

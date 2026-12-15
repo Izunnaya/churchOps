@@ -183,6 +183,18 @@ export const formatDate = (iso: string): string =>
     .format(new Date(iso))
     .replace(/,/g, "");
 
+/// "today, 10:12 AM" on the day itself, "Tue 1 Dec" before it — the two
+/// forms the canvas uses in O4's Recent activity.
+export const formatActivityWhen = (iso: string): string => {
+  const date = new Date(iso);
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  return sameDay ? `today, ${formatTime(iso)}` : formatDate(iso);
+};
+
 /// "Thu 3 Dec, 10:42 AM"
 export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 
@@ -542,6 +554,8 @@ export const addChurch = (input: NewChurch): string => {
         messagesDeliveredThisMonth: 0,
         messagesRetryingThisMonth: 0,
         failedMessages: [],
+        /// A church added a moment ago has not done anything yet.
+        recentActivity: [],
       },
     ],
   }));
