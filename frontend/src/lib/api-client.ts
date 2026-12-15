@@ -63,6 +63,9 @@ export class RequestFailed extends Error {
 /// reached. Status 0 because there was none.
 export const NO_CONNECTION = "NO_CONNECTION";
 
+/// The server answered, but the session that asked has since ended.
+export const SESSION_CHANGED = "SESSION_CHANGED";
+
 export function isNoConnection(error: unknown): boolean {
   return error instanceof RequestFailed && error.code === NO_CONNECTION;
 }
@@ -159,6 +162,21 @@ export async function requestWithStatus<T>(
       failure.code ?? "UNKNOWN",
       failure.message ?? "Something went wrong. Please try again.",
       failure.details,
+    );
+  }
+
+  /*
+    An answer belongs to the session that asked for it. Emptying the cache on
+    sign-out does not stop a write already on its way, and that write's success
+    callback would put the old account's offering back for the next person to
+    read. Refusing it here covers every hook. The wording does not say the
+    write failed, because it may well have been saved.
+  */
+  if (sentToken !== accessToken) {
+    throw new RequestFailed(
+      0,
+      SESSION_CHANGED,
+      "You were signed out before this finished. Sign in again to check whether it was saved.",
     );
   }
 
