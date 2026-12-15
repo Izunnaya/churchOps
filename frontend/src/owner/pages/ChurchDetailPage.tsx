@@ -14,10 +14,15 @@
 
 import { useState } from "react";
 import { Navigate, Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, Lock, MessageSquare, Pencil, Send, Sparkles } from "lucide-react";
+import { Pencil } from "lucide-react";
+import BackLink from "@/owner/components/BackLink";
+import ChurchPanel from "@/owner/components/ChurchPanel";
+import { useWideLayout } from "@/owner/useWideLayout";
 import Chip from "@/owner/components/Chip";
 import ConfirmDialog from "@/owner/components/ConfirmDialog";
 import Collapsible from "@/owner/components/Collapsible";
+import DetailRow from "@/owner/components/DetailRow";
+import SectionHeader from "@/owner/components/SectionHeader";
 import SendTestDialog from "@/owner/components/SendTestDialog";
 import ChangeContactDialog from "@/owner/components/ChangeContactDialog";
 import ChangeSecretaryDialog from "@/owner/components/ChangeSecretaryDialog";
@@ -49,80 +54,66 @@ const since = (iso: string | undefined): string =>
 const sentAgo = (iso: string): string =>
   new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short" }).format(new Date(iso));
 
-const initials = (name: string): string =>
-  name
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
-
-const Figure = ({ label, value, note }: { label: string; value: string; note?: string }) => (
+/// The stat grid's own figure, coloured only where the design does —
+/// Delivered is the one value drawn in --ok; every other figure stays ink.
+const Figure = ({
+  label,
+  value,
+  note,
+  tone,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: "done";
+}) => (
   <div className="min-w-0 flex-1">
-    <p className="text-owner-ink-3 text-secondary">{label}</p>
-    <p className="mt-0.5 text-owner-ink owner-stat">{value}</p>
+    <p className="owner-section-label">{label}</p>
+    <p className={`mt-0.5 owner-stat ${tone === "done" ? "text-owner-state-done-ink" : "text-owner-ink"}`}>
+      {value}
+    </p>
     {note ? <p className="mt-0.5 text-owner-ink-3 text-secondary">{note}</p> : null}
   </div>
 );
 
 const Section = ({
   title,
-  description,
   children,
+  tight,
 }: {
   title: string;
-  description?: string;
   children: React.ReactNode;
+  /// Settings sits closer to More actions than the sections above it (40px
+  /// in the design, against 56px everywhere else).
+  tight?: boolean;
 }) => (
-  <section className="mt-9">
-    <div className="flex flex-wrap items-baseline gap-2.5 border-b border-owner-line pb-3">
-      <h2 className="text-owner-ink text-detail-header">{title}</h2>
-      {description ? <p className="text-owner-ink-3 text-secondary">{description}</p> : null}
+  <section className={tight ? "mt-10" : "mt-14"}>
+    <div className="border-b border-owner-line pb-3">
+      <SectionHeader label={title} />
     </div>
     {children}
   </section>
 );
 
-const Row = ({
-  icon: Icon,
-  avatar,
-  title,
-  chip,
-  detail,
-  action,
-}: {
-  icon?: typeof Lock;
-  avatar?: string;
-  title: React.ReactNode;
-  chip?: { tone: "act" | "waiting" | "done" | "problem"; label: string };
-  detail: React.ReactNode;
-  action?: { label: string; onClick: () => void; danger?: boolean };
-}) => (
-  <div className="flex min-h-18 items-center gap-3.5 border-b border-owner-line py-4 last:border-b-0">
-    {avatar ? (
-      <span className="flex size-9 flex-none items-center justify-center rounded-full bg-owner-avatar-bg text-secondary font-semibold text-owner-avatar-ink">
-        {avatar}
-      </span>
-    ) : Icon ? (
-      <Icon aria-hidden size={19} className="flex-none text-owner-ink-3" />
-    ) : null}
-
-    <div className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-owner-ink text-row-title">{title}</span>
-        {chip ? <Chip tone={chip.tone} label={chip.label} /> : null}
-      </div>
-      <div className="mt-0.5 text-owner-ink-3 text-secondary">{detail}</div>
-    </div>
-
-    {action ? (
-      action.danger ? (
-        <DangerButton onClick={action.onClick}>{action.label}</DangerButton>
-      ) : (
-        <LinkButton onClick={action.onClick}>{action.label}</LinkButton>
-      )
-    ) : null}
-  </div>
+/// The AI-help toggle on O4 — a real switch, not a text button, matching
+/// the 44×26px pill the design draws with a 20px knob.
+const Switch = ({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={on}
+    aria-label={label}
+    onClick={onToggle}
+    className={`relative h-6.5 w-11 flex-none rounded-full transition-colors duration-150 ${
+      on ? "bg-owner-accent-blue" : "bg-owner-line-2"
+    }`}
+  >
+    <span
+      className={`absolute top-0.75 size-5 rounded-full bg-owner-page transition-all duration-150 ${
+        on ? "right-0.75" : "left-0.75"
+      }`}
+    />
+  </button>
 );
 
 type DialogState =
@@ -141,6 +132,8 @@ const ChurchDetailPage = () => {
   const church = findChurch(state, churchId);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [newNumber, setNewNumber] = useState("");
+  /// Above the not-found return below, because a hook cannot sit after one.
+  const wide = useWideLayout();
 
   if (!church) {
     return (
@@ -165,31 +158,43 @@ const ChurchDetailPage = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={() => navigate("/owner")}
-          className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
-        >
-          <ChevronLeft aria-hidden size={18} />
-          Churches
-        </button>
+      <BackLink to="/owner">Churches</BackLink>
+
+      {/*
+        The title is the church's short name — the city is already the
+        first thing the line underneath says, and the design doesn't
+        repeat it.
+      */}
+      <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-owner-ink owner-page-title">{church.shortName}</h1>
+            <Chip
+              tone={church.status === "paused" ? "waiting" : "done"}
+              label={church.status === "paused" ? "Paused" : "Live"}
+            />
+            {pending ? <Chip tone="waiting" label="Name change waiting for Meta" /> : null}
+          </div>
+          <p className="mt-1.5 text-owner-ink-3 text-body">
+            {church.cityState} · live since {since(church.liveSince)}
+          </p>
+        </div>
+
         <SecondaryButton onClick={() => setDialog("edit")}>
           <Pencil aria-hidden size={16} />
           Edit details
         </SecondaryButton>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 className="text-owner-ink owner-page-title">{church.name}</h1>
-        <Chip tone={church.status === "paused" ? "waiting" : "done"} label={church.status === "paused" ? "Paused" : "Live"} />
-        {pending ? <Chip tone="waiting" label="Name change waiting for Meta" /> : null}
-      </div>
-      <p className="mt-1.5 text-owner-ink-3 text-body">
-        {church.cityState} · live since {since(church.liveSince)}
-      </p>
+      {/*
+        From 1600px People moves out of the column and into a 400px panel,
+        with Recent activity under it — the W-O4 artboard's grid, which
+        opens here, with the figures inside the left column.
+      */}
+      <div className="min-[1600px]:grid min-[1600px]:grid-cols-[minmax(0,1fr)_400px] min-[1600px]:items-start min-[1600px]:gap-14">
+      <div className="min-w-0">
 
-      <div className="mt-8 grid grid-cols-2 gap-6 border-y border-owner-line py-6 sm:grid-cols-4">
+      <div className="mt-8 grid grid-cols-2 gap-8 sm:mt-0 sm:grid-cols-4 sm:mb-14">
         <Figure label="Users" value={String(church.userCount)} note={`${church.activeUserCount} active${waiting > 0 ? `, ${waiting} waiting` : ""}`} />
         <Figure label="Last activity" value={church.lastActivity} note={church.lastActivityDetail} />
         <Figure label="Sent this month" value={String(totals.sent)} note="WhatsApp messages" />
@@ -197,23 +202,23 @@ const ChurchDetailPage = () => {
           label="Delivered"
           value={totals.deliveredPercent === null ? "—" : `${totals.deliveredPercent}%`}
           note={`${totals.delivered} of ${totals.sent}`}
+          tone="done"
         />
       </div>
 
       <Section title="Church WhatsApp">
-        <Row
-          icon={MessageSquare}
-          title={church.whatsapp.number}
-          chip={{ tone: "done", label: "Connected" }}
-          detail=""
+        <DetailRow
+          label="Number"
+          value={<span className="owner-num">{church.whatsapp.number}</span>}
+          trailing={<Chip tone="done" label="Connected" />}
         />
-        <Row
-          title="Shown as"
-          detail={
+        <DetailRow
+          label="Shown as"
+          value={
             pending ? (
               <>
                 {church.whatsapp.displayName} · changing to <strong>{pending.name}</strong>
-                <span className="mt-0.5 block">
+                <span className="mt-0.5 block text-owner-ink-3 text-secondary">
                   Sent {sentAgo(pending.sentAt)}. Messages use the old name until it&rsquo;s approved.
                 </span>
                 <LinkButton className="mt-1" onClick={() => cancelNameChange(church.id)}>
@@ -224,78 +229,79 @@ const ChurchDetailPage = () => {
               `${church.whatsapp.displayName} · ${church.whatsapp.templatesApproved} of ${church.whatsapp.templatesTotal} messages approved`
             )
           }
-          action={{ label: "Send test", onClick: () => setDialog("sendTest") }}
+          trailing={<LinkButton onClick={() => setDialog("sendTest")}>Send test</LinkButton>}
         />
-        <Row
-          title="Delivery"
-          detail={totals.deliveredPercent === null ? "Nothing sent yet" : `${totals.deliveredPercent}% this month`}
-          action={{
-            label: "View delivery",
-            onClick: () => navigate(`/owner/whatsapp?church=${church.id}`),
-          }}
+        <DetailRow
+          label="Delivery"
+          value={totals.deliveredPercent === null ? "Nothing sent yet" : `${totals.deliveredPercent}% this month`}
+          trailing={
+            <LinkButton onClick={() => navigate(`/owner/whatsapp?church=${church.id}`)}>View delivery</LinkButton>
+          }
         />
       </Section>
 
+      {wide ? null : (
       <Section title="People">
-        <Row
-          avatar={initials(church.secretary.fullName)}
-          title={church.secretary.fullName}
-          chip={{ tone: "done", label: "Active" }}
-          detail={`${church.secretary.whatsappNumber} · ${church.secretary.signedInAt ? "signed in" : "not signed in yet"}`}
-          action={{ label: "Change", onClick: () => setDialog("changeSecretary") }}
+        <DetailRow
+          label="Secretary"
+          value={
+            <>
+              <span className="font-semibold">{church.secretary.fullName}</span>{" "}
+              <span className="text-owner-ink-3">
+                · {church.secretary.signedInAt ? "signed in today" : "not signed in yet"}
+              </span>
+            </>
+          }
+          trailing={<LinkButton onClick={() => setDialog("changeSecretary")}>Change</LinkButton>}
         />
-        <Row
-          avatar={initials(church.metaAdminContact.fullName)}
-          title={church.metaAdminContact.fullName}
-          detail={church.metaAdminContact.email}
-          action={{ label: "Change", onClick: () => setDialog("changeContact") }}
+        <DetailRow
+          label="Meta admin contact"
+          value={
+            <>
+              <span className="font-semibold">{church.metaAdminContact.fullName}</span>{" "}
+              <span className="text-owner-ink-3">· {church.metaAdminContact.email}</span>
+            </>
+          }
+          trailing={<LinkButton onClick={() => setDialog("changeContact")}>Change</LinkButton>}
         />
       </Section>
+      )}
 
-      <Section title="Settings">
-        <Row
-          icon={Sparkles}
-          title={`AI help is ${church.aiHelp ? "on" : "off"}`}
-          detail={
+      <Section title="Settings" tight>
+        <DetailRow
+          label="AI help"
+          value={
             church.aiHelp
               ? "Drafts and suggestions only. Agreed on the onboarding form."
-              : "The church did not agree to AI help. Nothing is suggested anywhere."
+              : "Off — no suggestions anywhere."
           }
-          action={{ label: church.aiHelp ? "Turn off" : "Turn on", onClick: () => setAiHelp(church.id, !church.aiHelp) }}
+          trailing={<Switch on={church.aiHelp} onToggle={() => setAiHelp(church.id, !church.aiHelp)} label="AI help" />}
         />
       </Section>
 
       <Collapsible
         className="mt-6"
-        summary={<span className="text-owner-ink-2 text-body font-semibold">More actions</span>}
+        summary={<span className="text-owner-ink-3 text-body font-semibold">More actions</span>}
       >
         <div className="pt-2">
-          <Row
-            icon={MessageSquare}
-            title="Change WhatsApp number"
-            detail="Messages pause until the new number is connected and approved."
-            action={{ label: "Change number", onClick: () => setDialog("changeNumber"), danger: true }}
+          <DetailRow
+            label="Change WhatsApp number"
+            value={<span className="text-owner-ink-3">Messages pause until the new number is connected and approved.</span>}
+            trailing={<DangerButton onClick={() => setDialog("changeNumber")}>Change number</DangerButton>}
           />
-          <Row
-            icon={Lock}
-            title={church.status === "paused" ? "This church is paused" : "Pause this church"}
-            detail="Nobody can sign in. Records are kept."
-            action={{
-              label: church.status === "paused" ? "Resume" : "Pause church",
-              onClick: () => setDialog("pause"),
-              danger: church.status !== "paused",
-            }}
+          <DetailRow
+            label={church.status === "paused" ? "This church is paused" : "Pause this church"}
+            value={<span className="text-owner-ink-3">Nobody can sign in. Records are kept.</span>}
+            trailing={
+              church.status === "paused" ? (
+                <SecondaryButton onClick={() => setDialog("pause")}>Resume</SecondaryButton>
+              ) : (
+                <DangerButton onClick={() => setDialog("pause")}>Pause church</DangerButton>
+              )
+            }
           />
         </div>
       </Collapsible>
-
-      <Link
-        to={`/owner/churches/${church.id}/login-sent`}
-        className="mt-9 inline-flex min-h-owner-touch items-center gap-2 text-owner-accent-blue text-body font-semibold"
-      >
-        <Send aria-hidden size={18} />
-        See the Secretary&rsquo;s login message
-      </Link>
 
       {/* Not in the design: moves an approval that really happens at Meta. */}
       {pending ? (
@@ -310,6 +316,16 @@ const ChurchDetailPage = () => {
           </button>
         </section>
       ) : null}
+      </div>
+
+        {wide ? (
+          <ChurchPanel
+            church={church}
+            onChangeSecretary={() => setDialog("changeSecretary")}
+            onChangeContact={() => setDialog("changeContact")}
+          />
+        ) : null}
+      </div>
 
       {dialog === "edit" ? (
         <EditDetailsDialog
@@ -318,6 +334,7 @@ const ChurchDetailPage = () => {
             shortName: church.shortName,
             cityState: church.cityState,
             logoName: church.logoName,
+            logoUrl: church.logoUrl,
           }}
           onCancel={() => setDialog(null)}
           onSave={(details) => {
@@ -328,12 +345,16 @@ const ChurchDetailPage = () => {
       ) : null}
 
       {dialog === "sendTest" ? (
-        <SendTestDialog whatsappNumber={church.whatsapp.number} onClose={() => setDialog(null)} />
+        <SendTestDialog
+          churchName={church.shortName}
+          whatsappNumber={church.whatsapp.number}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
 
       {dialog === "changeSecretary" ? (
         <ChangeSecretaryDialog
-          churchName={church.name}
+          churchName={church.shortName}
           currentSecretaryName={church.secretary.fullName}
           onCancel={() => setDialog(null)}
           onSend={(fullName, whatsappNumber) => {

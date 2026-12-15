@@ -10,6 +10,8 @@ import { useState } from "react";
 import Dialog from "@/owner/components/Dialog";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import Field from "@/owner/components/Field";
+import LogoUpload from "@/owner/components/LogoUpload";
+import { churchInitials } from "@/owner/store";
 import type { EditableChurchDetails } from "@/owner/store";
 
 type Props = {
@@ -23,8 +25,15 @@ const EditDetailsDialog = ({ current, onCancel, onSave }: Props) => {
   const [shortName, setShortName] = useState(current.shortName);
   const [cityState, setCityState] = useState(current.cityState);
   const [logoName, setLogoName] = useState(current.logoName ?? "");
+  const [logoUrl, setLogoUrl] = useState(current.logoUrl);
 
   const renaming = name.trim() !== current.name.trim() && name.trim().length > 0;
+
+  const handleLogoSelected = (file: File) => {
+    if (logoUrl) URL.revokeObjectURL(logoUrl);
+    setLogoUrl(URL.createObjectURL(file));
+    setLogoName(file.name);
+  };
 
   return (
     <Dialog
@@ -33,7 +42,9 @@ const EditDetailsDialog = ({ current, onCancel, onSave }: Props) => {
       footer={
         <>
           <SecondaryButton onClick={onCancel}>Cancel</SecondaryButton>
-          <PrimaryButton onClick={() => onSave({ name, shortName, cityState, logoName: logoName || undefined })}>
+          <PrimaryButton
+            onClick={() => onSave({ name, shortName, cityState, logoName: logoName || undefined, logoUrl })}
+          >
             {renaming ? "Save and send to Meta" : "Save changes"}
           </PrimaryButton>
         </>
@@ -58,12 +69,10 @@ const EditDetailsDialog = ({ current, onCancel, onSave }: Props) => {
             onChange={(event) => setCityState(event.target.value)}
           />
         </div>
-        <Field
-          label="Logo"
-          optional
-          value={logoName}
-          onChange={(event) => setLogoName(event.target.value)}
-          hint="Without one, the church's initials are used."
+        <LogoUpload
+          initials={churchInitials(name || shortName || "?")}
+          previewUrl={logoUrl}
+          onFileSelected={handleLogoSelected}
         />
       </div>
 

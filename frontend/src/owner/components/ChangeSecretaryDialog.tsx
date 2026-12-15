@@ -7,8 +7,19 @@
 
 import { useState } from "react";
 import Dialog from "@/owner/components/Dialog";
+import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import Field from "@/owner/components/Field";
+
+/// A short, invented setup code for the preview bubble — the real backend
+/// issues the actual token; this only has to look like one, the same way
+/// SendTestDialog's "3:42 PM" is a representative time, not a real one.
+const previewSetupCode = (fullName: string): string =>
+  fullName
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+    .padEnd(4, "X")
+    .slice(0, 4);
 
 type Props = {
   churchName: string;
@@ -57,9 +68,20 @@ const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel, onS
       <div className="mt-5 rounded-owner-card bg-owner-sunken p-4">
         <div className="text-owner-ink text-body font-semibold">What happens</div>
         <p className="mt-1.5 text-owner-ink-3 text-secondary">
-          The new Secretary gets a setup link on WhatsApp from {churchName}.
+          The new Secretary gets this on WhatsApp from {churchName}. Meta has approved the wording, so
+          it can&rsquo;t be edited.
         </p>
-        <p className="mt-1 text-owner-ink-3 text-secondary">
+
+        {fullName.trim() ? (
+          <div className="mt-3">
+            <WhatsAppPreview
+              body={`Hello, you've been added as Church Secretary for ${churchName}. Tap the link to set up your account: churchops.app/s/${previewSetupCode(fullName)}`}
+              time="now"
+            />
+          </div>
+        ) : null}
+
+        <p className="mt-3 text-owner-ink-3 text-secondary">
           {currentSecretaryName} stops being Secretary and is told on WhatsApp. Her account and any
           other roles she has stay as they are.
         </p>

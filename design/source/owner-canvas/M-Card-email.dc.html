@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Email about expiring card, mobile</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38)}
+@media (prefers-color-scheme:dark){:root{--btn-h:#3451C7;--ok-bg:#10281A;--hover:#17191D;--lift:0 1px 2px rgba(0,0,0,.4);--field:#1A1C20;--field2:#26292F;--dlg-line:#30333A;--dlg-shadow:0 24px 60px rgba(0,0,0,.5);--btn:#3B5BDB;--bg:#111214;--raised:#1B1D21;--side:#0C0D0F;--fill:#1F2126;--line:#25272C;--line2:#3A3D44;--txt:#ECECEA;--txt2:#C9C9C5;--mut:#A3A39D;--faint:#8C8C86;--ac:#7C9CFF;--ac-h:#A5B8FF;--ac-bg:#161A2E;--on-ac:#FFFFFF;--ok:#4ADE80;--warn:#FBBF24;--warn-bg:#3A2A05;--warn-dot:#F59E0B;--bad:#F87171;--bad-bg:#3A1414;--bad-line:#5A2A27;--wa-bg:#0B141A;--wa-bubble:#202C33;--scrim:rgba(0,0,0,.62)}}
+body{margin:0}
+a{color:var(--ac);text-decoration:none}a:hover{color:var(--ac-h)}
+summary{list-style:none}summary::-webkit-details-marker{display:none}details[open] .chev{transform:rotate(180deg)}
+.ch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;font-size:14px;font-weight:600;white-space:nowrap;box-sizing:border-box}
+.on{color:var(--ok)}.neu{color:var(--mut)}.on,.neu{padding:0}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+.bt{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 18px;border-radius:10px;font:600 16px 'IBM Plex Sans',sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.p{background:var(--btn);color:#fff;border:1px solid var(--btn)}.s{background:transparent;color:var(--txt);border:1px solid var(--line2)}.d{background:transparent;color:var(--bad);border:1px solid var(--bad-line)}
+.ln{display:inline-flex;align-items:center;gap:6px;min-height:48px;font:600 16px 'IBM Plex Sans',sans-serif;color:var(--ac);background:none;border:0;padding:0;cursor:pointer}
+.mut{color:var(--mut);font-size:14px;line-height:21px;margin:0}
+.lbl{font-size:14px;font-weight:500;color:var(--mut)}
+.h2{font-size:16px;font-weight:600;margin:0}
+.row{display:flex;align-items:center;gap:14px;padding:18px 0;border-bottom:1px solid var(--line);color:inherit}
+.av{width:36px;height:36px;border-radius:18px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex:none;color:var(--txt2)}
+.stat .v{font-size:28px;line-height:36px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:6px;letter-spacing:-.02em}
+.bn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:64px;font-size:12px;font-weight:600;color:var(--mut);position:relative}
+.num{font-variant-numeric:tabular-nums}
+.in{box-sizing:border-box;width:100%;height:48px;border:1px solid var(--line2);border-radius:8px;padding:0 14px;font:400 16px 'IBM Plex Sans',sans-serif;color:var(--txt);background:var(--bg)}
+.in::placeholder{color:var(--faint)}.in:focus{outline:2px solid var(--ac);outline-offset:-1px;border-color:var(--ac)}
+.fl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}.fl span+span{font-weight:400;color:var(--mut)}
+.pre{display:flex;align-items:center;height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:16px;color:var(--mut);background:var(--side);flex:none}
+.tx{background:var(--side);border-radius:10px;padding:16px;font-size:16px;line-height:23px;white-space:pre-line}
+.in{background:var(--field)}[role=dialog] .in,[role=dialog] .ta{background:var(--field2)}
+.ta{box-sizing:border-box;width:100%;min-height:150px;border:1px solid var(--line2);border-radius:8px;padding:12px 14px;font:400 16px/24px 'IBM Plex Sans',sans-serif;color:var(--txt);background:var(--field);resize:vertical}
+.ta:focus{outline:2px solid var(--ac);outline-offset:-1px;border-color:var(--ac)}
+.wa{border-radius:12px;padding:16px;background:var(--wa-bg)}.wa .b{background:var(--wa-bubble);border-radius:10px;padding:10px 12px 6px;max-width:320px;font-size:16px;line-height:24px;color:var(--txt)}.wa .t{font-size:12px;color:var(--faint);text-align:right;margin-top:2px}
+.up{display:flex;align-items:center;gap:14px;padding:14px;border:1px dashed var(--line2);border-radius:10px;background:var(--field)}
+
+/* Redesign layer: type, status, depth, identity */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.h2{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.h2 .cnt{color:var(--faint);margin-left:8px;letter-spacing:0}
+.stat>.lbl,div.lbl[style*="grid-template-columns"]{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.stat .v{font-weight:700;letter-spacing:-.025em}
+.num{font-family:var(--mono);letter-spacing:-.02em}
+.ch{font-size:14px;padding:0 10px 0 8px}
+.on,.neu{padding:0 10px 0 8px}.on{background:var(--ok-bg);color:var(--ok)}.neu{background:var(--fill);color:var(--txt2)}
+.bt{transition:background-color .15s,border-color .15s,box-shadow .15s,color .15s}
+.p{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(16,18,24,.22)}
+.p:hover{background:var(--btn-h);border-color:var(--btn-h);color:#fff}
+.s{background:var(--raised);box-shadow:var(--lift)}.s:hover{border-color:var(--faint);color:var(--txt)}
+.d{background:var(--raised)}.d:hover{background:var(--bad-bg);color:var(--bad)}
+.ln:hover{color:var(--ac-h)}
+.nav{transition:background-color .15s,color .15s}.nav:hover{background:var(--fill);color:var(--txt)}
+.act,.act:hover{background:var(--raised);color:var(--txt);box-shadow:0 0 0 1px var(--line2),var(--lift)}.act svg{color:var(--ac)}
+.av{box-shadow:inset 0 0 0 1px var(--line2);letter-spacing:.02em}
+a.row{transition:background-color .15s,box-shadow .15s}
+a.row:not([style*="margin:0 -16px"]):hover{background:var(--hover);box-shadow:-16px 0 0 var(--hover),16px 0 0 var(--hover);color:inherit}
+a.row[style*="margin:0 -16px"]:not([style*="background"]):hover{background:var(--hover);color:inherit}
+a.row[style*="background:var(--ac-bg)"]{box-shadow:inset 3px 0 0 var(--ac)}
+.rail{position:relative}
+.rail::before{content:"";position:absolute;left:var(--rx,-24px);top:20px;bottom:20px;width:3px;border-radius:2px;background:var(--rail,var(--warn-dot))}
+.fig{display:flex;flex-direction:column;align-items:flex-end;flex:none;min-width:64px}
+.fig b{font:600 20px/24px var(--mono);letter-spacing:-.02em;color:var(--txt)}
+.fig span{font-size:12px;line-height:16px;color:var(--mut)}
+.back{display:inline-flex;align-items:center;gap:2px}
+.bn[style*="var(--ac)"]::before{content:"";position:absolute;top:0;left:32%;right:32%;height:3px;border-radius:0 0 3px 3px;background:var(--ac)}
+.bn[style*="var(--ac)"]{font-weight:700}
+.in{transition:border-color .15s}.in:hover{border-color:var(--faint)}
+[role=dialog]{border-radius:16px!important}
+.steps{display:flex;gap:4px;width:240px;margin-top:14px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line2)}.steps i.ok{background:var(--ok)}.steps i.now{background:var(--warn-dot)}
+a:focus-visible,button:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:6px}
+
+/* Theme preview (Tweaks): forces one theme on this artboard */
+.th-light{color-scheme:light;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38)}
+.th-dark{color-scheme:dark;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38);--btn-h:#3451C7;--ok-bg:#10281A;--hover:#17191D;--lift:0 1px 2px rgba(0,0,0,.4);--field:#1A1C20;--field2:#26292F;--dlg-line:#30333A;--dlg-shadow:0 24px 60px rgba(0,0,0,.5);--btn:#3B5BDB;--bg:#111214;--raised:#1B1D21;--side:#0C0D0F;--fill:#1F2126;--line:#25272C;--line2:#3A3D44;--txt:#ECECEA;--txt2:#C9C9C5;--mut:#A3A39D;--faint:#8C8C86;--ac:#7C9CFF;--ac-h:#A5B8FF;--ac-bg:#161A2E;--on-ac:#FFFFFF;--ok:#4ADE80;--warn:#FBBF24;--warn-bg:#3A2A05;--warn-dot:#F59E0B;--bad:#F87171;--bad-bg:#3A1414;--bad-line:#5A2A27;--wa-bg:#0B141A;--wa-bubble:#202C33;--scrim:rgba(0,0,0,.62)}
+
+/* Theme switch */
+.thm{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--fill)}
+.thm-o{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--mut);text-decoration:none}
+a.thm-o:hover{color:var(--txt);background:var(--hover)}
+.thm-o.on{background:var(--raised);color:var(--txt);box-shadow:var(--lift)}
+.thm-i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-12px;border-radius:10px;color:var(--mut);text-decoration:none}
+.thm-i:hover{color:var(--txt);background:var(--hover)}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width:390px;min-height:1100px;display:flex;flex-direction:column;position:relative;background:var(--bg);font-family:'IBM Plex Sans',sans-serif;color:var(--txt)">
+  <header style="display:flex;align-items:center;gap:10px;height:52px;padding:0 20px;background:var(--side);border-bottom:1px solid var(--line)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span style="flex:1;font-size:14px;font-weight:600">Church Operations</span><span style="font-size:14px;color:var(--mut)">Platform owner</span><a class="thm-i" href="Dark-M-Card-email.dc.html" aria-label="Switch to dark mode"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></a></header>
+  <div style="padding:28px 20px 0">
+    
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:0">
+      <h1 style="margin:0;font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.02em">Churches</h1><a class="bt p" href="M-O2-Add-church.dc.html" style="height:44px;padding:0 14px;font-size:16px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</a>
+    </div>
+    
+    <p class="mut" style="margin-top:8px">3 churches · <span style="color:var(--warn);font-weight:600">2 need attention</span></p>
+  </div>
+  <div style="flex:1;padding:36px 20px 40px">
+    <label style="display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;box-sizing:border-box;color:var(--mut);margin-bottom:36px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input aria-label="Search churches" placeholder="Search churches" style="border:0;outline:0;flex:1;min-width:0;font:400 16px 'IBM Plex Sans',sans-serif;background:none"></label>
+    <section style="margin-bottom:44px">
+      <div style="padding-bottom:10px;border-bottom:1px solid var(--line)"><h2 class="h2">Needs attention<span class="cnt">2</span></h2></div>
+      <div class="rail" style="--rx:-12px;--rail:var(--faint);padding:20px 0;border-bottom:1px solid var(--line)">
+        <a href="M-O3-Connect.dc.html" style="display:flex;gap:14px;align-items:flex-start;color:inherit">
+          <span class="av">GA</span>
+          <div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600">Grace Assembly, Enugu</div><p class="mut" style="margin-top:2px">Step 3 of 5 · no payment card on Meta</p>
+            <div style="display:flex;gap:4px;margin-top:10px;width:160px" aria-hidden="true"><span style="flex:1;height:4px;border-radius:2px;background:var(--ok)"></span><span style="flex:1;height:4px;border-radius:2px;background:var(--ok)"></span><span style="flex:1;height:4px;border-radius:2px;background:var(--warn-dot)"></span><span style="flex:1;height:4px;border-radius:2px;background:var(--line2)"></span><span style="flex:1;height:4px;border-radius:2px;background:var(--line2)"></span></div>
+            <div style="margin-top:12px"><span class="ch neu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Waiting 4 days</span></div></div>
+          <span style="padding-top:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></span>
+        </a>
+        <a class="ln" style="margin-left:50px" href="M-Reminder.dc.html">Send reminder</a>
+      </div>
+      <div class="rail" style="--rx:-12px;padding:20px 0;border-bottom:1px solid var(--line)">
+        <a href="M-O4-Church-detail.dc.html" style="display:flex;gap:14px;align-items:flex-start;color:inherit">
+          <span class="av">CG</span>
+          <div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600">Christ the Good Shepherd Evangelical Fellowship, Ibadan</div><p class="mut" style="margin-top:2px">Live · messages stop if the card runs out</p>
+            <div style="margin-top:12px"><span class="ch warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Card expires 31 Dec</span></div></div>
+          <span style="padding-top:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></span>
+        </a>
+        <a class="ln" style="margin-left:50px" href="M-Card-email.dc.html">Email contact</a>
+      </div>
+
+    </section>
+    <section style="margin-bottom:0px">
+      <div style="padding-bottom:10px;border-bottom:1px solid var(--line)"><h2 class="h2">Live<span class="cnt">1</span></h2></div>
+      <a class="row" href="M-O4-Church-detail.dc.html"><span class="av">FT</span><div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600">Foursquare TBC, Lagos</div><p class="mut" style="margin-top:2px">14 users · <span class="num" style="color:var(--txt);font-weight:600">98%</span> delivered</p></div><span class="ch on"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Live</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></a>
+
+    </section>
+
+  </div>
+
+  <nav style="display:flex;background:var(--bg);border-top:1px solid var(--line)">
+    <a class="bn" href="M-O1-Churches.dc.html" style="color:var(--ac)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5"/></svg>Churches</a>
+    <a class="bn" href="M-O5-WhatsApp-health.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>WhatsApp health<span style="position:absolute;top:12px;left:calc(50% + 6px);width:8px;height:8px;border-radius:4px;background:var(--warn-dot)"></span></a>
+    <a class="bn" href="M-O7-Notifications.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>Notifications<span style="position:absolute;top:10px;left:calc(50% + 6px);min-width:16px;height:16px;border-radius:8px;background:var(--ac);color:var(--on-ac);font-size:12px;display:flex;align-items:center;justify-content:center">3</span></a>
+  </nav>
+<div style="position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end">
+  <div role="dialog" aria-modal="true" aria-labelledby="dt" style="width:100%;background:var(--raised);border-radius:16px 16px 0 0;border-top:1px solid var(--dlg-line);padding:10px 20px 24px;box-sizing:border-box">
+  <div style="width:40px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto 20px" aria-hidden="true"></div>
+<h2 id="dt" style="margin:0;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.015em">Email Christ the Good Shepherd about the card?</h2>
+<div style="margin-top:20px;display:flex;gap:16px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:16px"><span class="lbl" style="width:64px;flex:none;font-size:14px;padding-top:1px">To</span><span style="min-width:0;overflow-wrap:anywhere">Pastor Daniel Akin · d.akin@goodshepherdibadan.org</span></div><div style="display:flex;flex-direction:column;gap:16px;margin-top:18px"><div><label class="fl"><span>Subject</span></label><input class="in" type="text" value="Your church&#x27;s WhatsApp card expires 31 Dec"></div><div><label class="fl"><span>Message</span></label><textarea class="ta" rows="9">Hello Pastor Daniel,
+
+The payment card on Christ the Good Shepherd's Meta account expires on 31 Dec. When it does, Meta stops delivering the church's WhatsApp messages, including offering approvals and reports.
+
+To update it, open the church's Meta Business settings, go to Billing and payments, and add a new card.</textarea><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px"><p class="mut">Edit anything before it goes. Pastor Daniel Akin gets exactly this.</p><button type="button" class="ln" style="min-height:32px;font-size:14px;flex:none">Reset text</button></div></div></div>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:24px"><a class="bt p" href="M-O1-Churches.dc.html" >Send email</a><a class="bt s" href="M-O1-Churches.dc.html">Not yet</a></div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Light","Dark","System"],"default":"Light"},"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  themeClass() {
+    const t = this.props.theme ?? 'Light';
+    return t === 'Dark' ? 'th-dark' : t === 'Light' ? 'th-light' : '';
+  }
+  renderVals() {
+    return { themeClass: this.themeClass() };
+  }
+}
+</script>
+</body>
+</html>

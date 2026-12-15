@@ -159,6 +159,45 @@ export const formatCardExpiry = (church: Church): string =>
       )
     : "";
 
+/*
+  Dates and times, worded the way the owner screens print them.
+
+  en-NG gives a lower-case meridiem ("6:02 pm") and puts a comma after the
+  weekday ("Thu, 3 Dec"); the design does neither — it writes "Thu 3 Dec"
+  and "6:02 PM", and keeps a single comma only between a date and the time
+  that follows it.
+*/
+const upperMeridiem = (value: string): string => value.replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+
+/// "10:42 AM"
+export const formatTime = (iso: string): string =>
+  upperMeridiem(
+    new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", hour12: true }).format(
+      new Date(iso),
+    ),
+  );
+
+/// "Thu 3 Dec"
+export const formatDate = (iso: string): string =>
+  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(iso))
+    .replace(/,/g, "");
+
+/// "today, 10:12 AM" on the day itself, "Tue 1 Dec" before it — the two
+/// forms the canvas uses in O4's Recent activity.
+export const formatActivityWhen = (iso: string): string => {
+  const date = new Date(iso);
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  return sameDay ? `today, ${formatTime(iso)}` : formatDate(iso);
+};
+
+/// "Thu 3 Dec, 10:42 AM"
+export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
+
 /// A live church with a problem belongs in "Needs attention", not "Live" —
 /// for now that problem is only an expiring card, but the check is isolated
 /// so a second kind of live-church problem has one place to join it.
@@ -281,7 +320,13 @@ export const churchHealthChip = (church: Church): { tone: Tone; label: string } 
   return { tone: "done", label: "Healthy" };
 };
 
-export type FailedMessageRow = FailedMessage & { churchId: string; churchName: string };
+export type FailedMessageRow = FailedMessage & {
+  churchId: string;
+  churchName: string;
+  /// O5's wide panel names the church in a 400px column, where the full
+  /// registered name does not fit on one line.
+  churchShortName: string;
+};
 
 /// Every failed message across every church, newest first — the list O5b
 /// shows, and the thing O5's per-church "Failed" count is counted from.
@@ -292,6 +337,7 @@ export const allFailedMessages = (state: OwnerState): FailedMessageRow[] =>
         ...message,
         churchId: church.id,
         churchName: church.name,
+        churchShortName: church.shortName,
       })),
     )
     .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
@@ -343,6 +389,24 @@ export const notificationHref = (notification: OwnerNotification): string => {
   }
 };
 
+/// What the panel's link says. The canvas draws only "Open church", on the
+/// card-expiry one; the rest name their own destination rather than send
+/// the owner somewhere unnamed.
+export const notificationOpenLabel = (notification: OwnerNotification): string => {
+  switch (notification.type) {
+    case "stuck":
+    case "reminder-sent":
+    case "meta-approval":
+      return "Open setup";
+    case "card-expiring":
+      return "Open church";
+    case "message-failed":
+      return "Open failed messages";
+    case "monthly-summary":
+      return "Open WhatsApp health";
+  }
+};
+
 export const markNotificationRead = (id: string): void =>
   update((state) => ({
     ...state,
@@ -365,6 +429,10 @@ export type NewChurch = {
   cityState: string;
   sundayServices: string;
   logoName?: string;
+  /// An object URL for the file the owner picked on O2. Session-only — the
+  /// prototype never uploads an image, the same reasoning logoName already
+  /// carries.
+  logoUrl?: string;
   aiHelp: boolean;
   whatsappNumber: string;
   whatsappDisplayName: string;
@@ -452,6 +520,7 @@ export const addChurch = (input: NewChurch): string => {
         shortName: input.shortName || input.name,
         cityState: input.cityState,
         logoName: input.logoName,
+        logoUrl: input.logoUrl,
         sundayServices: input.sundayServices,
         status: "onboarding",
         aiHelp: input.aiHelp,
@@ -485,6 +554,8 @@ export const addChurch = (input: NewChurch): string => {
         messagesDeliveredThisMonth: 0,
         messagesRetryingThisMonth: 0,
         failedMessages: [],
+        /// A church added a moment ago has not done anything yet.
+        recentActivity: [],
       },
     ],
   }));
@@ -678,6 +749,7 @@ export type EditableChurchDetails = {
   shortName: string;
   cityState: string;
   logoName?: string;
+  logoUrl?: string;
 };
 
 /// Short name, city and logo change immediately. A changed church name does
@@ -692,6 +764,7 @@ export const editChurchDetails = (churchId: string, input: EditableChurchDetails
       shortName: input.shortName || input.name,
       cityState: input.cityState,
       logoName: input.logoName,
+      logoUrl: input.logoUrl ?? church.logoUrl,
       name: renaming ? church.name : input.name,
       whatsapp: renaming
         ? { ...church.whatsapp, pendingDisplayName: { name: input.name.trim(), sentAt: new Date().toISOString() } }

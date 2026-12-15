@@ -86,6 +86,27 @@ export type FailedMessage = {
   occurredAt: string;
 };
 
+/*
+  One line of a church's own activity, for O4's wide panel.
+
+  SAMPLE DATA. Nothing in the product records this yet, and whether a
+  platform operator may see a church's internal activity at all is not a
+  decided question — CLAUDE.md is explicit that platform administration is
+  a separate concern from church-facing permissions. The canvas draws the
+  section and marks its entries as sample; this carries that forward
+  rather than implying a feed exists.
+*/
+export type ChurchActivity = {
+  id: string;
+  /// What happened, in the church's words: "Offering saved".
+  what: string;
+  /// Who it is attributed to, as the canvas phrases it — a role
+  /// ("Treasurer"), a direction ("To the Senior Pastor") or a person
+  /// ("By Bisi Ade").
+  who: string;
+  at: string;
+};
+
 export type MetaAdminContact = {
   fullName: string;
   email: string;
@@ -147,6 +168,8 @@ export type Church = {
   activeUserCount: number;
   lastActivity: string;
   lastActivityDetail: string;
+  /// Sample only — see ChurchActivity.
+  recentActivity: ChurchActivity[];
   messagesSentThisMonth: number;
   messagesDeliveredThisMonth: number;
   messagesRetryingThisMonth: number;
@@ -173,6 +196,10 @@ export type OwnerNotification = {
   type: OwnerNotificationType;
   title: string;
   detail: string;
+  /// What the wide panel reads out in full, a paragraph per entry. Only
+  /// the card-expiry notification has this copy drawn on the canvas; the
+  /// rest fall back to `detail`, which is the one line the row shows.
+  body?: string[];
   createdAt: string;
   readAt?: string;
   /// Where it opens. A church-specific one carries the church's id so the

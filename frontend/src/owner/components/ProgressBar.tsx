@@ -9,15 +9,29 @@
 
 import type { OnboardingStep } from "@/owner/types";
 
+/*
+  "done" and "the current step" are different marks from the same reasoning
+  the chips use: green for finished, the amber *mark* (not the amber text
+  colour) for whichever step is live right now. A step still to come is a
+  plain line, not a colour.
+*/
 const COLOR: Record<OnboardingStep["state"], string> = {
   done: "bg-owner-state-done-ink",
-  block: "bg-owner-state-act-ink",
-  now: "bg-owner-state-act-ink",
-  todo: "bg-owner-line-3",
+  block: "bg-owner-mark-amber",
+  now: "bg-owner-mark-amber",
+  todo: "bg-owner-line-2",
 };
 
-const ProgressBar = ({ steps }: { steps: OnboardingStep[] }) => (
-  <div className="mt-2.5 flex w-45 gap-1" aria-hidden="true">
+const ProgressBar = ({
+  steps,
+  className = "mt-2.5 w-45",
+}: {
+  steps: OnboardingStep[];
+  /// Width and top margin both differ by screen: O1's row bar is 180px
+  /// with 10px above it, O3's header bar 240px with 14px.
+  className?: string;
+}) => (
+  <div className={`owner-fill flex gap-1 ${className}`} aria-hidden="true">
     {steps.map((step) => (
       <span key={step.id} className={`h-1 flex-1 rounded-full ${COLOR[step.state]}`} />
     ))}

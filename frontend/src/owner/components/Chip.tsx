@@ -19,14 +19,20 @@
   screens too.
 */
 
-import { AlertTriangle, Check, Clock, type LucideIcon } from "lucide-react";
+import { Check, CircleAlert, Clock, CreditCard, type LucideIcon } from "lucide-react";
 import type { Tone } from "@/owner/store";
 
+/*
+  No chip in the design ever draws a warning triangle — every "act" chip
+  shown is the card-expiry case (a credit card), and every "problem" chip
+  is a circled exclamation mark. Those are the two defaults; a call site
+  only needs its own `icon` when a state has a mark neither of these fits.
+*/
 const TONES: Record<Tone, { className: string; icon: LucideIcon }> = {
-  act: { className: "bg-owner-state-act-bg text-owner-state-act-ink", icon: AlertTriangle },
+  act: { className: "bg-owner-state-act-bg text-owner-state-act-ink", icon: CreditCard },
   waiting: { className: "bg-owner-state-waiting-bg text-owner-state-waiting-ink", icon: Clock },
   done: { className: "bg-owner-state-done-bg text-owner-state-done-ink", icon: Check },
-  problem: { className: "bg-owner-state-problem-bg text-owner-state-problem-ink", icon: AlertTriangle },
+  problem: { className: "bg-owner-state-problem-bg text-owner-state-problem-ink", icon: CircleAlert },
 };
 
 type Props = {
@@ -42,7 +48,7 @@ const Chip = ({ tone, label, icon }: Props) => {
 
   return (
     <span
-      className={`inline-flex h-owner-chip flex-none items-center gap-1.5 whitespace-nowrap rounded-owner-chip px-2.5 text-chip ${className}`}
+      className={`inline-flex h-owner-chip flex-none items-center gap-1.5 whitespace-nowrap rounded-owner-chip py-0 pr-2.5 pl-2 text-chip ${className}`}
     >
       <Icon aria-hidden size={13} strokeWidth={2.4} />
       {label}

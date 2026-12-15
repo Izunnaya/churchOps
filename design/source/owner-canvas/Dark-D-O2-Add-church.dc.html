@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dark · Add a church</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap">
+<style>
+:root{color-scheme:light dark;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38)}
+@media (prefers-color-scheme:dark){:root{--btn-h:#3451C7;--ok-bg:#10281A;--hover:#17191D;--lift:0 1px 2px rgba(0,0,0,.4);--field:#1A1C20;--field2:#26292F;--dlg-line:#30333A;--dlg-shadow:0 24px 60px rgba(0,0,0,.5);--btn:#3B5BDB;--bg:#111214;--raised:#1B1D21;--side:#0C0D0F;--fill:#1F2126;--line:#25272C;--line2:#3A3D44;--txt:#ECECEA;--txt2:#C9C9C5;--mut:#A3A39D;--faint:#8C8C86;--ac:#7C9CFF;--ac-h:#A5B8FF;--ac-bg:#161A2E;--on-ac:#FFFFFF;--ok:#4ADE80;--warn:#FBBF24;--warn-bg:#3A2A05;--warn-dot:#F59E0B;--bad:#F87171;--bad-bg:#3A1414;--bad-line:#5A2A27;--wa-bg:#0B141A;--wa-bubble:#202C33;--scrim:rgba(0,0,0,.62)}}
+body{margin:0}
+a{color:var(--ac);text-decoration:none}a:hover{color:var(--ac-h)}
+summary{list-style:none}summary::-webkit-details-marker{display:none}details[open] .chev{transform:rotate(180deg)}
+.ch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;font-size:14px;font-weight:600;white-space:nowrap;box-sizing:border-box}
+.on{color:var(--ok)}.neu{color:var(--mut)}.on,.neu{padding:0}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+.bt{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:8px;font:600 16px 'IBM Plex Sans',sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.p{background:var(--btn);color:#fff;border:1px solid var(--btn)}.s{background:transparent;color:var(--txt);border:1px solid var(--line2)}.d{background:transparent;color:var(--bad);border:1px solid var(--bad-line)}
+.ln{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 16px 'IBM Plex Sans',sans-serif;color:var(--ac);background:none;border:0;padding:0;cursor:pointer}
+.mut{color:var(--mut);font-size:14px;line-height:21px;margin:0}
+.lbl{font-size:14px;font-weight:500;color:var(--mut)}
+.h2{font-size:16px;font-weight:600;margin:0}
+.nav{display:flex;align-items:center;gap:12px;height:44px;padding:0 10px;border-radius:8px;font-size:16px;color:var(--txt2)}
+.act{background:var(--raised);color:var(--txt);font-weight:600;box-shadow:0 0 0 1px var(--line2)}
+.row{display:flex;align-items:center;gap:16px;padding:20px 0;border-bottom:1px solid var(--line);color:inherit}
+.av{width:36px;height:36px;border-radius:18px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex:none;color:var(--txt2)}
+.stat .v{font-size:32px;line-height:40px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:8px;letter-spacing:-.025em}
+.num{font-variant-numeric:tabular-nums}
+.in{box-sizing:border-box;width:100%;height:48px;border:1px solid var(--line2);border-radius:8px;padding:0 14px;font:400 16px 'IBM Plex Sans',sans-serif;color:var(--txt);background:var(--bg)}
+.in::placeholder{color:var(--faint)}.in:focus{outline:2px solid var(--ac);outline-offset:-1px;border-color:var(--ac)}
+.fl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}.fl span+span{font-weight:400;color:var(--mut)}
+.pre{display:flex;align-items:center;height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:16px;color:var(--mut);background:var(--side);flex:none}
+.tx{background:var(--side);border-radius:10px;padding:16px;font-size:16px;line-height:23px;white-space:pre-line}
+.in{background:var(--field)}[role=dialog] .in,[role=dialog] .ta{background:var(--field2)}
+.ta{box-sizing:border-box;width:100%;min-height:200px;border:1px solid var(--line2);border-radius:8px;padding:12px 14px;font:400 16px/24px 'IBM Plex Sans',sans-serif;color:var(--txt);background:var(--field);resize:vertical}
+.ta:focus{outline:2px solid var(--ac);outline-offset:-1px;border-color:var(--ac)}
+.wa{border-radius:12px;padding:16px;background:var(--wa-bg)}.wa .b{background:var(--wa-bubble);border-radius:10px;padding:10px 12px 6px;max-width:320px;font-size:16px;line-height:24px;color:var(--txt)}.wa .t{font-size:12px;color:var(--faint);text-align:right;margin-top:2px}
+.up{display:flex;align-items:center;gap:14px;padding:14px;border:1px dashed var(--line2);border-radius:10px;background:var(--field)}
+
+/* Redesign layer: type, status, depth, identity */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.h2{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.h2 .cnt{color:var(--faint);margin-left:8px;letter-spacing:0}
+.stat>.lbl,div.lbl[style*="grid-template-columns"]{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.stat .v{font-weight:700;letter-spacing:-.025em}
+.num{font-family:var(--mono);letter-spacing:-.02em}
+.ch{font-size:14px;padding:0 10px 0 8px}
+.on,.neu{padding:0 10px 0 8px}.on{background:var(--ok-bg);color:var(--ok)}.neu{background:var(--fill);color:var(--txt2)}
+.bt{transition:background-color .15s,border-color .15s,box-shadow .15s,color .15s}
+.p{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(16,18,24,.22)}
+.p:hover{background:var(--btn-h);border-color:var(--btn-h);color:#fff}
+.s{background:var(--raised);box-shadow:var(--lift)}.s:hover{border-color:var(--faint);color:var(--txt)}
+.d{background:var(--raised)}.d:hover{background:var(--bad-bg);color:var(--bad)}
+.ln:hover{color:var(--ac-h)}
+.nav{transition:background-color .15s,color .15s}.nav:hover{background:var(--fill);color:var(--txt)}
+.act,.act:hover{background:var(--raised);color:var(--txt);box-shadow:0 0 0 1px var(--line2),var(--lift)}.act svg{color:var(--ac)}
+.av{box-shadow:inset 0 0 0 1px var(--line2);letter-spacing:.02em}
+a.row{transition:background-color .15s,box-shadow .15s}
+a.row:not([style*="margin:0 -16px"]):hover{background:var(--hover);box-shadow:-16px 0 0 var(--hover),16px 0 0 var(--hover);color:inherit}
+a.row[style*="margin:0 -16px"]:not([style*="background"]):hover{background:var(--hover);color:inherit}
+a.row[style*="background:var(--ac-bg)"]{box-shadow:inset 3px 0 0 var(--ac)}
+.rail{position:relative}
+.rail::before{content:"";position:absolute;left:var(--rx,-24px);top:20px;bottom:20px;width:3px;border-radius:2px;background:var(--rail,var(--warn-dot))}
+.fig{display:flex;flex-direction:column;align-items:flex-end;flex:none;min-width:64px}
+.fig b{font:600 20px/24px var(--mono);letter-spacing:-.02em;color:var(--txt)}
+.fig span{font-size:12px;line-height:16px;color:var(--mut)}
+.back{display:inline-flex;align-items:center;gap:2px}
+.bn[style*="var(--ac)"]::before{content:"";position:absolute;top:0;left:32%;right:32%;height:3px;border-radius:0 0 3px 3px;background:var(--ac)}
+.bn[style*="var(--ac)"]{font-weight:700}
+.in{transition:border-color .15s}.in:hover{border-color:var(--faint)}
+[role=dialog]{border-radius:16px!important}
+.steps{display:flex;gap:4px;width:240px;margin-top:14px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line2)}.steps i.ok{background:var(--ok)}.steps i.now{background:var(--warn-dot)}
+a:focus-visible,button:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:6px}
+
+/* Theme preview (Tweaks): forces one theme on this artboard */
+.th-light{color-scheme:light;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38)}
+.th-dark{color-scheme:dark;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38);--btn-h:#3451C7;--ok-bg:#10281A;--hover:#17191D;--lift:0 1px 2px rgba(0,0,0,.4);--field:#1A1C20;--field2:#26292F;--dlg-line:#30333A;--dlg-shadow:0 24px 60px rgba(0,0,0,.5);--btn:#3B5BDB;--bg:#111214;--raised:#1B1D21;--side:#0C0D0F;--fill:#1F2126;--line:#25272C;--line2:#3A3D44;--txt:#ECECEA;--txt2:#C9C9C5;--mut:#A3A39D;--faint:#8C8C86;--ac:#7C9CFF;--ac-h:#A5B8FF;--ac-bg:#161A2E;--on-ac:#FFFFFF;--ok:#4ADE80;--warn:#FBBF24;--warn-bg:#3A2A05;--warn-dot:#F59E0B;--bad:#F87171;--bad-bg:#3A1414;--bad-line:#5A2A27;--wa-bg:#0B141A;--wa-bubble:#202C33;--scrim:rgba(0,0,0,.62)}
+
+/* Theme switch */
+.thm{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--fill)}
+.thm-o{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--mut);text-decoration:none}
+a.thm-o:hover{color:var(--txt);background:var(--hover)}
+.thm-o.on{background:var(--raised);color:var(--txt);box-shadow:var(--lift)}
+.thm-i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-12px;border-radius:10px;color:var(--mut);text-decoration:none}
+.thm-i:hover{color:var(--txt);background:var(--hover)}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width:1280px;min-height:2200px;display:flex;background:var(--bg);font-family:'IBM Plex Sans',sans-serif;color:var(--txt)">
+  <nav style="width:240px;flex:none;background:var(--side);padding:28px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)">
+    <div style="display:flex;gap:10px;align-items:center;padding:0 10px 28px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"></path><path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path></svg><span style="font-size:16px;font-weight:600">Church Operations</span></div>
+    <a class="nav act" href="Dark-Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5"></path></svg><span style="flex:1">Churches</span></a>
+    <a class="nav" href="Dark-O5-WhatsApp-health.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg><span style="flex:1">WhatsApp health</span><span style="width:8px;height:8px;border-radius:4px;background:var(--warn-dot)" aria-label="1 problem"></span></a>
+    <a class="nav" href="Dark-O7-Notifications.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"></path></svg><span style="flex:1">Notifications</span><span style="font-size:14px;font-weight:600;color:var(--ac)">3</span></a>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:14px;padding:0 10px"><div style="font-size:14px;color:var(--mut)">Signed in as<br><span style="color:var(--txt);font-weight:600">Platform owner</span></div><div class="thm" role="group" aria-label="Theme"><a class="thm-o" href="D-O2-Add-church.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light</a><span class="thm-o on" aria-current="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>Dark</span></div></div>
+  </nav>
+  <main style="flex:1;min-width:0;padding:48px 64px 64px;box-sizing:border-box">
+    <div style="max-width:880px">
+    <a href="Dark-Main.dc.html" style="display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;margin-bottom:16px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Churches</a>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:32px;margin-bottom:48px">
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.025em">Add a church</h1></div>
+        <p class="mut" style="margin-top:6px;font-size:16px">Copy the details from the church's onboarding form.</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex:none"><button type="button" class="ln">Import onboarding form</button></div>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:64px;align-items:start">
+      <form onSubmit="{{noop}}">
+    <section style="margin-bottom:48px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div><h2 class="h2">The church</h2><p class="mut" style="margin-top:4px">How the church appears on every screen and message</p></div></div>
+<div style="display:flex;flex-direction:column;gap:20px;padding-top:20px"><div><label class="fl" for="cn"><span>Church name</span></label><input class="in" id="cn" value="{{name}}" onChange="{{onName}}"></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div><label class="fl" for="f1"><span>Short name</span><span>Optional</span></label><input class="in" id="f1" type="text" placeholder="e.g. Grace Assembly"><p class="mut" style="margin-top:6px">Used where space is tight.</p></div><div><label class="fl" for="f2"><span>City and state</span></label><input class="in" id="f2" type="text" placeholder="e.g. Enugu, Enugu State"></div></div><div><label class="fl" for="f3"><span>Logo</span><span>Optional</span></label><div class="up"><span class="av" style="width:48px;height:48px;border-radius:24px;font-size:16px">GA</span><div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600">Upload logo</div><p class="mut">PNG or JPG, 256 px or larger. Until then, the initials are used.</p></div><button type="button" class="bt s" style="flex:none">Choose file</button></div></div></div>
+    </section>
+    <section style="margin-bottom:48px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div><h2 class="h2">Sunday services</h2><p class="mut" style="margin-top:4px">Optional. The Secretary can change these later.</p></div></div>
+<div style="display:flex;flex-direction:column;gap:10px;padding-top:20px"><div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 48px;gap:8px"><input class="in" aria-label="Service name" placeholder="e.g. 1st Service"><input class="in" type="time" aria-label="Start time"><button type="button" aria-label="Remove service" class="bt s" style="height:48px;padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button></div><div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 48px;gap:8px"><input class="in" aria-label="Service name" placeholder="e.g. 2nd Service"><input class="in" type="time" aria-label="Start time"><button type="button" aria-label="Remove service" class="bt s" style="height:48px;padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button></div><button type="button" class="ln" style="align-self:flex-start"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add service</button></div>
+    </section>
+    <section style="margin-bottom:48px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div><h2 class="h2">Church WhatsApp</h2><p class="mut" style="margin-top:4px">Every message the church sends comes from this number</p></div></div>
+<div style="display:flex;flex-direction:column;gap:20px;padding-top:20px"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div><label class="fl" for="f4"><span>WhatsApp Business number</span></label><div style="display:flex;gap:8px"><span class="pre">NG +234</span><input class="in" id="f4" type="text" placeholder="806 902 3315" inputmode="tel"></div><p class="mut" style="margin-top:6px">Paste it any way. We tidy the format.</p></div><div><label class="fl" for="wn"><span>Name shown on WhatsApp</span></label><input class="in" id="wn" value="{{waName}}" onChange="{{onWa}}"><sc-if value="{{autoFilled}}" hint-placeholder-val="{{ true }}"><p class="mut" style="margin-top:6px;display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>Copied from the church name. Meta checks they match.</p></sc-if><sc-if value="{{edited}}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin-top:6px;color:var(--warn)">Different from the church name. Meta may reject it.</p></sc-if></div></div></div>
+    </section>
+    <section style="margin-bottom:48px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div><h2 class="h2">Meta admin contact</h2><p class="mut" style="margin-top:4px">Connects WhatsApp with you. Needs admin access to the church's Meta business account.</p></div></div>
+<div style="display:flex;flex-direction:column;gap:20px;padding-top:20px"><div><label class="fl" for="f5"><span>Full name</span></label><input class="in" id="f5" type="text" placeholder="e.g. Pastor Uche Obi"></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div><label class="fl" for="f6"><span>Email</span></label><input class="in" id="f6" type="email" placeholder="name@church.org"><p class="mut" style="margin-top:6px">Setup instructions and reminders go here.</p></div><div><label class="fl" for="f7"><span>Own phone</span><span>Optional</span></label><div style="display:flex;gap:8px"><span class="pre">NG +234</span><input class="in" id="f7" type="text" placeholder="803 225 6610" inputmode="tel"></div></div></div></div>
+    </section>
+    <section style="margin-bottom:48px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div><h2 class="h2">First Secretary</h2><p class="mut" style="margin-top:4px">Gets a login once the church's WhatsApp is live, then adds everyone else</p></div></div>
+<div style="display:flex;flex-direction:column;gap:20px;padding-top:20px"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div><label class="fl" for="f8"><span>Full name</span></label><input class="in" id="f8" type="text" placeholder="e.g. Ngozi Eze"></div><div><label class="fl" for="f9"><span>WhatsApp number</span></label><div style="display:flex;gap:8px"><span class="pre">NG +234</span><input class="in" id="f9" type="text" placeholder="803 512 9047" inputmode="tel"></div></div></div></div>
+    </section>
+    <section style="margin-bottom:0px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div><h2 class="h2">AI help</h2></div></div>
+<label style="display:flex;gap:12px;align-items:flex-start;padding-top:20px;cursor:pointer"><input type="checkbox" style="width:20px;height:20px;margin:2px 0 0;accent-color:var(--ac);flex:none"><span><span style="display:block;font-size:16px;font-weight:600">The church agreed to AI help on its onboarding form</span><span class="mut" style="display:block;margin-top:2px">Drafts and suggestions only, never totals or approvals. Leave unticked if the form says no or is blank.</span></span></label>
+    </section>
+
+        <div style="display:flex;gap:10px;margin-top:48px;padding-top:24px;border-top:1px solid var(--line)"><a class="bt p" href="Dark-O3-Connect.dc.html">Create church</a><a class="ln" style="color:var(--mut);margin-left:8px" href="Dark-Main.dc.html">Cancel</a></div>
+      </form>
+      <aside><h2 class="h2" style="padding-bottom:12px;border-bottom:1px solid var(--line)">After you create it</h2><div style="display:flex;gap:12px;padding:14px 0"><span style="width:24px;height:24px;border-radius:12px;background:var(--fill);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none">1</span><div><div style="font-size:16px;font-weight:600">Connect WhatsApp</div><p class="mut">The Meta admin contact uses Meta's connect button.</p></div></div><div style="display:flex;gap:12px;padding:14px 0"><span style="width:24px;height:24px;border-radius:12px;background:var(--fill);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none">2</span><div><div style="font-size:16px;font-weight:600">Approvals</div><p class="mut">Meta checks the name and message wording.</p></div></div><div style="display:flex;gap:12px;padding:14px 0"><span style="width:24px;height:24px;border-radius:12px;background:var(--fill);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none">3</span><div><div style="font-size:16px;font-weight:600">Payment card</div><p class="mut">The church adds a card on Meta.</p></div></div><div style="display:flex;gap:12px;padding:14px 0"><span style="width:24px;height:24px;border-radius:12px;background:var(--fill);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none">4</span><div><div style="font-size:16px;font-weight:600">Test message</div><p class="mut">Sent to you from the church's number.</p></div></div><div style="display:flex;gap:12px;padding:14px 0"><span style="width:24px;height:24px;border-radius:12px;background:var(--fill);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none">5</span><div><div style="font-size:16px;font-weight:600">Secretary login</div><p class="mut">Sent automatically, then they add everyone else.</p></div></div></aside>
+    </div>
+
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Light","Dark","System"],"default":"Dark"},"$preview":{"width":1280,"height":2200}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { name: 'Grace Assembly, Enugu', wa: null }; }
+  themeClass() {
+    const t = this.props.theme ?? 'Dark';
+    return t === 'Dark' ? 'th-dark' : t === 'Light' ? 'th-light' : '';
+  }
+  renderVals() {
+    const s = this.state, waName = s.wa === null ? s.name : s.wa;
+    const edited = s.wa !== null && s.wa.trim() !== s.name.trim();
+    return { themeClass: this.themeClass(), name: s.name, waName, autoFilled: !edited, edited,
+      onName: (e) => this.setState({ name: e.target.value }),
+      onWa: (e) => this.setState({ wa: e.target.value }), noop: (e) => e.preventDefault() };
+  }
+}
+</script>
+</body>
+</html>

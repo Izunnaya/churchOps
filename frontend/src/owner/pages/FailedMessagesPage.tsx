@@ -9,35 +9,27 @@
   three fixes is "resend it automatically".
 */
 
-import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import BackLink from "@/owner/components/BackLink";
 import Chip from "@/owner/components/Chip";
-import { FAILURE_REASON_COPY, allFailedMessages, useOwnerState } from "@/owner/store";
+import SectionHeader from "@/owner/components/SectionHeader";
+import { FAILURE_REASON_COPY, allFailedMessages, formatDateTime, useOwnerState } from "@/owner/store";
 
 const FailedMessagesPage = () => {
   const state = useOwnerState();
   const rows = allFailedMessages(state);
 
   return (
-    <div>
-      <Link
-        to="/owner/whatsapp"
-        className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
-      >
-        <ChevronLeft aria-hidden size={18} />
-        WhatsApp health
-      </Link>
+    <div className="min-[1600px]:max-w-220">
+      <BackLink to="/owner/whatsapp">WhatsApp health</BackLink>
 
-      <h1 className="mt-1 text-owner-ink owner-page-title">Failed messages</h1>
+      <h1 className="mb-8 text-owner-ink owner-page-title sm:mb-12">Failed messages</h1>
 
-      <section className="mt-9">
+      <section>
         <div className="border-b border-owner-line pb-3">
-          <h2 className="text-owner-ink text-detail-header">
-            {rows.length} this month
-          </h2>
-          <p className="mt-1 text-owner-ink-3 text-secondary">
-            Each person still sees the message in the app. Fix the reason so the next one arrives.
-          </p>
+          <SectionHeader
+            label={`${rows.length} this month`}
+            description="Each person still sees the message in the app. Fix the reason so the next one arrives."
+          />
         </div>
 
         {rows.length === 0 ? (
@@ -45,15 +37,7 @@ const FailedMessagesPage = () => {
         ) : (
           rows.map((row) => {
             const copy = FAILURE_REASON_COPY[row.reason];
-            const time = new Intl.DateTimeFormat("en-NG", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              hour: "numeric",
-              minute: "2-digit",
-            })
-              .format(new Date(row.occurredAt))
-              .replace(/,/g, "");
+            const time = formatDateTime(row.occurredAt);
 
             return (
               <div key={row.id} className="flex flex-wrap items-start gap-6 border-b border-owner-line py-5 last:border-b-0">

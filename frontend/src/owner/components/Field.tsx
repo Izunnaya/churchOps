@@ -21,14 +21,26 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   optional?: boolean;
 };
 
+/*
+  The input's own styling, exported because O2's Sunday-service rows are
+  bare inputs with an aria-label rather than a labelled Field, and they
+  have to be the same box — 48px, 1px line-2, 8px radius, 16px text.
+*/
+export const inputClassName =
+  "h-owner-field min-w-0 w-full rounded-owner-control border border-owner-line-2 bg-owner-field px-3.5 text-owner-ink text-body transition-colors duration-150 placeholder:text-owner-placeholder hover:border-owner-ink-4 focus:border-owner-accent-blue focus:outline-2 focus:-outline-offset-1 focus:outline-owner-accent-blue";
+
 const Field = ({ label, hint, error, prefix, optional, id, className, ...input }: Props) => {
   const fieldId = id ?? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const describedBy = `${fieldId}-note`;
 
   return (
     <div className={className}>
+      {/*
+        The label is ink at 14px/600 and the "Optional" beside it is muted
+        at 14px/400 — they are deliberately not the same weight or colour.
+      */}
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <label htmlFor={fieldId} className="font-medium text-owner-ink-3 text-secondary">
+        <label htmlFor={fieldId} className="font-semibold text-owner-ink text-secondary">
           {label}
         </label>
         {optional ? <span className="text-owner-ink-3 text-secondary">Optional</span> : null}
@@ -44,7 +56,7 @@ const Field = ({ label, hint, error, prefix, optional, id, className, ...input }
           id={fieldId}
           aria-describedby={hint || error ? describedBy : undefined}
           aria-invalid={error ? true : undefined}
-          className={`min-w-0 flex-1 rounded-owner-control border bg-owner-surface px-3.5 text-owner-ink text-body outline-none placeholder:text-owner-placeholder focus:border-owner-accent-blue focus:ring-2 focus:ring-owner-accent-blue/20 ${
+          className={`min-w-0 flex-1 rounded-owner-control border bg-owner-field px-3.5 text-owner-ink text-body transition-colors duration-150 placeholder:text-owner-placeholder hover:border-owner-ink-4 focus:border-owner-accent-blue focus:outline-2 focus:-outline-offset-1 focus:outline-owner-accent-blue ${
             error ? "border-owner-accent-red" : "border-owner-line-2"
           }`}
           style={{ height: "var(--spacing-owner-field)" }}

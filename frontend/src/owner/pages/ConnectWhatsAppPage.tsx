@@ -16,10 +16,13 @@
 */
 
 import { useState } from "react";
-import { CheckCircle2, ChevronLeft, Send } from "lucide-react";
+import { CheckCircle2, Send } from "lucide-react";
+import BackLink from "@/owner/components/BackLink";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Chip from "@/owner/components/Chip";
 import Collapsible from "@/owner/components/Collapsible";
+import ProgressBar from "@/owner/components/ProgressBar";
+import SectionHeader from "@/owner/components/SectionHeader";
 import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
 import InstructionsDialog from "@/owner/components/InstructionsDialog";
 import ChangeContactDialog from "@/owner/components/ChangeContactDialog";
@@ -30,6 +33,8 @@ import {
   churchChip,
   findChurch,
   firstName,
+  formatDate,
+  formatDateTime,
   ordinal,
   reminderEmailContent,
   sendReminder,
@@ -39,22 +44,6 @@ import {
   useOwnerState,
 } from "@/owner/store";
 import type { Church, OnboardingStepId } from "@/owner/types";
-
-const dateLabel = (iso: string): string =>
-  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
-    .format(new Date(iso))
-    .replace(/,/g, "");
-
-const dateTimeLabel = (iso: string): string =>
-  new Intl.DateTimeFormat("en-NG", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .format(new Date(iso))
-    .replace(/,/g, "");
 
 const NEXT_INSTRUCTIONS: Record<OnboardingStepId, { next: string; steps: string[]; closing: string }> = {
   "number-connected": {
@@ -146,25 +135,19 @@ const ConnectWhatsAppPage = () => {
   };
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => navigate("/owner")}
-        className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
-      >
-        <ChevronLeft aria-hidden size={18} />
-        Churches
-      </button>
+    <div className="min-[1600px]:max-w-220">
+      <BackLink to="/owner">Churches</BackLink>
 
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-owner-ink owner-page-title">{church.name}</h1>
             <Chip tone={chip.tone} label={chip.label} />
           </div>
           <p className="mt-1.5 text-owner-ink-3 text-body">
-            {church.whatsapp.number} · started {dateLabel(church.startedAt)}
+            {church.whatsapp.number} · started {formatDate(church.startedAt)}
           </p>
+          <ProgressBar steps={church.steps} className="mt-3.5 w-60" />
         </div>
 
         <div className="flex flex-none items-center gap-3">
@@ -183,9 +166,11 @@ const ConnectWhatsAppPage = () => {
         </div>
       </div>
 
-      <div className="mt-9 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
+      <div className="gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
         <div>
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">Setup</h2>
+          <div className="border-b border-owner-line pb-3">
+            <SectionHeader label="Setup" />
+          </div>
 
           {finished.length > 0 ? (
             <Collapsible
@@ -226,7 +211,7 @@ const ConnectWhatsAppPage = () => {
                     className="mt-3"
                     summary={
                       <span className="text-owner-ink-3 text-secondary">
-                        Last reminder {dateTimeLabel(church.reminders[church.reminders.length - 1]!.sentAt)} ·{" "}
+                        Last reminder {formatDateTime(church.reminders[church.reminders.length - 1]!.sentAt)} ·{" "}
                         {church.reminders.length} sent
                       </span>
                     }
@@ -234,7 +219,7 @@ const ConnectWhatsAppPage = () => {
                     <div className="flex flex-col gap-1 pt-1">
                       {church.reminders.map((reminder) => (
                         <p key={reminder.id} className="text-owner-ink-3 text-secondary">
-                          {dateTimeLabel(reminder.sentAt)} by {reminder.channel}
+                          {formatDateTime(reminder.sentAt)} by {reminder.channel}
                         </p>
                       ))}
                     </div>
@@ -288,10 +273,10 @@ const ConnectWhatsAppPage = () => {
         </div>
 
         <aside className="mt-9 lg:mt-0">
-          <h2 className="border-b border-owner-line pb-3 text-owner-ink text-detail-header">
-            Meta admin contact
-          </h2>
-          <div className="mt-4 text-owner-ink text-body font-semibold">{church.metaAdminContact.fullName}</div>
+          <div className="mb-4 border-b border-owner-line pb-3">
+            <SectionHeader label="Meta admin contact" />
+          </div>
+          <div className="text-owner-ink text-body font-semibold">{church.metaAdminContact.fullName}</div>
           <p className="mt-1 text-owner-ink-3 text-secondary">{church.metaAdminContact.email}</p>
           <p className="text-owner-ink-3 text-secondary">{church.metaAdminContact.phone}</p>
           <p className="mt-4 text-owner-ink-3 text-secondary">
@@ -310,7 +295,7 @@ const ConnectWhatsAppPage = () => {
           {...reminderEmailContent(church)}
           note={
             church.reminders.length > 0
-              ? `This will be the ${ordinal(church.reminders.length + 1)} reminder. The last one went ${dateLabel(
+              ? `This will be the ${ordinal(church.reminders.length + 1)} reminder. The last one went ${formatDate(
                   church.reminders[church.reminders.length - 1]!.sentAt,
                 )}.`
               : "This will be the first reminder."
