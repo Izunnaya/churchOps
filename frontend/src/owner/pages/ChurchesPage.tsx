@@ -19,6 +19,7 @@ import ChurchAvatar from "@/owner/components/ChurchAvatar";
 import ProgressBar from "@/owner/components/ProgressBar";
 import SectionHeader from "@/owner/components/SectionHeader";
 import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
+import SelectedChurchPanel from "@/owner/components/SelectedChurchPanel";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import {
   attentionChip,
@@ -32,6 +33,7 @@ import {
   stepProgress,
   useOwnerState,
 } from "@/owner/store";
+import { useWideLayout } from "@/owner/useWideLayout";
 import type { Church, OnboardingStepId } from "@/owner/types";
 
 const lastReminderLabel = (church: Church): string | null => {
@@ -83,24 +85,44 @@ const onboardingSubtitle = (church: Church, variant: "desktop" | "mobile"): stri
 const railClassName = (tone: ReturnType<typeof attentionChip>["tone"]): string =>
   tone === "act" ? "before:bg-owner-mark-amber" : "before:bg-owner-ink-4";
 
-const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church: Church) => void }) => {
+const AttentionRow = ({
+  church,
+  onRemind,
+  wide,
+  selected,
+  onSelect,
+}: {
+  church: Church;
+  onRemind: (church: Church) => void;
+  /// From 1600px a row selects into the panel beside the list instead of
+  /// opening the church; the chevron is what opens it.
+  wide: boolean;
+  selected: boolean;
+  onSelect: (church: Church) => void;
+}) => {
   const chip = attentionChip(church);
   const onboarding = church.status === "onboarding";
   const navigate = useNavigate();
   const href = onboarding ? `/owner/churches/${church.id}/connect` : `/owner/churches/${church.id}`;
   const actionLabel = onboarding ? "Remind" : "Email contact";
+  const activate = () => (wide ? onSelect(church) : navigate(href));
 
   return (
     <li className="border-b border-owner-line py-5 last:border-b-0">
       <div
-        role="link"
+        role={wide ? "button" : "link"}
         tabIndex={0}
-        aria-label={`Open ${church.shortName}`}
-        onClick={() => navigate(href)}
+        aria-label={wide ? `Select ${church.shortName}` : `Open ${church.shortName}`}
+        aria-current={wide && selected ? "true" : undefined}
+        onClick={activate}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") navigate(href);
+          if (event.key === "Enter" || event.key === " ") activate();
         }}
-        className={`relative flex cursor-pointer items-start gap-3.5 pl-4 transition-[background-color,box-shadow] duration-150 ease-out before:absolute before:top-0 before:bottom-0 before:left-0 before:w-[3px] before:rounded-sm hover:bg-owner-hover hover:shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)] sm:items-center ${railClassName(chip.tone)}`}
+        className={`relative flex cursor-pointer items-start gap-3.5 pl-4 transition-[background-color,box-shadow] duration-150 ease-out before:absolute before:top-0 before:bottom-0 before:left-0 before:w-[3px] before:rounded-sm hover:bg-owner-hover hover:shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)] sm:items-center ${railClassName(chip.tone)} ${
+          wide && selected
+            ? "bg-owner-hover shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)]"
+            : ""
+        }`}
       >
         <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
 
@@ -134,7 +156,18 @@ const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church:
           >
             {actionLabel}
           </SecondaryButton>
-          <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
+          {wide ? (
+            <Link
+              to={href}
+              aria-label={`Open ${church.shortName}`}
+              onClick={(event) => event.stopPropagation()}
+              className="flex flex-none items-center py-3 pl-1 text-owner-ink-5 transition-colors duration-150 ease-out hover:text-owner-ink-2"
+            >
+              <ChevronRight aria-hidden size={18} />
+            </Link>
+          ) : (
+            <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
+          )}
         </div>
       </div>
 
@@ -147,45 +180,94 @@ const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church:
   );
 };
 
-const LiveRow = ({ church }: { church: Church }) => {
+const LiveRow = ({
+  church,
+  wide,
+  selected,
+  onSelect,
+}: {
+  church: Church;
+  /// Same split as AttentionRow: from 1600px the row selects into the
+  /// panel and the chevron is what opens the church.
+  wide: boolean;
+  selected: boolean;
+  onSelect: (church: Church) => void;
+}) => {
   const chip = attentionChip(church);
+  const href = `/owner/churches/${church.id}`;
   const deliveredPercent =
     church.messagesSentThisMonth === 0
       ? null
       : Math.round((church.messagesDeliveredThisMonth / church.messagesSentThisMonth) * 100);
 
+  const className = `flex cursor-pointer items-center gap-3.5 py-5 transition-[background-color,box-shadow] duration-150 ease-out hover:bg-owner-hover hover:shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)] ${
+    wide && selected
+      ? "bg-owner-hover shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)]"
+      : ""
+  }`;
+
+  const content = (
+    <>
+      <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
+      <div className="min-w-0 flex-1">
+        <div className="text-row-title text-owner-ink">{church.name}</div>
+        <p className="mt-0.5 text-owner-ink-3 text-secondary sm:hidden">
+          {church.userCount} {church.userCount === 1 ? "user" : "users"}
+          {deliveredPercent !== null ? (
+            <>
+              {" "}
+              · <span className="owner-num font-semibold text-owner-ink">{deliveredPercent}%</span> delivered
+            </>
+          ) : null}
+        </p>
+        <p className="mt-0.5 hidden text-owner-ink-3 text-secondary sm:block">
+          {church.userCount} {church.userCount === 1 ? "user" : "users"} ·{" "}
+          <span className="owner-num">{church.whatsapp.number}</span>
+        </p>
+      </div>
+      {deliveredPercent !== null ? (
+        <div className="hidden flex-none flex-col items-end sm:flex">
+          <b className="owner-num text-owner-ink">{deliveredPercent}%</b>
+          <span className="text-owner-ink-3 text-caption">delivered</span>
+        </div>
+      ) : null}
+      <Chip tone={chip.tone} label={chip.label} />
+      {wide ? (
+        <Link
+          to={href}
+          aria-label={`Open ${church.shortName}`}
+          onClick={(event) => event.stopPropagation()}
+          className="flex flex-none items-center py-3 pl-1 text-owner-ink-5 transition-colors duration-150 ease-out hover:text-owner-ink-2"
+        >
+          <ChevronRight aria-hidden size={18} />
+        </Link>
+      ) : (
+        <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
+      )}
+    </>
+  );
+
   return (
     <li className="border-b border-owner-line last:border-b-0">
-      <Link
-        to={`/owner/churches/${church.id}`}
-        className="flex items-center gap-3.5 py-5 transition-[background-color,box-shadow] duration-150 ease-out hover:bg-owner-hover hover:shadow-[-16px_0_0_var(--color-owner-hover),16px_0_0_var(--color-owner-hover)]"
-      >
-        <ChurchAvatar name={church.name} logoUrl={church.logoUrl} size={36} />
-        <div className="min-w-0 flex-1">
-          <div className="text-row-title text-owner-ink">{church.name}</div>
-          <p className="mt-0.5 text-owner-ink-3 text-secondary sm:hidden">
-            {church.userCount} {church.userCount === 1 ? "user" : "users"}
-            {deliveredPercent !== null ? (
-              <>
-                {" "}
-                · <span className="owner-num font-semibold text-owner-ink">{deliveredPercent}%</span> delivered
-              </>
-            ) : null}
-          </p>
-          <p className="mt-0.5 hidden text-owner-ink-3 text-secondary sm:block">
-            {church.userCount} {church.userCount === 1 ? "user" : "users"} ·{" "}
-            <span className="owner-num">{church.whatsapp.number}</span>
-          </p>
+      {wide ? (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Select ${church.shortName}`}
+          aria-current={selected ? "true" : undefined}
+          onClick={() => onSelect(church)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") onSelect(church);
+          }}
+          className={className}
+        >
+          {content}
         </div>
-        {deliveredPercent !== null ? (
-          <div className="hidden flex-none flex-col items-end sm:flex">
-            <b className="owner-num text-owner-ink">{deliveredPercent}%</b>
-            <span className="text-owner-ink-3 text-caption">delivered</span>
-          </div>
-        ) : null}
-        <Chip tone={chip.tone} label={chip.label} />
-        <ChevronRight aria-hidden size={18} className="flex-none text-owner-ink-5" />
-      </Link>
+      ) : (
+        <Link to={href} className={className}>
+          {content}
+        </Link>
+      )}
     </li>
   );
 };
@@ -211,6 +293,8 @@ const ChurchesPage = () => {
   const state = useOwnerState();
   const [query, setQuery] = useState("");
   const [remindChurch, setRemindChurch] = useState<Church | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const wide = useWideLayout();
 
   const attention = needsAttentionChurches(state);
   const live = healthyLiveChurches(state);
@@ -225,6 +309,11 @@ const ChurchesPage = () => {
 
   const total = state.churches.length;
   const attentionCount = attention.length;
+
+  /// The panel always has something in it: whatever the owner picked, or
+  /// the first church that needs them — which is the one they came for.
+  const listed = [...filteredAttention, ...filteredLive];
+  const selected = listed.find((church) => church.id === selectedId) ?? listed[0];
 
   const searchField = (
     <label className="flex h-owner-control w-full items-center gap-2 rounded-owner-control border border-owner-line-2 px-3.5 text-owner-ink-3 sm:w-60">
@@ -280,29 +369,53 @@ const ChurchesPage = () => {
 
       <div className="mt-6 sm:hidden">{searchField}</div>
 
-      {filteredAttention.length > 0 ? (
-        <Section title="Needs attention" count={filteredAttention.length}>
-          <ul>
-            {filteredAttention.map((church) => (
-              <AttentionRow key={church.id} church={church} onRemind={setRemindChurch} />
-            ))}
-          </ul>
-        </Section>
-      ) : null}
+      {/*
+        From 1600px the spare width becomes a 440px panel beside the list
+        rather than longer rows — the canvas's grid, literally: a 1fr
+        column, 440px, and 56px between them.
+      */}
+      <div className="min-[1600px]:grid min-[1600px]:grid-cols-[minmax(0,1fr)_440px] min-[1600px]:items-start min-[1600px]:gap-14">
+        <div className="min-w-0">
+          {filteredAttention.length > 0 ? (
+            <Section title="Needs attention" count={filteredAttention.length}>
+              <ul>
+                {filteredAttention.map((church) => (
+                  <AttentionRow
+                    key={church.id}
+                    church={church}
+                    onRemind={setRemindChurch}
+                    wide={wide}
+                    selected={selected?.id === church.id}
+                    onSelect={(picked) => setSelectedId(picked.id)}
+                  />
+                ))}
+              </ul>
+            </Section>
+          ) : null}
 
-      <Section title="Live" count={filteredLive.length}>
-        {filteredLive.length === 0 ? (
-          <p className="py-5 text-owner-ink-3 text-body">
-            {query.trim() ? "No church matches that search." : "No church is live and healthy yet."}
-          </p>
-        ) : (
-          <ul>
-            {filteredLive.map((church) => (
-              <LiveRow key={church.id} church={church} />
-            ))}
-          </ul>
-        )}
-      </Section>
+          <Section title="Live" count={filteredLive.length}>
+            {filteredLive.length === 0 ? (
+              <p className="py-5 text-owner-ink-3 text-body">
+                {query.trim() ? "No church matches that search." : "No church is live and healthy yet."}
+              </p>
+            ) : (
+              <ul>
+                {filteredLive.map((church) => (
+                  <LiveRow
+                    key={church.id}
+                    church={church}
+                    wide={wide}
+                    selected={selected?.id === church.id}
+                    onSelect={(picked) => setSelectedId(picked.id)}
+                  />
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+
+        {wide && selected ? <SelectedChurchPanel church={selected} /> : null}
+      </div>
 
       {remindChurch ? (
         remindType === "step" ? (

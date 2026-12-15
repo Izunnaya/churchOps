@@ -183,6 +183,18 @@ export const formatDate = (iso: string): string =>
     .format(new Date(iso))
     .replace(/,/g, "");
 
+/// "today, 10:12 AM" on the day itself, "Tue 1 Dec" before it — the two
+/// forms the canvas uses in O4's Recent activity.
+export const formatActivityWhen = (iso: string): string => {
+  const date = new Date(iso);
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  return sameDay ? `today, ${formatTime(iso)}` : formatDate(iso);
+};
+
 /// "Thu 3 Dec, 10:42 AM"
 export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 
@@ -308,7 +320,13 @@ export const churchHealthChip = (church: Church): { tone: Tone; label: string } 
   return { tone: "done", label: "Healthy" };
 };
 
-export type FailedMessageRow = FailedMessage & { churchId: string; churchName: string };
+export type FailedMessageRow = FailedMessage & {
+  churchId: string;
+  churchName: string;
+  /// O5's wide panel names the church in a 400px column, where the full
+  /// registered name does not fit on one line.
+  churchShortName: string;
+};
 
 /// Every failed message across every church, newest first — the list O5b
 /// shows, and the thing O5's per-church "Failed" count is counted from.
@@ -319,6 +337,7 @@ export const allFailedMessages = (state: OwnerState): FailedMessageRow[] =>
         ...message,
         churchId: church.id,
         churchName: church.name,
+        churchShortName: church.shortName,
       })),
     )
     .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
@@ -367,6 +386,24 @@ export const notificationHref = (notification: OwnerNotification): string => {
       return "/owner/whatsapp/failed";
     case "monthly-summary":
       return "/owner/whatsapp";
+  }
+};
+
+/// What the panel's link says. The canvas draws only "Open church", on the
+/// card-expiry one; the rest name their own destination rather than send
+/// the owner somewhere unnamed.
+export const notificationOpenLabel = (notification: OwnerNotification): string => {
+  switch (notification.type) {
+    case "stuck":
+    case "reminder-sent":
+    case "meta-approval":
+      return "Open setup";
+    case "card-expiring":
+      return "Open church";
+    case "message-failed":
+      return "Open failed messages";
+    case "monthly-summary":
+      return "Open WhatsApp health";
   }
 };
 
@@ -517,6 +554,8 @@ export const addChurch = (input: NewChurch): string => {
         messagesDeliveredThisMonth: 0,
         messagesRetryingThisMonth: 0,
         failedMessages: [],
+        /// A church added a moment ago has not done anything yet.
+        recentActivity: [],
       },
     ],
   }));

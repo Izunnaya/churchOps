@@ -14,16 +14,10 @@ const NAV = {
   secretary: [['Overview', 'S1'], ['Members', 'S2'], ['Attendance', 'S8'], ['Reports', 'S9'], ['More', 'S16']],
   leader: [['My reports', 'L1'], ['Notifications', 'N1']],
   usher: [['Attendance', 'U1'], ['Notifications', 'N1']],
-  owner: [['Churches', 'O1'], ['WhatsApp', 'O5']],
 };
 const MAP = {
   A1: [{ t: 'Sign in', to: '@home' }, { t: 'Forgot password?', to: 'A2' }],
   A2: [{ t: 'Back to sign in', to: 'A1' }],
-  O1: [{ t: 'Add church', to: 'O2' }, { t: 'Open', to: 'O3' }, { row: 'Foursquare TBC', to: 'O4' }],
-  O2: [{ t: 'Create church', to: 'O3', toast: 'Grace Assembly created. Now connect its WhatsApp.' }, { t: 'Cancel', to: 'O1' }],
-  O3: [{ t: 'Send reminder to Pastor Uche', toast: 'Reminder emailed to Pastor Uche.' }, { t: 'Copy setup instructions', toast: 'Setup instructions copied.' }],
-  O4: [{ t: 'Send test', toast: 'Test message sent from 0809 114 2200.' }, { t: 'Turn off', toast: 'AI help turned off for Foursquare TBC.' }],
-  O6: [{ t: 'Done', to: 'O1' }, { t: 'Copy setup link', toast: 'Setup link copied.' }],
   F1: [{ t: 'Set up my account', to: 'F2' }],
   F2: [{ t: 'Save and continue', to: 'F3' }],
   F3: [{ t: 'Install', to: 'T1a', toast: 'Installed. The church icon is on your home screen.' }, { t: 'Not now', to: 'T1a' }],
@@ -72,7 +66,7 @@ const MAP = {
 };
 const ROLE_OF = { T: 'treasurer', P: 'pastor', S: 'secretary', L: 'leader', U: 'usher', O: 'owner' };
 const STARTS = [
-  ['Platform owner', 'You, adding and onboarding churches', 'owner', 'A1'],
+  // Platform owner: see ../screens/owner/index.html (redesigned 4 Dec 2026)
   ['New Treasurer', 'Gets her login on WhatsApp and signs in for the first time', 'treasurer', 'F1'],
   ['Treasurer', 'Records the offering, expenses and weekly report', 'treasurer', 'A1'],
   ['Senior Pastor', 'Reads the week and approves money', 'pastor', 'A1'],
@@ -82,7 +76,6 @@ const STARTS = [
 ];
 const HOME = { owner: 'O1', treasurer: 'T1a', pastor: 'P6', secretary: 'S1', leader: 'L1', usher: 'U1' };
 const EXTRA = { // shortcuts to states the taps can't reach on their own
-  O3: [['The church finished setup', 'O6']],
   F1: [['Open the link after 48 hours', 'F4']],
   T1a: [['Later that day: offering in progress', 'T1']],
   T8: [['See the notifications she receives', 'F5']],
@@ -160,7 +153,7 @@ body.show .hot{outline:2px dashed rgba(46,95,163,.55);outline-offset:2px;border-
       <div class="row"><button class="btn" id="back">Back</button><button class="btn" id="restart">Start again</button></div>
       <label class="tog"><input type="checkbox" id="showhot" checked> Outline what you can tap</label>
     </div>
-    <p style="font-size:13px;line-height:18px;color:#5F5B54;margin:0">Sample data only. Typing and counting don’t change figures. Tapping something without an outline shows a note instead of going anywhere.</p>
+    <p style="font-size:14px;line-height:18px;color:#5F5B54;margin:0">Sample data only. Typing and counting don’t change figures. Tapping something without an outline shows a note instead of going anywhere.</p>
   </div>
   <div class="phone"><div class="screen"><div class="scroll" id="scroll"></div><div class="toast" id="toast"></div><div class="dead" id="dead">Not wired in this prototype</div></div></div>
 </div>

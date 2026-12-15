@@ -183,7 +183,7 @@ const AddChurchPage = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={handleSubmit} noValidate className="min-[1600px]:max-w-220">
       <BackLink to="/owner">Churches</BackLink>
 
       <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">

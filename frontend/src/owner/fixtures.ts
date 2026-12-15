@@ -124,7 +124,7 @@ const failed = (
 });
 
 
-export const OWNER_STATE_VERSION = 2;
+export const OWNER_STATE_VERSION = 4;
 
 export const seedState = (): OwnerState => ({
   version: OWNER_STATE_VERSION,
@@ -169,6 +169,7 @@ export const seedState = (): OwnerState => ({
       activeUserCount: 0,
       lastActivity: "—",
       lastActivityDetail: "Not live yet",
+      recentActivity: [],
       messagesSentThisMonth: 0,
       messagesDeliveredThisMonth: 0,
       messagesRetryingThisMonth: 0,
@@ -214,6 +215,12 @@ export const seedState = (): OwnerState => ({
       activeUserCount: 12,
       lastActivity: "Today",
       lastActivityDetail: "Offering saved",
+      recentActivity: [
+        { id: "a-ft-1", what: "Offering saved", who: "Treasurer", at: daysAgo(0, 10, 12) },
+        { id: "a-ft-2", what: "Bisi Ade signed in", who: "Secretary", at: daysAgo(0, 8, 40) },
+        { id: "a-ft-3", what: "Weekly report sent", who: "To the Senior Pastor", at: daysAgo(14, 16, 0) },
+        { id: "a-ft-4", what: "New Usher added", who: "By Bisi Ade", at: daysAgo(15, 11, 20) },
+      ],
       messagesSentThisMonth: 86,
       messagesDeliveredThisMonth: 84,
       messagesRetryingThisMonth: 1,
@@ -258,6 +265,10 @@ export const seedState = (): OwnerState => ({
       activeUserCount: 9,
       lastActivity: "Yesterday",
       lastActivityDetail: "Weekly report approved",
+      recentActivity: [
+        { id: "a-cg-1", what: "Weekly report approved", who: "Senior Pastor", at: daysAgo(0, 9, 5) },
+        { id: "a-cg-2", what: "Offering approved", who: "Senior Pastor", at: daysAgo(4, 19, 40) },
+      ],
       messagesSentThisMonth: 226,
       messagesDeliveredThisMonth: 222,
       messagesRetryingThisMonth: 1,
@@ -282,6 +293,10 @@ export const seedState = (): OwnerState => ({
       type: "card-expiring",
       title: "Card expires 31 Dec at Christ the Good Shepherd",
       detail: "The church's messages stop if it runs out.",
+      body: [
+        "The payment card on the church's Meta account expires on 31 December. If it runs out, the church's WhatsApp messages stop, including setup links and approvals.",
+        "Only their Meta admin contact can update the card, so the fix is an email to them.",
+      ],
       createdAt: daysAgo(0, 8, 30),
       churchId: "christ-the-good-shepherd",
     },

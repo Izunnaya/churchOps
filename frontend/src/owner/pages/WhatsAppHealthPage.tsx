@@ -17,10 +17,13 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import Chip from "@/owner/components/Chip";
+import FailuresPanel from "@/owner/components/FailuresPanel";
 import SectionHeader from "@/owner/components/SectionHeader";
 import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
+import { useWideLayout } from "@/owner/useWideLayout";
 import {
   FAILURE_REASON_COPY,
+  allFailedMessages,
   cardExpiryEmailContent,
   churchHealthTotals,
   findChurch,
@@ -108,18 +111,40 @@ const FailedRow = ({ church, label, recipientRole, maskedNumber, reason, occurre
   );
 };
 
+/// The wide table's seventh column: a 6px bar and the figure beside it.
+/// Only drawn from 1600px, where the canvas has room for it.
+const WIDE_TABLE_COLUMNS = "min-[1600px]:grid-cols-[minmax(0,1fr)_190px_80px_100px_90px_80px_140px]";
+
+const DeliveryRate = ({ percent }: { percent: number | null }) => (
+  <span className="hidden items-center gap-2.5 min-[1600px]:flex">
+    <span className="h-1.5 flex-1 overflow-hidden rounded-[3px] bg-owner-sunken">
+      <span
+        className="block h-full rounded-[3px] bg-owner-state-done-ink"
+        style={{ width: `${percent ?? 0}%` }}
+      />
+    </span>
+    <span className="owner-num w-9 flex-none text-right text-owner-ink text-secondary">
+      {percent === null ? "—" : `${percent}%`}
+    </span>
+  </span>
+);
+
 const WhatsAppHealthPage = () => {
   const state = useOwnerState();
   const [params, setParams] = useSearchParams();
   const [emailChurch, setEmailChurch] = useState<Church | null>(null);
+  /// Above the O5a branch below, because a hook cannot sit after a return.
+  const wide = useWideLayout();
 
   const filterChurchId = params.get("church");
   const filterChurch = findChurch(state, filterChurchId ?? undefined);
 
   if (filterChurch) {
     const totals = churchHealthTotals(filterChurch);
+    /// O5a has no wide artboard of its own, so it stays at 880px rather
+    /// than stretching into width the canvas never gave it.
     return (
-      <div>
+      <div className="min-[1600px]:max-w-220">
         <h1 className="text-owner-ink owner-page-title">WhatsApp health</h1>
         <p className="mt-1.5 text-owner-ink-3 text-body">
           {filterChurch.whatsapp.number} · {periodLabel()}
@@ -170,6 +195,7 @@ const WhatsAppHealthPage = () => {
     );
   }
 
+  const failures = allFailedMessages(state);
   const totals = healthTotals(state);
   const problemChurches = liveChurchesWithProblem(state);
   const healthyChurches = healthyLiveChurches(state);
@@ -203,7 +229,13 @@ const WhatsAppHealthPage = () => {
         />
       </div>
 
-      <section className="mt-14">
+      {/*
+        From 1600px the failures sit beside the table rather than behind a
+        "See why" link — the W-O5 artboard's 400px column, 56px clear.
+      */}
+      <div className="mt-14 min-[1600px]:grid min-[1600px]:grid-cols-[minmax(0,1fr)_400px] min-[1600px]:items-start min-[1600px]:gap-14">
+      <div className="min-w-0">
+      <section>
         <div className="border-b border-owner-line pb-3">
           <SectionHeader label="By church" description="Problems first" />
         </div>
@@ -217,13 +249,14 @@ const WhatsAppHealthPage = () => {
           the same rows, not one layout squeezed into both widths.
         */}
         <div className="hidden sm:block">
-          <div className="grid grid-cols-[minmax(0,1fr)_170px_70px_90px_80px_70px] gap-4 border-b border-owner-line py-3">
+          <div className={`grid grid-cols-[minmax(0,1fr)_170px_70px_90px_80px_70px] ${WIDE_TABLE_COLUMNS} gap-4 border-b border-owner-line py-3`}>
             <span className="owner-section-label">Church</span>
             <span className="owner-section-label">Number</span>
             <span className="owner-section-label text-right">Sent</span>
             <span className="owner-section-label text-right">Delivered</span>
             <span className="owner-section-label text-right">Retrying</span>
             <span className="owner-section-label text-right">Failed</span>
+            <span className="hidden owner-section-label min-[1600px]:block">Delivery rate</span>
           </div>
           {[...problemChurches, ...healthyChurches].map((church) => {
             const churchTotals = churchHealthTotals(church);
@@ -231,7 +264,7 @@ const WhatsAppHealthPage = () => {
             return (
               <div
                 key={church.id}
-                className="grid grid-cols-[minmax(0,1fr)_170px_70px_90px_80px_70px] items-center gap-4 border-b border-owner-line py-5 text-body last:border-b-0"
+                className={`grid grid-cols-[minmax(0,1fr)_170px_70px_90px_80px_70px] ${WIDE_TABLE_COLUMNS} items-center gap-4 border-b border-owner-line py-5 text-body last:border-b-0`}
               >
                 {hasProblem ? (
                   <div>
@@ -264,6 +297,7 @@ const WhatsAppHealthPage = () => {
                 </span>
                 <span className="owner-num text-right text-owner-ink-3">{churchTotals.retrying}</span>
                 <span className="owner-num text-right font-semibold text-owner-accent-red">{churchTotals.failed}</span>
+                <DeliveryRate percent={churchTotals.deliveredPercent} />
               </div>
             );
           })}
@@ -333,6 +367,10 @@ const WhatsAppHealthPage = () => {
           </p>
         ) : null}
       </section>
+      </div>
+
+        {wide ? <FailuresPanel rows={failures} /> : null}
+      </div>
 
       {emailChurch ? (
         <EmailPreviewDialog
