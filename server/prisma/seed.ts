@@ -196,6 +196,37 @@ function requiredSeedPassword(): string {
   return supplied;
 }
 
+/*
+  The seed's target has to be named, not assumed.
+
+  `NODE_ENV` is a guess about the machine, and it is unset on most laptops, so
+  it cannot tell a throwaway database from one holding real data. This asks the
+  person running the seed to type the name of the database they mean, and it
+  must equal the one `DATABASE_URL` points at. A stale or inherited URL then
+  fails here, before the transaction that deletes churches and creates active
+  accounts. It is separate from the password check on purpose: one says "you
+  meant to seed", the other says "you meant to seed *this*".
+*/
+function assertDisposableTarget(): void {
+  const url = process.env.DATABASE_URL;
+  let databaseName = "";
+  try {
+    databaseName = decodeURIComponent(new URL(url ?? "").pathname.replace(/^\//, ""));
+  } catch {
+    // Falls through to the refusal below; the URL is not echoed, it holds a password.
+  }
+
+  const confirmed = process.env.SEED_CONFIRM_DATABASE;
+  if (!databaseName || confirmed !== databaseName) {
+    throw new Error(
+      "The seed will not run until it is told which database it may rewrite. Set " +
+        "SEED_CONFIRM_DATABASE to the database name in DATABASE_URL" +
+        (databaseName ? ` (currently "${databaseName}")` : " (DATABASE_URL is missing or unreadable)") +
+        ", and only for a database that holds nothing real.",
+    );
+  }
+}
+
 async function main() {
   // The seed owns the Church table outright and deletes what it does not
   // declare. Against development data that is convergence; against real data it
@@ -205,6 +236,8 @@ async function main() {
       "The seed rewrites the Church table and must never run against production data.",
     );
   }
+
+  assertDisposableTarget();
 
   const passwordHash = await hashPassword(requiredSeedPassword());
 

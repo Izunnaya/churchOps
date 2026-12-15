@@ -190,6 +190,8 @@ const renderedStrings = (): { model: string; field: string; value: string }[] =>
 
 beforeAll(async () => {
   vi.stubEnv("SEED_USER_PASSWORD", FIXTURE_SEED_PASSWORD);
+  vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/seed_fixture_db");
+  vi.stubEnv("SEED_CONFIRM_DATABASE", "seed_fixture_db");
 
   await import("../prisma/seed");
 
