@@ -231,29 +231,44 @@ async function main() {
         });
       }
 
-      // Keyed on (churchId, name), the same constraint the API enforces, so a
-      // re-run updates the rate in place rather than colliding.
+      // Keyed on the seed's own stable id first, not on the name. The API can
+      // rename a category without changing its id, so a name lookup misses the
+      // renamed row, falls through to create, and collides with the id that row
+      // still holds, which aborts the whole seed.
+      //
+      // Resolution order: the row this seed made (by id); else a row that
+      // already carries the name (adopted in place, keeping its id, so no
+      // duplicate); else create.
       for (const [categoryIndex, category] of incomeCategories.entries()) {
-        const create = {
-          id: seedId(church.slug, `category-${categoryIndex}`),
-          churchId,
-          name: category.name,
+        const id = seedId(church.slug, `category-${categoryIndex}`);
+        // The rate is the point of re-running: edit the list above and the
+        // next seed moves it. Everything else about the row stays put.
+        const values = {
           isCashByDefault: category.isCashByDefault,
           bucketRatePercent: category.bucketRatePercent,
           sortOrder: categoryIndex,
         };
 
-        await tx.incomeCategory.upsert({
+        const byId = await tx.incomeCategory.findFirst({ where: { id, churchId } });
+        const byName = await tx.incomeCategory.findUnique({
           where: { churchId_name: { churchId, name: category.name } },
-          // The rate is the point of re-running: edit the list above and the
-          // next seed moves it. Everything else about the row stays put.
-          update: {
-            isCashByDefault: category.isCashByDefault,
-            bucketRatePercent: category.bucketRatePercent,
-            sortOrder: categoryIndex,
-          },
-          create,
         });
+
+        if (byId) {
+          // Restore the seeded name only when no other row holds it, since
+          // (churchId, name) is unique.
+          const nameFree = !byName || byName.id === byId.id;
+          await tx.incomeCategory.update({
+            where: { id },
+            data: nameFree ? { ...values, name: category.name } : values,
+          });
+        } else if (byName) {
+          await tx.incomeCategory.update({ where: { id: byName.id }, data: values });
+        } else {
+          await tx.incomeCategory.create({
+            data: { id, churchId, name: category.name, ...values },
+          });
+        }
       }
 
       for (const service of seedServices) {
