@@ -72,7 +72,7 @@ internet. Verification codes are at least capped at five attempts per code.
 | Built                                                                      | Not yet built                                                               |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model: entities, computations, state machines, validation rules  | **An offering money path that matches the specification** — reachable now, and four known defects stand |
-| The isolation rules the platform has to meet, written as a specification    | Every screen except Offering Entry, and the sign-in the protected ones wait on |
+| The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry, and the sign-in the protected ones wait on |
 | A PostgreSQL database, both migrations, and a seed that creates two complete churches | A database the suites can reach: the database-backed tests need one `server/.env.test` may empty |
 | A server test harness: vitest, supertest, and the app split from the listener | Proof at run time that the isolation holds — the two-church suites are written and have not run |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
@@ -80,13 +80,22 @@ internet. Verification codes are at least capped at five attempts per code.
 | The church column on the account models, and sign-in reading that church from the account and refusing a church that is not active | Any way to retire an account, which is disabling it rather than deleting it |
 | The design: 88 screens across five roles, mobile and desktop               | Approval and revision screens: the endpoints answer and nothing calls them  |
 | A fixed visual language: palette, type scale, status chips, touch metrics   | A path for a church where one person holds both offices, now that no account may approve its own count |
-| Prisma schema, 26 models and 15 enums, covering every entity               | Every screen, and the sign-in the protected ones wait on                    |
+| Prisma schema, 26 models and 15 enums, covering every entity               | A backend for the platform owner screens, and any way for an owner to sign in |
 | A frontend skeleton: Vite, React, the theme tokens, a PWA shell, the routing | Any proof that a hook and its endpoint agree at run time        |
 | The Offering Entry screen: categories, note-by-note counting, server-owned totals, finalize | Offering History, the screen that lists offerings and links into entry |
 | Typed offering and income-category hooks, and one module that owns the transport | Auth hooks — eight endpoints written on the server, called by nothing  |
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
 | An Express server with helmet, an origin allow-list, uncacheable responses and three mounted routers | Deployment, and the hosting decision it waits on                            |
+| The seven platform owner screens, down to the wide-monitor layout — on invented sample data in the browser | Anything behind those screens: they read and write a local store, not a server |
+
+**The platform owner screens run on sample data only.** The seven owner
+screens — the church list, adding a church, connecting its WhatsApp, the
+church detail, WhatsApp health, the Secretary login and notifications — are
+built and navigable, including the panel layout wide monitors get. Every
+figure, name and number in them is invented and lives in the browser, and
+there is no owner account, no owner sign-in and no endpoint behind any of it.
+They demonstrate the journey; they do not administer anything.
 
 The written routes predate the move to multiple churches, so scoping every
 query and making every refusal identical came before mounting them rather than
