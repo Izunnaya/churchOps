@@ -14,7 +14,7 @@
 
 import { useState } from "react";
 import { Navigate, Link, useNavigate, useParams } from "react-router-dom";
-import { Pencil, Send } from "lucide-react";
+import { Pencil } from "lucide-react";
 import BackLink from "@/owner/components/BackLink";
 import Chip from "@/owner/components/Chip";
 import ConfirmDialog from "@/owner/components/ConfirmDialog";
@@ -288,14 +288,6 @@ const ChurchDetailPage = () => {
           />
         </div>
       </Collapsible>
-
-      <Link
-        to={`/owner/churches/${church.id}/login-sent`}
-        className="mt-9 inline-flex min-h-owner-touch items-center gap-2 text-owner-accent-blue text-body font-semibold"
-      >
-        <Send aria-hidden size={18} />
-        See the Secretary&rsquo;s login message
-      </Link>
 
       {/* Not in the design: moves an approval that really happens at Meta. */}
       {pending ? (

@@ -25,6 +25,7 @@ import {
   churchHealthTotals,
   findChurch,
   formatCardExpiry,
+  formatDateTime,
   healthTotals,
   healthyLiveChurches,
   liveChurchesWithProblem,
@@ -87,15 +88,7 @@ const FailedRow = ({ church, label, recipientRole, maskedNumber, reason, occurre
   occurredAt: string;
 }) => {
   const copy = FAILURE_REASON_COPY[reason];
-  const time = new Intl.DateTimeFormat("en-NG", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .format(new Date(occurredAt))
-    .replace(/,/g, "");
+  const time = formatDateTime(occurredAt);
 
   return (
     <div className="flex flex-wrap items-start gap-6 border-b border-owner-line py-5 last:border-b-0">
@@ -333,7 +326,7 @@ const WhatsAppHealthPage = () => {
 
         {notLiveCount > 0 ? (
           <p className="mt-4 text-owner-ink-3 text-secondary">
-            {notLiveCount} church{notLiveCount === 1 ? "" : "es"} not live yet.{" "}
+            {notLiveCount} church{notLiveCount === 1 ? " isn't" : "es aren't"} live yet.{" "}
             <Link to="/owner" className="font-semibold text-owner-accent-blue">
               See onboarding
             </Link>

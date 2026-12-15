@@ -12,7 +12,7 @@
 import BackLink from "@/owner/components/BackLink";
 import Chip from "@/owner/components/Chip";
 import SectionHeader from "@/owner/components/SectionHeader";
-import { FAILURE_REASON_COPY, allFailedMessages, useOwnerState } from "@/owner/store";
+import { FAILURE_REASON_COPY, allFailedMessages, formatDateTime, useOwnerState } from "@/owner/store";
 
 const FailedMessagesPage = () => {
   const state = useOwnerState();
@@ -37,15 +37,7 @@ const FailedMessagesPage = () => {
         ) : (
           rows.map((row) => {
             const copy = FAILURE_REASON_COPY[row.reason];
-            const time = new Intl.DateTimeFormat("en-NG", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              hour: "numeric",
-              minute: "2-digit",
-            })
-              .format(new Date(row.occurredAt))
-              .replace(/,/g, "");
+            const time = formatDateTime(row.occurredAt);
 
             return (
               <div key={row.id} className="flex flex-wrap items-start gap-6 border-b border-owner-line py-5 last:border-b-0">

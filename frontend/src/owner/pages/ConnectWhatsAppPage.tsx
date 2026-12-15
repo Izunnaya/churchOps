@@ -33,6 +33,8 @@ import {
   churchChip,
   findChurch,
   firstName,
+  formatDate,
+  formatDateTime,
   ordinal,
   reminderEmailContent,
   sendReminder,
@@ -42,22 +44,6 @@ import {
   useOwnerState,
 } from "@/owner/store";
 import type { Church, OnboardingStepId } from "@/owner/types";
-
-const dateLabel = (iso: string): string =>
-  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
-    .format(new Date(iso))
-    .replace(/,/g, "");
-
-const dateTimeLabel = (iso: string): string =>
-  new Intl.DateTimeFormat("en-NG", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .format(new Date(iso))
-    .replace(/,/g, "");
 
 const NEXT_INSTRUCTIONS: Record<OnboardingStepId, { next: string; steps: string[]; closing: string }> = {
   "number-connected": {
@@ -159,7 +145,7 @@ const ConnectWhatsAppPage = () => {
             <Chip tone={chip.tone} label={chip.label} />
           </div>
           <p className="mt-1.5 text-owner-ink-3 text-body">
-            {church.whatsapp.number} · started {dateLabel(church.startedAt)}
+            {church.whatsapp.number} · started {formatDate(church.startedAt)}
           </p>
           <ProgressBar steps={church.steps} className="mt-3.5 w-60" />
         </div>
@@ -225,7 +211,7 @@ const ConnectWhatsAppPage = () => {
                     className="mt-3"
                     summary={
                       <span className="text-owner-ink-3 text-secondary">
-                        Last reminder {dateTimeLabel(church.reminders[church.reminders.length - 1]!.sentAt)} ·{" "}
+                        Last reminder {formatDateTime(church.reminders[church.reminders.length - 1]!.sentAt)} ·{" "}
                         {church.reminders.length} sent
                       </span>
                     }
@@ -233,7 +219,7 @@ const ConnectWhatsAppPage = () => {
                     <div className="flex flex-col gap-1 pt-1">
                       {church.reminders.map((reminder) => (
                         <p key={reminder.id} className="text-owner-ink-3 text-secondary">
-                          {dateTimeLabel(reminder.sentAt)} by {reminder.channel}
+                          {formatDateTime(reminder.sentAt)} by {reminder.channel}
                         </p>
                       ))}
                     </div>
@@ -309,7 +295,7 @@ const ConnectWhatsAppPage = () => {
           {...reminderEmailContent(church)}
           note={
             church.reminders.length > 0
-              ? `This will be the ${ordinal(church.reminders.length + 1)} reminder. The last one went ${dateLabel(
+              ? `This will be the ${ordinal(church.reminders.length + 1)} reminder. The last one went ${formatDate(
                   church.reminders[church.reminders.length - 1]!.sentAt,
                 )}.`
               : "This will be the first reminder."

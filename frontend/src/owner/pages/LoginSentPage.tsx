@@ -20,16 +20,11 @@ import Chip from "@/owner/components/Chip";
 import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, LinkButton } from "@/owner/components/Buttons";
 
-import { findChurch, resendSecretaryLogin, useOwnerState } from "@/owner/store";
+import { findChurch, formatDateTime, formatTime, resendSecretaryLogin, useOwnerState } from "@/owner/store";
 import type { Church } from "@/owner/types";
 import { useState } from "react";
 
-const at = (iso: string | undefined): string =>
-  iso
-    ? new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" }).format(
-        new Date(iso),
-      )
-    : "—";
+const at = (iso: string | undefined): string => (iso ? formatDateTime(iso) : "—");
 
 const initials = (name: string): string =>
   name
@@ -47,11 +42,11 @@ const Message = ({ church }: { church: Church }) => {
       senderName={church.name}
       senderInitials={initials(church.name)}
       subtitle="Business account"
-      time={at(church.secretary.sentAt).split(",")[0] ?? ""}
+      time={church.secretary.sentAt ? formatTime(church.secretary.sentAt) : ""}
       buttonLabel="Set up my account"
       body={
         <>
-          Hello {firstName}, you&rsquo;ve been added as Church Secretary for {church.name}.
+          {`Hello ${firstName}, you’ve been added as Church Secretary for ${church.name}.`}
           <br />
           <br />
           Your username: <strong>{church.secretary.username}</strong>

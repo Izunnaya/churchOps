@@ -159,6 +159,33 @@ export const formatCardExpiry = (church: Church): string =>
       )
     : "";
 
+/*
+  Dates and times, worded the way the owner screens print them.
+
+  en-NG gives a lower-case meridiem ("6:02 pm") and puts a comma after the
+  weekday ("Thu, 3 Dec"); the design does neither — it writes "Thu 3 Dec"
+  and "6:02 PM", and keeps a single comma only between a date and the time
+  that follows it.
+*/
+const upperMeridiem = (value: string): string => value.replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+
+/// "10:42 AM"
+export const formatTime = (iso: string): string =>
+  upperMeridiem(
+    new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", hour12: true }).format(
+      new Date(iso),
+    ),
+  );
+
+/// "Thu 3 Dec"
+export const formatDate = (iso: string): string =>
+  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(iso))
+    .replace(/,/g, "");
+
+/// "Thu 3 Dec, 10:42 AM"
+export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
+
 /// A live church with a problem belongs in "Needs attention", not "Live" —
 /// for now that problem is only an expiring card, but the check is isolated
 /// so a second kind of live-church problem has one place to join it.

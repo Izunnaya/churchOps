@@ -24,6 +24,7 @@ import {
 import { LinkButton } from "@/owner/components/Buttons";
 import SectionHeader from "@/owner/components/SectionHeader";
 import {
+  formatTime,
   markAllNotificationsRead,
   markNotificationRead,
   notificationHref,
@@ -42,8 +43,7 @@ const TYPE_STYLE: Record<OwnerNotificationType, { icon: LucideIcon; bg: string; 
   "monthly-summary": { icon: MessageSquare, bg: "bg-owner-avatar-bg", ink: "text-owner-avatar-ink" },
 };
 
-const timeLabel = (iso: string): string =>
-  new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const timeLabel = (iso: string): string => formatTime(iso);
 
 const startOfDay = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 

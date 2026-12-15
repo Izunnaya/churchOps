@@ -78,12 +78,30 @@ const completed = (count: number, over: Partial<OnboardingStep>[] = []): Onboard
   }));
 
 const DAY = 24 * 60 * 60 * 1000;
-const daysAgo = (days: number): string => new Date(Date.now() - days * DAY).toISOString();
 
-const reminder = (id: string, type: Reminder["type"], daysBack: number): Reminder => ({
+/*
+  N days back, at a stated time of day. The time matters: without one every
+  seeded row inherits whatever o'clock the app happens to be opened at, so
+  a screen full of timestamps reads as the same minute repeated. The frames
+  show a working day — a reminder at 2:30 PM, a message that failed at
+  6:02 PM — and these are the frames' own times.
+*/
+const daysAgo = (days: number, hour = 9, minute = 0): string => {
+  const date = new Date(Date.now() - days * DAY);
+  date.setHours(hour, minute, 0, 0);
+  return date.toISOString();
+};
+
+const reminder = (
+  id: string,
+  type: Reminder["type"],
+  daysBack: number,
+  hour = 9,
+  minute = 0,
+): Reminder => ({
   id,
   type,
-  sentAt: daysAgo(daysBack),
+  sentAt: daysAgo(daysBack, hour, minute),
   channel: "email",
 });
 
@@ -94,7 +112,16 @@ const failed = (
   maskedNumber: string,
   reason: FailedMessage["reason"],
   daysBack: number,
-): FailedMessage => ({ id, label, recipientRole, maskedNumber, reason, occurredAt: daysAgo(daysBack) });
+  hour = 9,
+  minute = 0,
+): FailedMessage => ({
+  id,
+  label,
+  recipientRole,
+  maskedNumber,
+  reason,
+  occurredAt: daysAgo(daysBack, hour, minute),
+});
 
 
 export const OWNER_STATE_VERSION = 2;
@@ -136,7 +163,7 @@ export const seedState = (): OwnerState => ({
         church's Meta account can add it.
       */
       steps: completed(2, [{}, {}, { state: "block", blockedSince: daysAgo(4) }]),
-      reminders: [reminder("r-ga-1", "step", 4), reminder("r-ga-2", "step", 2)],
+      reminders: [reminder("r-ga-1", "step", 4, 9, 10), reminder("r-ga-2", "step", 2, 14, 30)],
       startedAt: daysAgo(5),
       userCount: 0,
       activeUserCount: 0,
@@ -175,8 +202,8 @@ export const seedState = (): OwnerState => ({
         fullName: "Bisi Ade",
         whatsappNumber: "+234 802 114 3398",
         username: "b.ade",
-        sentAt: daysAgo(186),
-        deliveredAt: daysAgo(186),
+        sentAt: daysAgo(186, 10, 42),
+        deliveredAt: daysAgo(186, 10, 42),
         signedInAt: daysAgo(0),
       },
       steps: completed(5),
@@ -191,7 +218,7 @@ export const seedState = (): OwnerState => ({
       messagesDeliveredThisMonth: 84,
       messagesRetryingThisMonth: 1,
       failedMessages: [
-        failed("f-ft-1", "Weekly report ready", "Senior Pastor", "+234 802 *** 5530", "blocked", 4),
+        failed("f-ft-1", "Weekly report ready", "Senior Pastor", "+234 802 *** 5530", "blocked", 4, 8, 5),
       ],
     },
     {
@@ -217,8 +244,8 @@ export const seedState = (): OwnerState => ({
         fullName: "Funmi Eze",
         whatsappNumber: "+234 812 990 4413",
         username: "f.eze",
-        sentAt: daysAgo(95),
-        deliveredAt: daysAgo(95),
+        sentAt: daysAgo(95, 10, 42),
+        deliveredAt: daysAgo(95, 10, 42),
         signedInAt: daysAgo(2),
       },
       steps: completed(5),
@@ -235,9 +262,9 @@ export const seedState = (): OwnerState => ({
       messagesDeliveredThisMonth: 222,
       messagesRetryingThisMonth: 1,
       failedMessages: [
-        failed("f-cg-1", "Setup link", "Usher", "+234 816 *** 4410", "number-not-on-whatsapp", 2),
-        failed("f-cg-2", "Report returned", "Department Leader", "+234 705 *** 2281", "phone-off", 3),
-        failed("f-cg-3", "Offering approved", "Treasurer", "+234 809 *** 1172", "phone-off", 4),
+        failed("f-cg-1", "Setup link", "Usher", "+234 816 *** 4410", "number-not-on-whatsapp", 2, 18, 2),
+        failed("f-cg-2", "Report returned", "Department Leader", "+234 705 *** 2281", "phone-off", 3, 11, 15),
+        failed("f-cg-3", "Offering approved", "Treasurer", "+234 809 *** 1172", "phone-off", 4, 19, 40),
       ],
     },
   ],
@@ -247,7 +274,7 @@ export const seedState = (): OwnerState => ({
       type: "stuck",
       title: "Grace Assembly has waited 4 days on step 3",
       detail: "No payment card on Meta yet. Last reminder went by email.",
-      createdAt: daysAgo(0),
+      createdAt: daysAgo(0, 9, 0),
       churchId: "grace-assembly",
     },
     {
@@ -255,7 +282,7 @@ export const seedState = (): OwnerState => ({
       type: "card-expiring",
       title: "Card expires 31 Dec at Christ the Good Shepherd",
       detail: "The church's messages stop if it runs out.",
-      createdAt: daysAgo(0),
+      createdAt: daysAgo(0, 8, 30),
       churchId: "christ-the-good-shepherd",
     },
     {
@@ -263,7 +290,7 @@ export const seedState = (): OwnerState => ({
       type: "message-failed",
       title: "A setup link didn't arrive at Christ the Good Shepherd",
       detail: "The Usher's number isn't on WhatsApp.",
-      createdAt: daysAgo(1),
+      createdAt: daysAgo(1, 18, 2),
       churchId: "christ-the-good-shepherd",
     },
     {
@@ -271,8 +298,8 @@ export const seedState = (): OwnerState => ({
       type: "reminder-sent",
       title: "Reminder emailed to Pastor Uche",
       detail: "Grace Assembly, Enugu · payment card on Meta",
-      createdAt: daysAgo(1),
-      readAt: daysAgo(1),
+      createdAt: daysAgo(1, 14, 30),
+      readAt: daysAgo(1, 14, 30),
       churchId: "grace-assembly",
     },
     {
@@ -280,16 +307,16 @@ export const seedState = (): OwnerState => ({
       type: "monthly-summary",
       title: "November delivery: 97% across 2 churches",
       detail: "Monthly summary. No church below 95%.",
-      createdAt: daysAgo(4),
-      readAt: daysAgo(4),
+      createdAt: daysAgo(4, 7, 0),
+      readAt: daysAgo(4, 7, 0),
     },
     {
       id: "n-6",
       type: "meta-approval",
       title: "Meta approved Grace Assembly's name and messages",
       detail: "7 of 7 approved. Next: payment card.",
-      createdAt: daysAgo(5),
-      readAt: daysAgo(5),
+      createdAt: daysAgo(5, 16, 15),
+      readAt: daysAgo(5, 16, 15),
       churchId: "grace-assembly",
     },
   ],
