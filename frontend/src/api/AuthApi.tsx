@@ -62,6 +62,10 @@ export const useSignIn = () => {
     },
     onSuccess: (result) => {
       setAccessToken(result.accessToken);
+      // Whatever the previous account left in the cache is not this account's
+      // to read; drop everything but the session entry before installing it.
+      const sessionHash = hashKey(authKeys.me());
+      queryClient.removeQueries({ predicate: (query) => query.queryHash !== sessionHash });
       // The server already told us who this is, so /me is not asked again.
       queryClient.setQueryData(authKeys.me(), result.user);
     },
