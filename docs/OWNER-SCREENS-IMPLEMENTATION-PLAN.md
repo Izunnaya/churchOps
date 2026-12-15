@@ -1,0 +1,747 @@
+# Owner screens: implementation plan
+
+Written 14 Dec 2026, for the engineer (or model) implementing the platform owner screens
+against the 14 Dec design export. **Read this file end to end before changing any code.**
+
+## What this is
+
+The owner screens O1–O7 already exist in `frontend/src/owner/`. They were built on 4–5 Dec
+against the older export, where the O screens lived inside `design/source/v2-kit.js`. On
+14 Dec the owner screens were re-exported into their own folder, `design/screens/owner/`,
+in a lighter visual treatment with an exact token set. The code is close but not faithful
+to that export.
+
+So this is **not a greenfield build**. It is: bring the existing owner screens to the new
+design, one screen at a time, starting with the foundations every screen shares.
+
+## Source of truth, in order
+
+1. `design/Owner journey spec.md` — what each screen does, what each button does, what data
+   it needs. **Behaviour comes from here.**
+2. `design/screens/owner/*.html` — the frames. **Copy, colour, size and spacing come from
+   here.** Open `index.html` through a local web server and click through.
+3. `design/README.md` — the design rules carried into code.
+4. `CLAUDE.md` and `docs/CONVENTIONS.md` — how code in this repo must be written.
+
+Where this plan and a design frame disagree, the frame wins — except where this plan says
+"deliberate deviation", which marks a point Michael has decided directly.
+
+## Rules that apply to every step
+
+- **The mockups are mockups.** Build real components. Never copy inline styles out of the
+  HTML into JSX. Take values from them; take structure from the component you already have.
+- **Do not invent.** If a state, a string or a behaviour is not in the spec or a frame, stop
+  and ask. Do not fill the gap.
+- **One screen is one commit.** Each phase below is a reviewable unit and becomes its own PR.
+  Do not batch several phases into one commit. Commit messages are written as Michael, in his
+  voice, with **no `Co-Authored-By` trailer and no tool attribution.**
+- **Verify in the browser before calling a step done.** Every screen in four combinations:
+  light desktop, dark desktop, light mobile (390px), dark mobile. The design ships all four
+  as separate files; compare against the matching one.
+- **Never surface** the words tenant, JWT, API, transaction or RBAC — or a raw error — to the
+  owner. The owner screens are still UI over invented local data; there is no backend yet.
+- `README.md` keeps pace with the code in the same slice, and claims nothing that doesn't work.
+
+## The Foursquare logo (deliberate deviation — Michael, 14 Dec)
+
+The design frames draw Foursquare TBC with plain "FT" initials, and `O4c` even carries the
+line "No logo yet, so the initials are used." **That is wrong for this tenant and must not be
+copied.**
+
+Foursquare TBC has a real crest, already in the repo at
+`frontend/src/owner/assets/foursquare-crest.png` and already wired into the fixture
+(`frontend/src/owner/fixtures.ts`, `logoUrl: foursquareCrest`).
+
+- The churches list (O1) **must** show the crest for Foursquare TBC, not initials. This works
+  today — do not regress it while restyling the row.
+- `ChurchAvatar` keeps its two states: logo when the church has one, initials when it doesn't.
+  Grace Assembly ("GA") and Christ the Good Shepherd ("CG") have no logo and keep initials.
+- On O4c, the logo field must reflect reality per church: for a church **with** a logo, show
+  the logo and an action to replace it, **not** the mockup's "No logo yet" sentence. For a
+  church without one, the mockup's copy is correct.
+
+---
+
+# Phase 0 — Foundations
+
+Every screen depends on this phase. **Do it first, in full, as one commit.** Restyling a
+screen before the tokens are right means doing that screen twice.
+
+Files: `frontend/index.html`, `frontend/src/index.css`, `frontend/src/owner/components/*`,
+`frontend/src/owner/OwnerLayout.tsx`.
+
+## 0.1 Load IBM Plex Mono
+
+The new design uses **two** families: IBM Plex Sans for everything, and **IBM Plex Mono** for
+section labels and figures. Only Sans is loaded today (`frontend/index.html`).
+
+- Add IBM Plex Mono at weight 600 to the existing Google Fonts link.
+- Add a `--font-mono` theme token in `index.css` set to
+  `"IBM Plex Mono", ui-monospace, monospace`.
+
+Without this, every section label and figure in Phase 1 onward will render in the wrong face.
+
+## 0.2 Re-sync the owner colour tokens to the exact design values
+
+The current `--color-owner-*` values in `frontend/src/index.css` were eyeballed from the older
+export and are systematically off — a warmer, browner palette than the design's. Replace the
+values with the design's exact hexes. Keep the existing token *names* where one already maps;
+add the four new ones.
+
+| Design var | Light | Dark | Token in `index.css` |
+|---|---|---|---|
+| `--txt` | `#1B1B19` | `#ECECEA` | `--color-owner-ink` |
+| `--txt2` | `#43433F` | `#C9C9C5` | `--color-owner-ink-2` |
+| `--mut` | `#5E5E58` | `#A3A39D` | `--color-owner-ink-3` |
+| `--faint` | `#767670` | `#8C8C86` | `--color-owner-ink-4` |
+| `--bg` | `#FFFFFF` | `#111214` | page background |
+| `--raised` | `#FFFFFF` | `#1B1D21` | `--color-owner-surface` |
+| `--side` | `#F7F7F5` | `#0C0D0F` | `--color-owner-sidebar` |
+| `--fill` | `#F1F1EE` | `#1F2126` | `--color-owner-avatar-bg`, `--color-owner-sunken` |
+| `--line` | `#ECECE8` | `#25272C` | `--color-owner-line` |
+| `--line2` | `#D9D9D3` | `#3A3D44` | `--color-owner-line-2` |
+| `--ac` | `#2547C9` | `#7C9CFF` | `--color-owner-accent-blue` |
+| `--ac-h` | `#1A36A0` | `#A5B8FF` | `--color-owner-accent-blue-dark` |
+| `--ac-bg` | `#F3F6FE` | `#161A2E` | `--color-owner-tint-blue` |
+| `--ok` | `#15803D` | `#4ADE80` | `--color-owner-state-done-ink` |
+| `--ok-bg` | `#E8F5EC` | `#10281A` | `--color-owner-state-done-bg` |
+| `--warn` | `#9A4A00` | `#FBBF24` | `--color-owner-state-act-ink` |
+| `--warn-bg` | `#FFEFC9` | `#3A2A05` | `--color-owner-state-act-bg` |
+| `--bad` | `#B91C1C` | `#F87171` | `--color-owner-state-problem-ink`, `--color-owner-accent-red` |
+| `--bad-bg` | `#FDE7E4` | `#3A1414` | `--color-owner-state-problem-bg` |
+| `--bad-line` | `#F0C4BE` | `#5A2A27` | `--color-owner-line-red` |
+| `--scrim` | `rgba(16,18,24,.38)` | `rgba(0,0,0,.62)` | `--color-owner-overlay` |
+
+**New tokens to add — these have no equivalent today and are the cause of visible bugs:**
+
+| Design var | Light | Dark | Why it's needed |
+|---|---|---|---|
+| `--btn` | `#2547C9` | `#3B5BDB` | The primary button fill. **In dark mode this is not the same as `--ac`.** Today the button reuses the accent, so dark mode renders a washed-out periwinkle instead of the design's deeper blue. |
+| `--btn-h` | `#1A36A0` | `#3451C7` | Primary button hover. |
+| `--warn-dot` | `#D97706` | `#F59E0B` | The amber *mark* (progress segment, row rail, nav dot), distinct from `--warn`, which is amber *text*. Today the dark-brown text colour is used for marks and reads nearly black. |
+| `--hover` | `#F8F8F6` | `#17191D` | Row hover background. |
+| `--field` / `--field2` | `#FFFFFF` / `#FFFFFF` | `#1A1C20` / `#26292F` | Input background; `field2` is the input background **inside a dialog**. |
+| `--dlg-line` | `transparent` | `#30333A` | Dialog border. |
+| `--lift` | `0 1px 2px rgba(16,18,24,.06), 0 1px 1px rgba(16,18,24,.04)` | `0 1px 2px rgba(0,0,0,.4)` | The shadow on secondary buttons and the active nav/theme item. |
+| `--dlg-shadow` | `0 24px 60px rgba(16,18,24,.18)` | `0 24px 60px rgba(0,0,0,.5)` | Dialog shadow. |
+| `--wa-bg` / `--wa-bubble` | `#EFEAE2` / `#FFFFFF` | `#0B141A` / `#202C33` | WhatsApp message preview (O4b, O6). |
+
+Dark values stay scoped to `html[data-owner-theme="dark"]`, as they are today.
+
+## 0.3 Fix the type scale
+
+| Element | Design (desktop) | Design (mobile) | Today | Action |
+|---|---|---|---|---|
+| Page title `h1` | `32px / 40px / 700`, ls `-.025em` | `28px / 36px / 700`, ls `-.02em` | 24px mobile, 28px desktop, weight 600 | Correct both sizes **and the weight**. |
+| Stat figure | `32px / 40px / 700`, ls `-.025em`, margin-top 8px | `28px / 36px / 700`, ls `-.02em`, margin-top 6px | 24/28px, weight 600 | Same — size and weight both wrong. |
+| Stat label | `600 12px/16px` **mono**, ls `.08em`, uppercase, colour `--mut` | same | sentence-case sans | Rewrite as the mono label. |
+| Section header (`.h2`) | `600 12px/16px` **mono**, ls `.08em`, uppercase, colour `--mut` | same | 16px sans, sentence case | Rewrite as the mono label. See 0.4. |
+| Body / inputs | 16px | 16px | 16px | Already right. |
+| Row subtitle (`.mut`) | 14px / 21px, colour `--mut` | 14px | 14px | Already right. |
+| Figure block (`.fig b`) | `600 20px/24px` **mono**, ls `-.02em` | same | — | New; see O1 and O5. |
+| Numbers (`.num`) | mono, ls `-.02em`, tabular | same | sans tabular | Phone numbers and counts in rows use mono. |
+
+Type sizes stay on the 12/14/16/18/20/24/28/32 scale. Do not add a size.
+
+## 0.4 Add a `SectionHeader` component
+
+Every owner screen groups content under the same header: a mono, uppercase, letter-spaced
+12px label in `--mut`, optionally followed by a count in `--faint`, and on some screens a
+one-line description under it.
+
+Design markup: `<h2 class="h2">Needs attention<span class="cnt">2</span></h2>`, where `.cnt`
+is `--faint` with `margin-left: 8px` and no letter-spacing.
+
+Build it once in `frontend/src/owner/components/` and use it on **O1** (Needs attention, Live),
+**O4** (Church WhatsApp, People, Settings), **O5** (By church), **O7** (each day group) and
+anywhere else a frame shows that label. The count is optional; the description is optional.
+
+This replaces the current per-page `Section` helper in `ChurchesPage.tsx`, which renders a
+16px sentence-case heading.
+
+## 0.5 Fix the shared components
+
+`frontend/src/owner/components/`:
+
+- **`Buttons.tsx`**
+  - `PrimaryButton`: fill `--btn` (not the accent), white text, hover `--btn-h`, and the
+    design's inset highlight: `inset 0 1px 0 rgba(255,255,255,.16), 0 1px 2px rgba(16,18,24,.22)`.
+  - `SecondaryButton`: background `--raised`, 1px `--line2`, `--lift` shadow, hover border
+    `--faint`.
+  - `DangerButton`: background `--raised`, 1px `--bad-line`, text `--bad`, hover background
+    `--bad-bg`.
+  - All three: height 44px, radius 8px, padding `0 18px`, `600 16px`, gap 8px — already correct.
+  - `LinkButton`: min-height 44px, gap 6px, `600 16px`, colour `--ac`, hover `--ac-h`.
+  - Add the 150ms transition the design puts on background, border, shadow and colour.
+
+- **`Chip.tsx`**
+  - Keep the four tones. Correct the backgrounds: waiting = `--fill` on `--txt2`; done =
+    `--ok-bg` on `--ok`; act = `--warn-bg` on `--warn`; problem = `--bad-bg` on `--bad`.
+  - Padding is asymmetric in the design: `0 10px 0 8px`. Gap 6px, height 28px, radius 14px,
+    `600 14px`. Icon 13px at stroke-width 2.4.
+  - **The `act` tone's default icon is wrong.** It renders a warning triangle; the design's
+    "Card expires 31 Dec" chip uses a **credit-card** icon. Either change the default or pass
+    the icon at the call site — the component already supports an `icon` override. A warning
+    triangle is correct only for the `problem` tone.
+
+- **`ProgressBar.tsx`**
+  - Segments: done = `--ok`, current = **`--warn-dot`** (not the act text colour), remaining =
+    `--line2`. Width 180px on O1; height 4px, gap 4px, radius 2px. Note O3 uses the same bar at
+    **240px** — take the width as a prop rather than hard-coding one.
+
+- **`Dialog.tsx`**
+  - Width 540px desktop. Padding **32px** (currently 24px). Radius **16px** (currently 14px).
+  - Add `border: 1px solid var(--dlg-line)` and `box-shadow: var(--dlg-shadow)`.
+  - Desktop positioning — centred horizontally, 96px from the top — is already correct. Keep it.
+  - Bottom sheet on mobile is already correct. Keep it.
+  - Inputs inside a dialog use `--field2`, not `--field`.
+
+- **Row rail.** The design marks a row that needs attention with a 3px vertical bar on its
+  left edge: `top: 20px; bottom: 20px; width: 3px; border-radius: 2px`, offset `-24px` from
+  the row. Colour is per row — `--faint` (grey) when waiting on someone else, `--warn-dot`
+  (amber) when the owner must act. There is no equivalent in the code today. Build it as part
+  of the row, used by O1.
+
+- **Row hover.** `a.row:hover` takes `--hover` as its background, bled 16px past the row's own
+  padding on each side so the hover reads full-bleed.
+
+## 0.6 Fix the shell (`OwnerLayout.tsx`)
+
+- **Sidebar**: 240px wide (correct today), background `--side`, padding **`28px 16px`**
+  (currently 16px all round).
+- **Desktop theme control**: the design uses a **two-option segmented switch**, not the
+  current single round icon button. Container: flex, gap 2px, padding 3px, 1px `--line`
+  border, radius 10px, background `--fill`. Each option: flex-1, height 32px, radius 7px,
+  gap 6px, `600 14px`, colour `--mut`, with a sun or moon icon and the label "Light" or "Dark".
+  The selected option takes background `--raised`, colour `--txt` and the `--lift` shadow.
+- **Mobile theme control**: stays an icon-only button, 44×44, radius 10px, colour `--mut`.
+- **Mobile bottom tab bar**: the design stacks icon **above** label — flex-column, centred,
+  gap 4px, height **64px**, `600 12px`, colour `--mut`, icons **22px**. The active item takes
+  colour `--ac`, weight 700, and a **3px indicator bar across the top of the item**
+  (`left: 32%; right: 32%; border-radius: 0 0 3px 3px`). Today the items are a 14px row with
+  the icon beside the label and no indicator.
+- **Main content**: desktop padding `48px 64px 64px`. Note the design's bottom padding is
+  64px, not 48px. The design's content column is not capped at the current `max-w-220` (880px);
+  at 1280px the frame's content is ~912px wide. Match the frame.
+- Keep the "Reset the sample data" control. It is not in the design and is deliberate: these
+  screens run on invented local data and need a way back to a known state. It goes when a real
+  backend arrives.
+- Keep the shell church-less — no church name, crest or accent anywhere in it. The owner
+  belongs to no church.
+
+## 0.7 Verify Phase 0
+
+Load `/owner` and confirm against `design/screens/owner/O1-churches-desktop.html` and its
+dark, mobile and mobile-dark siblings: the primary button is the design's blue in **both**
+themes, section labels are mono uppercase, the sidebar carries a segmented Light/Dark switch,
+and the mobile tab bar is a stacked 64px bar with a top indicator on the active item.
+
+---
+
+# Phase 1 — O1 Churches
+
+Route `/owner`. File `frontend/src/owner/pages/ChurchesPage.tsx`.
+Frames: `O1-churches-{desktop,mobile}[-dark].html`. Spec: "O1 Churches".
+
+## 1.1 Behaviour (from the spec — already built, verify it still holds)
+
+- A search box, then two groups: **Needs attention**, then **Live**.
+- Needs attention holds two different things side by side: churches still onboarding (longest
+  waiting first, with step, progress bar, last reminder and a grey "Waiting N days" chip) and
+  live churches with a problem (for now an expiring Meta card, as an amber chip).
+- Row actions: **Remind** opens O3a, **Email contact** opens O5c. The row itself opens **O3**
+  for an onboarding church and **O4** for a live church.
+- Live rows show user count, WhatsApp number and this month's delivery rate.
+- **Add church** opens O2.
+
+## 1.2 Exact copy (desktop frame)
+
+```
+Churches
+3 churches · 2 need attention          ← "2 need attention" in --warn, weight 600
+[Search]  [+ Add church]
+
+NEEDS ATTENTION  2
+GA   Grace Assembly, Enugu
+     Onboarding step 3 of 5 · no payment card on Meta · last reminder Tue 1 Dec
+     [5-segment bar]                    ⏱ Waiting 4 days    [Remind]  ›
+CG   Christ the Good Shepherd Evangelical Fellowship, Ibadan
+     Live · messages stop if the card on Meta runs out
+                                        ▣ Card expires 31 Dec  [Email contact]  ›
+LIVE  1
+FT   Foursquare TBC, Lagos              98%
+     14 users · +234 809 114 2200       delivered     ✓ Live   ›
+```
+
+## 1.3 Changes against the current page
+
+1. **Header layout.** The design puts the search box **in the header row, to the left of Add
+   church** — a 240px-wide, 44px-tall field with a 17px search icon, 10px from the button. The
+   code currently drops search onto its own line below the title. Header block: flex,
+   space-between, align-items flex-start, gap 32px, **margin-bottom 48px**.
+2. **Subtitle.** `3 churches · 2 need attention` at **16px**, margin-top 6px, with the
+   "N need attention" fragment in `--warn` at weight 600. The code renders the whole line in
+   one muted colour.
+3. **Section headers.** Replace the local `Section` helper with the Phase 0 `SectionHeader`,
+   and add the count: "NEEDS ATTENTION 2", "LIVE 1".
+4. **Row rail.** Add the 3px left rail to every Needs attention row: `--faint` for the
+   onboarding/waiting church, `--warn-dot` for the card-expiry church. Missing today.
+5. **Row gap** is 16px in the design; the code uses 14px. Row padding `20px 0` is correct.
+6. **Live row delivery figure.** The design moves the delivery rate out of the subtitle into a
+   right-aligned figure block before the chip — `98%` in mono `600 20px/24px` over the word
+   `delivered` at 12px in `--mut`. The code appends `· 98% delivered` to the subtitle instead.
+   The subtitle becomes `14 users · +234 809 114 2200`.
+7. **Progress bar** width 180px, current segment `--warn-dot` (Phase 0).
+8. **Chips**: "Waiting 4 days" grey with a clock; "Card expires 31 Dec" amber with a **card**
+   icon, not a warning triangle; "Live" green with a check.
+9. **Phone numbers** render in mono (`--font-mono`, tabular, ls `-.02em`).
+10. **Foursquare TBC keeps its crest.** Do not let the restyle swap it back to "FT" initials.
+
+Keep the existing keyboard handling on the row (`role="link"`, Enter/Space) — a row that
+contains its own action button can't be a nested `<a>`.
+
+## 1.4 Verify
+
+All four frames. Specifically: the crest renders for Foursquare, the two rails are different
+colours, and the delivery figure sits right-aligned above the word "delivered".
+
+---
+
+# Phase 2 — O2 Add a church
+
+Route `/owner/churches/new`. File `pages/AddChurchPage.tsx`.
+Frames: `O2-add-a-church-{desktop,mobile}[-dark].html`. Spec: "O2 Add a church".
+
+## 2.1 Behaviour
+
+- Sections in order: **The church** (name, short name optional, city and state, logo optional)
+  · **Sunday services** (optional) · **Church WhatsApp** (number + name shown on WhatsApp) ·
+  **Meta admin contact** (name, email, own phone optional) · **First Secretary** (name,
+  WhatsApp number) · **AI help** (a checkbox).
+- The WhatsApp name **fills itself from the church name until it is edited**. If the two
+  differ, warn: "Meta may reject it".
+- Phone fields carry a country prefix, default **NG +234**, and accept any format.
+- **Create church** opens O3 for the new church.
+- **"Import onboarding form" is not decided yet.** It appears in the frame as a link. Do not
+  wire it to anything. Do not invent its behaviour.
+
+## 2.2 Exact copy
+
+Section intros, in order:
+
+- The church — "How the church appears on every screen and message"
+- Short name — helper "Used where space is tight." · label suffix "Optional"
+- Logo — "PNG or JPG, 256 px or larger. Until then, the initials are used." · button
+  "Choose file"
+- Sunday services — "Optional. The Secretary can change these later." · "+ Add service"
+- Church WhatsApp — "Every message the church sends comes from this number"
+- WhatsApp Business number — helper "Paste it any way. We tidy the format."
+- Name shown on WhatsApp — helper "Copied from the church name. Meta checks they match."
+- Meta admin contact — "Connects WhatsApp with you. Needs admin access to the church's Meta
+  business account." · Email helper "Setup instructions and reminders go here."
+- First Secretary — "Gets a login once the church's WhatsApp is live, then adds everyone else"
+- AI help — checkbox label "The church agreed to AI help on its onboarding form", helper
+  "Drafts and suggestions only, never totals or approvals. Leave unticked if the form says no
+  or is blank."
+- Buttons: **Create church** (primary) · Cancel
+
+Right-hand "AFTER YOU CREATE IT" rail, numbered 1–5:
+
+1. **Connect WhatsApp** — "The Meta admin contact uses Meta's connect button."
+2. **Approvals** — "Meta checks the name and message wording."
+3. **Payment card** — "The church adds a card on Meta."
+4. **Test message** — "Sent to you from the church's number."
+5. **Secretary login** — "Sent automatically, then they add everyone else."
+
+## 2.3 Changes
+
+Restyle to the Phase 0 foundations: mono uppercase section headers, corrected field and
+button tokens, 16px inputs on `--field`. Read
+`design/screens/owner/O2-add-a-church-desktop.html` for the exact field widths, section
+spacing and the rail's placement before writing the JSX, and check the mobile frame for where
+the rail goes on a narrow screen.
+
+The AI-help checkbox copy is load-bearing: it records what the church agreed to on its
+onboarding form. Do not reword it.
+
+---
+
+# Phase 3 — O3 Connect church WhatsApp (+ O3a, O3b, O3c)
+
+Route `/owner/churches/:churchId/connect`. File `pages/ConnectWhatsAppPage.tsx`.
+Frames: `O3-connect-church-whatsapp-*`, `O3a-send-reminder-*`, `O3b-setup-instructions-*`,
+`O3c-change-meta-admin-contact-*`.
+
+## 3.1 O3 behaviour
+
+- Header: a **grey** chip "Waiting on church · step N of 5", the church WhatsApp number and
+  the start date. Actions: **Send reminder** (primary, opens O3a) and **View instructions**
+  (opens O3b).
+- Finished steps collapse into a single "N steps done" row — native `<details>`/`<summary>`.
+- The current step is highlighted (`--ac-bg` panel). It says what is missing and what the
+  church has to do, plus reminder history: the last reminder and a count, with the full list
+  on expand.
+- **Never collapse the problem or its fix.** Only finished or rarely-used sections collapse.
+- Meta admin contact block with a **Change contact** link (opens O3c).
+- Reminders go by **email**, because the church's WhatsApp cannot send yet.
+
+Exact copy, current step example:
+
+```
+3  Payment card on Meta
+   Not added yet, so Meta won't deliver messages. Someone with admin access needs to
+   add a card in the billing settings of the church's Meta business account.
+   Last reminder Thu 3 Dec, 2:30 PM · 2 sent  ⌄
+     Tue 1 Dec, 9:10 AM by email
+     Thu 3 Dec, 2:30 PM by email
+4  Test message      Sent to you from the church's number once the card is added.
+5  Send Secretary login   Unlocks after the test message arrives.
+```
+
+Meta admin contact block ends with: "Reminders go by email until the church's WhatsApp can
+send." · link "Change contact".
+
+The progress bar here is the 240px variant.
+
+## 3.2 O3a Send reminder (dialog)
+
+An **email preview** — To, Subject, and the full body in a grey box, so the owner sees exactly
+what is sent — written for the current step, plus a line: "This will be the 3rd reminder. The
+last one went Thu 3 Dec."
+
+Body, for the payment-card step:
+
+```
+Hello Pastor Uche,
+Grace Assembly's WhatsApp is almost ready. Meta needs a payment card on the church's Meta
+business account before it will deliver messages.
+To add it, open the church's Meta Business settings, go to Billing and payments, and add a
+debit or credit card.
+Once it's in, we'll send a test message and then the Secretary's login.
+```
+
+Under the body: "Edit anything before it goes. Pastor Uche Obi gets exactly this." and a
+**Reset text** link. Footer: **Not yet** · **Send reminder**. Sending logs it in the reminder
+history and closes.
+
+Note the ordinal: the count is the number of reminders already sent, plus one.
+
+## 3.3 O3b Setup instructions (dialog)
+
+Title "Setup instructions for Pastor Uche". Intro: "Send this to Pastor Uche by any app. It
+has no passwords and no links that expire."
+
+Body, plain text in a box:
+
+```
+Grace Assembly, Enugu: WhatsApp setup
+Where you are: step 3 of 5.
+Done: number connected (30 Nov), name and messages approved.
+Next: add a payment card on Meta.
+1. Open business.facebook.com and choose Grace Assembly's business account.
+2. Go to Billing and payments.
+3. Add a debit or credit card.
+That's all. We'll send a test message once the card is in.
+```
+
+Footer: **Close** · **Copy text**. Copy text puts it on the clipboard and shows "Copied".
+It must contain no passwords and no expiring links.
+
+## 3.4 O3c Change Meta admin contact (dialog)
+
+Title "Change the Meta admin contact". Intro: "The new person needs admin access to
+Grace Assembly's Meta business account."
+
+Fields: Full name · Email · Own phone (Optional, NG +234).
+Checkbox **"Email them the setup instructions now", ticked by default.**
+Note under it: "Pastor Uche stops getting reminders."
+Footer: **Cancel** · **Save contact**.
+
+The same component serves O4's "Meta admin contact → Change" for a live church.
+
+## 3.5 Verify
+
+Both the collapsed and expanded reminder history, and that the current step never collapses.
+
+---
+
+# Phase 4 — O4 Church detail (+ O4a, O4b, O4c, O4d)
+
+Route `/owner/churches/:churchId`. File `pages/ChurchDetailPage.tsx`.
+Frames: `O4-church-detail-*`, `O4a-send-test-*`, `O4b-change-secretary-*`,
+`O4c-edit-church-details-*`, `O4d-rename-waiting-for-meta-*`.
+
+## 4.1 O4 behaviour and copy
+
+Header: church name, a green **Live** chip, "Lagos · live since 1 Jun 2026", and **Edit
+details** (opens O4c) on the right.
+
+Figures — a 4-column grid, **gap 32px, margin-bottom 56px**, each a mono uppercase label over
+a 32px/700 figure over a 14px `--mut` line:
+
+| Label | Figure | Under |
+|---|---|---|
+| USERS | 14 | 12 active, 2 waiting |
+| LAST ACTIVITY | Today | Offering saved |
+| SENT THIS MONTH | 86 | WhatsApp messages |
+| DELIVERED | 98% (in `--ok`) | 84 of 86 |
+
+**CHURCH WHATSAPP** — three label/value rows:
+- Number · `+234 809 114 2200` · green **Connected** chip
+- Shown as · "Foursquare TBC · 7 of 7 messages approved" · link **Send test** (opens O4a)
+- Delivery · "98% this month" · link **View delivery** (opens O5a)
+
+**PEOPLE**:
+- Secretary · "Bisi Ade · signed in today" · link **Change** (opens O4b)
+- Meta admin contact · "Deacon Femi Adeyemi · femi.adeyemi@foursquaretbc.ng" · link **Change**
+  (the O3c component, for this church)
+
+**SETTINGS**:
+- AI help · "Drafts and suggestions only. Agreed on the onboarding form." · a switch.
+  Turning it off removes every suggestion.
+
+**More actions** — collapsed `<details>`, each row a 180px label, a muted consequence, and a
+danger button; both confirm first:
+- Change WhatsApp number · "Messages pause until the new number is connected and approved." ·
+  **Change number**
+- Pause this church · "Nobody can sign in. Records are kept." · **Pause church**
+
+## 4.2 O4a Send test (dialog)
+
+Ask state — title "Send a test message?", body "From Foursquare TBC's number,
++234 809 114 2200, to your WhatsApp ending 0188. It checks the number can still send.", a
+WhatsApp bubble preview of the message, and the note "WhatsApp only sends wording Meta has
+approved, so this message can't be edited." Footer **Not yet** · **Send test**.
+
+Result state — in the same dialog: Sent and Delivered with times, or Failed with the reason.
+
+The owner's number ending **0188 is invented** (the spec says so). Do not treat it as real.
+
+## 4.3 O4b Change Secretary (dialog)
+
+Title "Change the Secretary". Fields: new Secretary's full name, WhatsApp number (NG +234).
+
+A **"What happens"** box: "The new Secretary gets this on WhatsApp from Foursquare TBC. Meta
+has approved the wording, so it can't be edited.", then the WhatsApp bubble:
+
+```
+Hello, you've been added as Church Secretary for Foursquare TBC. Tap the link to set up
+your account: churchops.app/s/7Q2K
+```
+
+Then: "Bisi Ade stops being Secretary and is told on WhatsApp. Her account and any other roles
+she has stay as they are."
+
+Footer: **Not yet** · **Send login to new Secretary** → opens **O6** for the new person.
+
+The old Secretary loses only the Secretary role. Her account and other roles survive.
+
+## 4.4 O4c Edit church details (dialog)
+
+Title "Edit church details". Intro: "WhatsApp number, people and AI help are changed on the
+church page."
+
+Fields: Church name · Short name (Optional) · City and state · Logo (Optional).
+
+**Logo field — the deliberate deviation.** The frame shows "FT  No logo yet, so the initials
+are used." with an **Upload logo** button. For a church that **has** a logo (Foursquare TBC),
+show the crest and offer to replace it. Use the mockup's sentence only for a church with no
+logo.
+
+**If the church name changes:** show the amber notice that Meta has to approve the new name
+and that messages keep the old name until it does. The button then reads **"Save and send to
+Meta"** and saving opens **O4d**. Any other change saves straight away. Footer otherwise:
+**Cancel** · **Save changes**.
+
+## 4.5 O4d Church detail, rename waiting for Meta
+
+O4 with a **second, grey chip** beside Live: "Name change waiting for Meta".
+
+The "Shown as" row becomes: "Foursquare TBC · changing to Foursquare Tabernacle, Lagos" /
+"Sent to Meta today. Messages use the old name until it's approved." / **Cancel name change**.
+
+Everything else on the screen is unchanged.
+
+## 4.6 Verify
+
+O4 and O4d side by side; the AI-help switch in both positions; More actions collapsed by
+default and both confirms firing.
+
+---
+
+# Phase 5 — O5 WhatsApp health (+ O5a, O5b, O5c)
+
+Routes `/owner/whatsapp`, `/owner/whatsapp/failed`. Files `pages/WhatsAppHealthPage.tsx`,
+`pages/FailedMessagesPage.tsx`.
+Frames: `O5-whatsapp-health-*`, `O5a-whatsapp-health-one-church-*`, `O5b-failed-messages-*`,
+`O5c-email-about-expiring-card-*`.
+
+## 5.1 O5 behaviour and copy
+
+Title "WhatsApp health", subtitle "Each church sends from its own number · 1–4 Dec".
+
+Figures (4-column grid, as O4):
+
+| Label | Figure | Under |
+|---|---|---|
+| SENT | 312 | 2 live churches |
+| DELIVERED | 306 (`--ok`) | 98% |
+| RETRYING | 2 (`--mut`) | Within the hour |
+| FAILED | 4 (`--bad`) | **See why ›** → O5b |
+
+**Delivered + retrying + failed must equal sent.** This is an invariant, not a coincidence —
+compute the figures so it always holds, and do not round a percentage into the count.
+
+**BY CHURCH** / "Problems first" — a table: Church · Number · Sent · Delivered · Retrying ·
+Failed. A church with a problem shows its chip and action inline ("Card expires 31 Dec" +
+**Email contact** → O5c). A healthy church shows a green **Healthy** chip and collapses to one
+line on mobile. Numbers are mono.
+
+Footer line: "1 church isn't live yet. **See onboarding**". Churches not yet live are not
+listed in the table.
+
+## 5.2 O5a WhatsApp health, one church
+
+O5 filtered to one church: subtitle becomes the church's number and period, and a removable
+filter chip "Church: Foursquare TBC ×" sits above the figures with a **Show all churches**
+link. Figures are that church's. Below them, "Failed this month" / "The person still sees it
+in the app." and that church's failed rows.
+
+## 5.3 O5b Failed messages
+
+Title "Failed messages", "4 this month", intro "Each person still sees the message in the app.
+Fix the reason so the next one arrives."
+
+Each row: when · message type and recipient's **role** · the church · the **masked** number ·
+a red reason chip · the fix. Example:
+
+```
+Thu 3 Dec, 6:02 PM
+Setup link · Usher
+Christ the Good Shepherd · +234 816 *** 4410
+⊘ Number not on WhatsApp   The Secretary corrects the number, then resends.
+```
+
+Reason → fix (extend as new ones appear; do not invent beyond these three):
+
+| Reason | Fix |
+|---|---|
+| Number not on WhatsApp | The Secretary corrects the number, then resends. |
+| Phone off for 24 hours | Nothing to do. It's in their in-app Notifications. |
+| Blocked the church's number | Ask the church to have them unblock it. |
+
+Numbers stay masked in the middle. A failed message is still in the person's in-app
+Notifications — the copy must keep saying so.
+
+## 5.4 O5c Email about expiring card (dialog)
+
+The **same email-preview component as O3a**. Title "Email Christ the Good Shepherd about the
+card?", To the church's Meta admin contact. Body:
+
+```
+Hello Pastor Daniel,
+The payment card on Christ the Good Shepherd's Meta account expires on 31 Dec. When it does,
+Meta stops delivering the church's WhatsApp messages, including offering approvals and reports.
+To update it, open the church's Meta Business settings, go to Billing and payments, and add a
+new card.
+```
+
+Then "Edit anything before it goes. Pastor Daniel Akin gets exactly this." · **Reset text**.
+Footer: **Not yet** · **Send email**.
+
+Pastor Daniel Akin is invented placeholder data.
+
+---
+
+# Phase 6 — O6 Secretary login sent
+
+Route `/owner/churches/:churchId/login-sent`. File `pages/LoginSentPage.tsx`.
+Frames: `O6-secretary-login-sent-*`.
+
+Header: "Grace Assembly is live", a **grey** chip "Waiting for Secretary", and "Login sent to
+Ngozi Eze from the church's WhatsApp". Actions: **Open church** (primary) and **Copy setup
+link**.
+
+**The message Ngozi got** — a WhatsApp preview showing the church's own identity (avatar,
+church name, "Business account") and the exact message:
+
+```
+Hello Ngozi, you've been added as Church Secretary for Grace Assembly, Enugu.
+Your username: n.eze
+Set your own password with the button below. The link works once and expires in 48 hours.
+[Set up my account]
+```
+
+**It never mentions the platform.** The message comes from the church, as the church.
+
+**DELIVERY** — a timeline: ✓ Sent from +234 806 902 3315 (Thu 3 Dec, 10:42 AM) · ✓ Delivered
+(Thu 3 Dec, 10:42 AM) · ⏱ Not signed in yet ("Link expires Sat 5 Dec, 10:42 AM" — the full
+expiry date, not a countdown).
+
+Then: "Resending cancels the old link and starts a new 48 hours. If Ngozi doesn't use WhatsApp
+on that number, copy the link and send it another way." · **Resend link**.
+
+Resending cancels the old link and starts a fresh 48 hours.
+
+---
+
+# Phase 7 — O7 Notifications
+
+Route `/owner/notifications`. File `pages/NotificationsPage.tsx`.
+Frames: `O7-notifications-*`.
+
+Title "Notifications", "3 unread". Controls: a two-option **All / Unread** filter and
+**Mark all read**.
+
+**Grouped by day**, each group under the mono uppercase header: "TODAY", "YESTERDAY",
+"TUE 1 DEC", "MON 30 NOV". Unread items take bold text, a tint (`--ac-bg`), a dot, and a 3px
+accent bar on the left edge. Each item opens its record.
+
+Types, triggers and destinations:
+
+| Type | When | Opens |
+|---|---|---|
+| Church stuck in onboarding | Same step for 3+ days, then daily | O3 |
+| Card expiring | 30 days before expiry | O4 |
+| Message failed | Any failure that isn't a retry | O5b |
+| Reminder sent | When the owner sends one | O3 |
+| Meta approval | Name and templates approved | O3 |
+| Monthly delivery summary | 1st of the month | O5 |
+
+Exact copy of the six seeded items:
+
+```
+Grace Assembly has waited 4 days on step 3   No payment card on Meta yet. Last reminder went Thu 3 Dec.   9:00 AM
+Card expires 31 Dec at Christ the Good Shepherd   The church's messages stop if it runs out.   8:30 AM
+A setup link didn't arrive at Christ the Good Shepherd   The Usher's number isn't on WhatsApp.   6:02 PM
+Reminder emailed to Pastor Uche   Grace Assembly, Enugu · payment card on Meta   2:30 PM
+November delivery: 97% across 2 churches   Monthly summary. No church below 95%.   7:00 AM
+Meta approved Grace Assembly's name and messages   7 of 7 approved. Next: payment card.   4:15 PM
+```
+
+Each type carries its own icon, tinted by meaning — amber for something the owner must act on,
+red for a failure, green for an approval, grey for a record of something already done.
+
+---
+
+# After every phase
+
+1. `npm run lint` and the type build in `frontend/`.
+2. Load the screen at 1280px and 390px, in light and dark, against the matching design frame.
+3. Check nothing in `docs/REVIEW-FINDINGS.md` covers the area you touched; if it does, fix it
+   in the same change or leave the entry open.
+4. Update `README.md` in the same commit if the status of a screen changed.
+5. Commit as one reviewable unit, in Michael's voice, with no attribution trailer.
+
+# Open questions — ask, never invent
+
+- **"Import onboarding form"** on O2 has no decided behaviour.
+- **Cross-church data on O5.** O5 shows the platform owner per-church message counts across
+  every church. `CLAUDE.md` is explicit that platform administration is a separate concern from
+  church-facing permissions and that a platform operator must not be assumed to have any right
+  to read member or financial data. Delivery counts are neither, but this is still a
+  cross-church aggregate and Michael has not signed it off. Build the screen; flag the question.
+- **Owner authentication.** The owner shell sits outside `ProtectedRoute` and runs on invented
+  local data. How the owner signs in is a later slice and is not decided here.
+- The names Pastor Daniel Akin, Deacon Femi Adeyemi and the owner's number ending 0188 are
+  invented placeholders in the mockups.
