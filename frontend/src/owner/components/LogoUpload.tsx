@@ -25,12 +25,12 @@ const LogoUpload = ({ initials, previewUrl, onFileSelected }: Props) => {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <span className="font-medium text-owner-ink-3 text-secondary">Logo</span>
+        <span className="font-semibold text-owner-ink text-secondary">Logo</span>
         <span className="text-owner-ink-3 text-secondary">Optional</span>
       </div>
 
-      <div className="flex items-center gap-3.5 rounded-owner-card border border-dashed border-owner-line-2 bg-owner-field p-3.5">
-        <span className="flex size-11 flex-none items-center justify-center overflow-hidden rounded-full bg-owner-avatar-bg text-body font-semibold text-owner-avatar-ink">
+      <div className="flex items-center gap-3.5 rounded-[10px] border border-dashed border-owner-line-2 bg-owner-field p-3.5">
+        <span className="flex size-12 flex-none items-center justify-center overflow-hidden rounded-full bg-owner-sunken text-body font-semibold text-owner-ink-2 shadow-[inset_0_0_0_1px_var(--color-owner-line-2)]">
           {previewUrl ? (
             <img src={previewUrl} alt="" className="size-full object-contain p-1" />
           ) : (

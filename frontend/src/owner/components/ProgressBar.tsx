@@ -24,13 +24,14 @@ const COLOR: Record<OnboardingStep["state"], string> = {
 
 const ProgressBar = ({
   steps,
-  widthClassName = "w-45",
+  className = "mt-2.5 w-45",
 }: {
   steps: OnboardingStep[];
-  /// 180px on O1's row; O3's header bar is wider, at 240px.
-  widthClassName?: string;
+  /// Width and top margin both differ by screen: O1's row bar is 180px
+  /// with 10px above it, O3's header bar 240px with 14px.
+  className?: string;
 }) => (
-  <div className={`mt-2.5 flex gap-1 ${widthClassName}`} aria-hidden="true">
+  <div className={`flex gap-1 ${className}`} aria-hidden="true">
     {steps.map((step) => (
       <span key={step.id} className={`h-1 flex-1 rounded-full ${COLOR[step.state]}`} />
     ))}

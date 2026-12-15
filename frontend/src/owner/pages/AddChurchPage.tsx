@@ -15,12 +15,13 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
-import Field from "@/owner/components/Field";
+import { Minus, Plus } from "lucide-react";
+import BackLink from "@/owner/components/BackLink";
+import Field, { inputClassName } from "@/owner/components/Field";
 import LogoUpload from "@/owner/components/LogoUpload";
 import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, SecondaryButton, LinkButton } from "@/owner/components/Buttons";
-import { addChurch, churchInitials, usernameFor } from "@/owner/store";
+import { addChurch, churchInitials, ordinal, usernameFor } from "@/owner/store";
 
 type Draft = {
   name: string;
@@ -66,6 +67,25 @@ const REQUIRED: (keyof Draft)[] = [
   "secretaryWhatsappNumber",
 ];
 
+/*
+  The rows become the one `sundayServices` line the record keeps —
+  "1st Service 7:30 AM · 2nd Service 10:00 AM". A row with no name is
+  dropped, and a 24-hour time from the input is shown the way a person
+  would say it.
+*/
+const servicesSummary = (services: { name: string; time: string }[]): string =>
+  services
+    .filter((service) => service.name.trim())
+    .map((service) => {
+      if (!service.time) return service.name.trim();
+      const [hours, minutes] = service.time.split(":").map(Number);
+      if (hours === undefined || minutes === undefined) return service.name.trim();
+      const suffix = hours < 12 ? "AM" : "PM";
+      const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+      return `${service.name.trim()} ${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+    })
+    .join(" · ");
+
 const AFTER_CREATE = [
   { title: "Connect WhatsApp", detail: "The Meta admin contact uses Meta's connect button." },
   { title: "Approvals", detail: "Meta checks the name and the message wording." },
@@ -83,8 +103,8 @@ const Section = ({
   description?: string;
   children: React.ReactNode;
 }) => (
-  <section className="mt-10 first:mt-0">
-    <div className="border-b border-owner-line pb-2.5">
+  <section className="mb-12 last:mb-0">
+    <div className="border-b border-owner-line pb-3">
       <SectionHeader label={title} description={description} />
     </div>
     <div className="mt-5 flex flex-col gap-5">{children}</div>
@@ -98,6 +118,20 @@ const AddChurchPage = () => {
   const [aiHelp, setAiHelp] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
+  /// Two empty rows to start with, which is what the frame shows — most
+  /// churches have a first and second service.
+  const [services, setServices] = useState<{ name: string; time: string }[]>([
+    { name: "", time: "" },
+    { name: "", time: "" },
+  ]);
+
+  const updateService = (index: number, key: "name" | "time", value: string) =>
+    setServices((current) => current.map((service, i) => (i === index ? { ...service, [key]: value } : service)));
+
+  const addService = () => setServices((current) => [...current, { name: "", time: "" }]);
+
+  const removeService = (index: number) =>
+    setServices((current) => current.filter((_, i) => i !== index));
 
   const handleLogoSelected = (file: File) => {
     if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
@@ -138,6 +172,7 @@ const AddChurchPage = () => {
 
     const id = addChurch({
       ...draft,
+      sundayServices: servicesSummary(services),
       shortName: draft.shortName.trim() || draft.name.trim(),
       logoName: draft.logoName.trim() || undefined,
       logoUrl: logoPreviewUrl ?? undefined,
@@ -149,16 +184,9 @@ const AddChurchPage = () => {
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <button
-        type="button"
-        onClick={() => navigate("/owner")}
-        className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
-      >
-        <ChevronLeft aria-hidden size={18} />
-        Churches
-      </button>
+      <BackLink to="/owner">Churches</BackLink>
 
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">
         <div>
           <h1 className="text-owner-ink owner-page-title">Add a church</h1>
           <p className="mt-1.5 text-owner-ink-3 text-body">
@@ -204,13 +232,43 @@ const AddChurchPage = () => {
           </Section>
 
           <Section title="Sunday services" description="Optional. The Secretary can change these later.">
-            <Field
-              label="Services"
-              value={draft.sundayServices}
-              onChange={set("sundayServices")}
-              optional
-              placeholder="e.g. 1st Service 7:30 AM · 2nd Service 10:00 AM"
-            />
+            {/*
+              One row per service — a name, a start time, and a way to drop
+              it — rather than one free-text field. The Secretary edits
+              these later, so the owner only needs to get them down.
+            */}
+            <div className="flex flex-col gap-2.5">
+              {services.map((service, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_150px_48px] gap-2">
+                  <input
+                    aria-label="Service name"
+                    placeholder={`e.g. ${ordinal(index + 1)} Service`}
+                    value={service.name}
+                    onChange={(event) => updateService(index, "name", event.target.value)}
+                    className={inputClassName}
+                  />
+                  <input
+                    type="time"
+                    aria-label="Start time"
+                    value={service.time}
+                    onChange={(event) => updateService(index, "time", event.target.value)}
+                    className={inputClassName}
+                  />
+                  <SecondaryButton
+                    aria-label="Remove service"
+                    className="h-owner-field w-12 px-0"
+                    onClick={() => removeService(index)}
+                  >
+                    <Minus aria-hidden size={16} />
+                  </SecondaryButton>
+                </div>
+              ))}
+
+              <LinkButton className="self-start" onClick={addService}>
+                <Plus aria-hidden size={16} strokeWidth={2.2} />
+                Add service
+              </LinkButton>
+            </div>
           </Section>
 
           <Section title="Church WhatsApp" description="Every message the church sends comes from this number">
@@ -331,11 +389,13 @@ const AddChurchPage = () => {
             </p>
           ) : null}
 
-          <div className="mt-10 flex gap-2.5 border-t border-owner-line pt-6">
+          {/* Cancel is a muted text link beside the one primary button, not
+              a second button competing with it. */}
+          <div className="mt-12 flex items-center gap-2.5 border-t border-owner-line pt-6">
             <PrimaryButton type="submit">Create church</PrimaryButton>
-            <SecondaryButton type="button" onClick={() => navigate("/owner")}>
+            <LinkButton type="button" className="ml-2 text-owner-ink-3" onClick={() => navigate("/owner")}>
               Cancel
-            </SecondaryButton>
+            </LinkButton>
           </div>
         </div>
 
@@ -345,7 +405,7 @@ const AddChurchPage = () => {
           </div>
           {AFTER_CREATE.map((step, index) => (
             <div key={step.title} className="flex gap-3 py-3.5">
-              <span className="flex size-6 flex-none items-center justify-center rounded-full bg-owner-avatar-bg text-caption font-semibold">
+              <span className="flex size-6 flex-none items-center justify-center rounded-full bg-owner-sunken text-[12px] font-semibold">
                 {index + 1}
               </span>
               <div>

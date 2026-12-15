@@ -14,7 +14,8 @@
 
 import { useState } from "react";
 import { Navigate, Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, Pencil, Send } from "lucide-react";
+import { Pencil, Send } from "lucide-react";
+import BackLink from "@/owner/components/BackLink";
 import Chip from "@/owner/components/Chip";
 import ConfirmDialog from "@/owner/components/ConfirmDialog";
 import Collapsible from "@/owner/components/Collapsible";
@@ -153,31 +154,35 @@ const ChurchDetailPage = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={() => navigate("/owner")}
-          className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
-        >
-          <ChevronLeft aria-hidden size={18} />
-          Churches
-        </button>
+      <BackLink to="/owner">Churches</BackLink>
+
+      {/*
+        The title is the church's short name — the city is already the
+        first thing the line underneath says, and the design doesn't
+        repeat it.
+      */}
+      <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-owner-ink owner-page-title">{church.shortName}</h1>
+            <Chip
+              tone={church.status === "paused" ? "waiting" : "done"}
+              label={church.status === "paused" ? "Paused" : "Live"}
+            />
+            {pending ? <Chip tone="waiting" label="Name change waiting for Meta" /> : null}
+          </div>
+          <p className="mt-1.5 text-owner-ink-3 text-body">
+            {church.cityState} · live since {since(church.liveSince)}
+          </p>
+        </div>
+
         <SecondaryButton onClick={() => setDialog("edit")}>
           <Pencil aria-hidden size={16} />
           Edit details
         </SecondaryButton>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 className="text-owner-ink owner-page-title">{church.name}</h1>
-        <Chip tone={church.status === "paused" ? "waiting" : "done"} label={church.status === "paused" ? "Paused" : "Live"} />
-        {pending ? <Chip tone="waiting" label="Name change waiting for Meta" /> : null}
-      </div>
-      <p className="mt-1.5 text-owner-ink-3 text-body">
-        {church.cityState} · live since {since(church.liveSince)}
-      </p>
-
-      <div className="mt-8 grid grid-cols-2 gap-8 sm:grid-cols-4 sm:mb-14">
+      <div className="mt-8 grid grid-cols-2 gap-8 sm:mt-0 sm:grid-cols-4 sm:mb-14">
         <Figure label="Users" value={String(church.userCount)} note={`${church.activeUserCount} active${waiting > 0 ? `, ${waiting} waiting` : ""}`} />
         <Figure label="Last activity" value={church.lastActivity} note={church.lastActivityDetail} />
         <Figure label="Sent this month" value={String(totals.sent)} note="WhatsApp messages" />

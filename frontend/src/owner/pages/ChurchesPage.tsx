@@ -118,7 +118,7 @@ const AttentionRow = ({ church, onRemind }: { church: Church; onRemind: (church:
                 : "Live · messages stop if the card on Meta runs out"}
             </span>
           </p>
-          {onboarding ? <ProgressBar steps={church.steps} widthClassName="w-40 sm:w-45" /> : null}
+          {onboarding ? <ProgressBar steps={church.steps} className="mt-2.5 w-40 sm:w-45" /> : null}
           <div className="mt-2.5 sm:hidden">
             <Chip tone={chip.tone} label={chip.label} />
           </div>
@@ -243,7 +243,7 @@ const ChurchesPage = () => {
         as the title. There's no room for that on a phone, so it drops to
         its own full-width row below the subtitle instead.
       */}
-      <div className="flex items-start justify-between gap-4 sm:mb-8">
+      <div className="flex items-start justify-between gap-8 mb-8 sm:mb-12">
         <div className="min-w-0">
           <h1 className="text-owner-ink owner-page-title">Churches</h1>
           <p className="mt-2 text-owner-ink-3 text-body">

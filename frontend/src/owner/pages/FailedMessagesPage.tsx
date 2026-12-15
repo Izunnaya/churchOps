@@ -9,8 +9,7 @@
   three fixes is "resend it automatically".
 */
 
-import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import BackLink from "@/owner/components/BackLink";
 import Chip from "@/owner/components/Chip";
 import SectionHeader from "@/owner/components/SectionHeader";
 import { FAILURE_REASON_COPY, allFailedMessages, useOwnerState } from "@/owner/store";
@@ -21,17 +20,11 @@ const FailedMessagesPage = () => {
 
   return (
     <div>
-      <Link
-        to="/owner/whatsapp"
-        className="-ml-1 flex min-h-owner-touch items-center gap-1 text-owner-accent-blue text-body font-semibold"
-      >
-        <ChevronLeft aria-hidden size={18} />
-        WhatsApp health
-      </Link>
+      <BackLink to="/owner/whatsapp">WhatsApp health</BackLink>
 
-      <h1 className="mt-1 text-owner-ink owner-page-title">Failed messages</h1>
+      <h1 className="mb-8 text-owner-ink owner-page-title sm:mb-12">Failed messages</h1>
 
-      <section className="mt-9">
+      <section>
         <div className="border-b border-owner-line pb-3">
           <SectionHeader
             label={`${rows.length} this month`}

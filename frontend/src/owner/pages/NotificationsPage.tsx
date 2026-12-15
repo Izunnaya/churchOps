@@ -102,7 +102,7 @@ const NotificationsPage = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">
         <div>
           <h1 className="text-owner-ink owner-page-title">Notifications</h1>
           <p className="mt-1.5 text-owner-ink-3 text-body">
@@ -138,7 +138,7 @@ const NotificationsPage = () => {
         </p>
       ) : (
         [...groups.entries()].map(([label, items]) => (
-          <section key={label} className="mt-9">
+          <section key={label} className="mt-9 first:mt-0">
             <div className="border-b border-owner-line pb-3">
               <SectionHeader label={label} />
             </div>

@@ -149,7 +149,7 @@ const WhatsAppHealthPage = () => {
           </Link>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-8 sm:grid-cols-4 sm:mb-14">
+        <div className="mt-8 grid grid-cols-2 gap-8 sm:mt-12 sm:grid-cols-4 sm:mb-14">
           <Figure label="Sent" value={totals.sent} note="This month" />
           <Figure
             label="Delivered"
@@ -189,7 +189,7 @@ const WhatsAppHealthPage = () => {
         Each church sends from its own number · {periodLabel()}
       </p>
 
-      <div className="mt-8 grid grid-cols-2 gap-8 sm:grid-cols-4 sm:mb-14">
+      <div className="mt-8 grid grid-cols-2 gap-8 sm:mt-12 sm:grid-cols-4 sm:mb-14">
         <Figure label="Sent" value={totals.sent} note={`${problemChurches.length + healthyChurches.length} live churches`} />
         <Figure
           label="Delivered"

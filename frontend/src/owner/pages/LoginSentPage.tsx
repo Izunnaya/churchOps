@@ -15,6 +15,7 @@
 import { Link, useParams } from "react-router-dom";
 import { Check, Clock, Copy } from "lucide-react";
 import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
+import BackLink from "@/owner/components/BackLink";
 import Chip from "@/owner/components/Chip";
 import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, LinkButton } from "@/owner/components/Buttons";
@@ -93,7 +94,9 @@ const LoginSentPage = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-5">
+      <BackLink to="/owner">Churches</BackLink>
+
+      <div className="flex flex-wrap items-start justify-between gap-8 mb-8 sm:mb-12 sm:flex-nowrap">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-owner-ink owner-page-title">{church.shortName} is live</h1>
@@ -115,7 +118,7 @@ const LoginSentPage = () => {
         </div>
       </div>
 
-      <div className="mt-8 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+      <div className="gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <div>
           <div className="border-b border-owner-line pb-3">
             <SectionHeader label={`The message ${church.secretary.fullName.split(" ")[0]} got`} />

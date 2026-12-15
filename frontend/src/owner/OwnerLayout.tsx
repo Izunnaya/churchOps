@@ -153,8 +153,15 @@ const OwnerLayout = () => {
           </button>
         </header>
 
+        {/*
+          The content column is capped at 880px and sits left-aligned
+          against the sidebar, not centred in the remaining space — every
+          frame in the export wraps its main content in that cap.
+        */}
         <main className="w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16">
-          <Outlet />
+          <div className="max-w-220">
+            <Outlet />
+          </div>
         </main>
 
         {showTabBar ? (
