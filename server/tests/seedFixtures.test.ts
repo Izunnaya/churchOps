@@ -190,8 +190,10 @@ const renderedStrings = (): { model: string; field: string; value: string }[] =>
 
 beforeAll(async () => {
   vi.stubEnv("SEED_USER_PASSWORD", FIXTURE_SEED_PASSWORD);
-  vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/seed_fixture_db");
-  vi.stubEnv("SEED_CONFIRM_DATABASE", "seed_fixture_db");
+  // Confirms whatever database .env.test names, rather than writing a URL here:
+  // testDatabaseSafety.test.ts forbids a connection string in a test file.
+  const databaseUrl = new URL(process.env.DATABASE_URL ?? "");
+  vi.stubEnv("SEED_CONFIRM_DATABASE", decodeURIComponent(databaseUrl.pathname.slice(1)));
 
   await import("../prisma/seed");
 
