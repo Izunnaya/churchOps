@@ -33,10 +33,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StaticRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import AppRoutes from "@/AppRoutes";
+import { authKeys } from "@/api/AuthApi";
 import CategoryCard from "@/components/CategoryCard";
 import OfferingEntryPage from "@/pages/OfferingEntryPage";
 import { offeringKeys } from "@/api/OfferingApi";
-import type { Offering, OfferingCategoryRow, OfferingStatus } from "@/types";
+import type {
+  SignedInUser, Offering, OfferingCategoryRow, OfferingStatus } from "@/types";
 
 const OFFERING_ID = "offering-under-test";
 
@@ -45,6 +47,16 @@ const OFFERING_ID = "offering-under-test";
   as the preview page uses, for the same reason: the page reads the cache and
   attempts no request, so no server and no network stub is involved.
 */
+const signedInTreasurer: SignedInUser = {
+  id: "account-treasurer",
+  fullName: "Grace Adeyemi",
+  email: "treasurer@living-spring.example",
+  phone: null,
+  username: "treasurer.living-spring",
+  status: "ACTIVE",
+  roles: [{ role: "TREASURER", departmentId: null }],
+};
+
 const seededClient = (offering: Offering) => {
   const client = new QueryClient({
     defaultOptions: {
@@ -52,6 +64,16 @@ const seededClient = (offering: Offering) => {
     },
   });
   client.setQueryData(offeringKeys.detail(offering.id), offering);
+  /*
+    A session, because /offerings/:id sits behind ProtectedRoute from slice
+    1.4a and the gate is the server's answer to /me, not a token. Seeded the
+    same way the offering is — the page reads the cache and makes no request —
+    so this adds a precondition the screen genuinely has, rather than a stub
+    that lets it skip one. Without it every case below renders the sign-in
+    redirect and asserts against an empty page, which is what they did the
+    moment the route was protected.
+  */
+  client.setQueryData(authKeys.me(), signedInTreasurer);
   return client;
 };
 
@@ -671,5 +693,34 @@ describe("the preview route refuses any id but its own", () => {
     // A redirect renders nothing on this pass.
     expect(text).not.toContain("Sunday Worship");
     expect(text).not.toContain("Design preview");
+  });
+});
+
+describe("the offering route is not reachable without a session", () => {
+  /*
+    The counterpart to seeding one above. If ProtectedRoute ever stops gating
+    this route, the cases above would still pass — they seed a session — so
+    this is the one that would notice. An offering is a church's money; it does
+    not render to someone the server has not identified.
+  */
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
+  });
+  const offering = offeringFixture({});
+  client.setQueryData(offeringKeys.detail(offering.id), offering);
+
+  const markup = renderAt(
+    `/offerings/${offering.id}`,
+    createElement(QueryClientProvider, { client }, createElement(AppRoutes)),
+  );
+
+  it("renders no part of the offering", () => {
+    expect(markup).not.toContain("Tithe");
+    expect(markup).not.toContain("Offering total");
+    expect(markup).not.toContain("Finalize");
+  });
+
+  it("shows no figure at all", () => {
+    expect(markup).not.toMatch(/₦[\d,]/);
   });
 });

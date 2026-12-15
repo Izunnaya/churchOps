@@ -58,8 +58,14 @@ export type ErrorEnvelope = {
 
 // --- Shared fragments ----------------------------------------------------
 
-/// Everyone the server names on a record. Null wherever the account has since
-/// been removed — the relations are `onDelete: SetNull`.
+/*
+  Everyone the server names on a record. Null wherever the account has since
+  been removed: every actor column on an offering is nullable, so the record
+  outlives the account it names rather than disappearing with it. That covers
+  who recorded, finalized, approved or revised an offering, and equally the
+  author of an approval comment — a conversation survives the removal of the
+  person who started it. Render a null as "A removed account".
+*/
 export type PersonRef = { id: string; fullName: string };
 
 export type ServiceRef = {
@@ -138,7 +144,7 @@ export type OfferingRevision = {
 export type OfferingComment = {
   id: string;
   body: string;
-  author: PersonRef;
+  author: PersonRef | null;
   createdAt: string;
   readAt: string | null;
 };
@@ -184,15 +190,21 @@ export type AddOfferingCategoryRequest = {
   /// Defaults to true on the server. A cash category's total comes from its
   /// note counts; a transfer category must carry transferAmount instead.
   isCash?: boolean;
-  /// A naira amount as typed, matching the server's /^\d+(\.\d{1,2})?$/ —
-  /// "3500" or "3500.00". Unsigned.
+  /*
+    A naira amount as typed — "3500" or "3500.00". Unsigned, at most eight
+    digits of naira, and never above a single amount's ceiling of
+    ₦21,474,836.47, which is what the column holds. `amountProblem` in
+    lib/money.ts is the one place that answers whether a typed figure passes;
+    the server checks the same two things again and owns the verdict.
+  */
   transferAmount?: string;
 };
 
 export type UpdateOfferingCategoryRequest = {
   name?: string;
-  /// A naira amount as typed, matching the server's /^\d+(\.\d{1,2})?$/ —
-  /// "3500" or "3500.00". Unsigned. Rejected by the server on a cash category.
+  /// As on AddOfferingCategoryRequest: unsigned, at most eight digits of naira
+  /// and at most ₦21,474,836.47, checked by `amountProblem` in lib/money.ts.
+  /// Rejected by the server on a cash category.
   transferAmount?: string;
   /*
     Replaced wholesale for the category. Rejected on a transfer category.
@@ -215,8 +227,9 @@ export type RecordRevisionRequest = {
     so an explicit null is refused with a 400.
   */
   categoryName?: string;
-  /// A signed naira amount as typed, matching /^-?\d+(\.\d{1,2})?$/ — a
-  /// correction can take money off as well as add it.
+  /// A signed naira amount as typed — a correction can take money off as well
+  /// as add it. Same eight-digit bound and same ₦21,474,836.47 ceiling,
+  /// checked by `signedAmountProblem` in lib/money.ts.
   deltaAmount: string;
   /*
     Required, and a UUID. It belongs to the correction, not to the attempt: the
@@ -268,4 +281,40 @@ export type UpdateIncomeCategoryRequest = {
   bucketRatePercent?: string | null;
   active?: boolean;
   sortOrder?: number;
+};
+
+/*
+  --- the session ---------------------------------------------------------
+
+  Typed against server/src/modules/auth/auth.router.ts. `churchId` is
+  deliberately absent: the server never sends it and no request may carry it.
+  The caller's church comes from the signed session, server-side, on every
+  request (Build Spec 16.2), so a client that held one could only ever be
+  wrong or ignored.
+*/
+export type SignInRequest = {
+  username: string;
+  password: string;
+};
+
+export type RoleGrant = {
+  role: Role;
+  /// Set only for a Department Leader, naming the department they lead.
+  departmentId: string | null;
+};
+
+export type SignedInUser = {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  username: string;
+  status: "ACTIVE" | "PENDING_APPROVAL" | "DISABLED";
+  roles: RoleGrant[];
+};
+
+export type SignInResult = {
+  accessToken: string;
+  refreshToken: string;
+  user: SignedInUser;
 };

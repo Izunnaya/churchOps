@@ -26,6 +26,7 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
   resource-shaped and plural, so these follow them. Michael settles the spelling
   when 3.2 lands; it changes these two lines and nothing else.
 */
+export const AUTH_PATH = "/api/auth";
 export const OFFERINGS_PATH = "/api/offerings";
 export const INCOME_CATEGORIES_PATH = "/api/income-categories";
 
@@ -62,6 +63,9 @@ export class RequestFailed extends Error {
 /// reached. Status 0 because there was none.
 export const NO_CONNECTION = "NO_CONNECTION";
 
+/// The server answered, but the session that asked has since ended.
+export const SESSION_CHANGED = "SESSION_CHANGED";
+
 export function isNoConnection(error: unknown): boolean {
   return error instanceof RequestFailed && error.code === NO_CONNECTION;
 }
@@ -87,6 +91,17 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
+/*
+  What to do when the server stops accepting the token. main.tsx sets it,
+  because ending a session means emptying the query cache and this file knows
+  nothing about that cache.
+*/
+let onSessionExpired: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  onSessionExpired = handler;
+}
+
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
@@ -103,6 +118,7 @@ export async function requestWithStatus<T>(
   options: RequestOptions = {},
 ): Promise<Answered<T>> {
   const { method = "GET", body, query } = options;
+  const sentToken = accessToken;
 
   let response: Response;
   try {
@@ -110,7 +126,7 @@ export async function requestWithStatus<T>(
       method,
       headers: {
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -124,6 +140,21 @@ export async function requestWithStatus<T>(
 
   const payload = await readJson(response);
 
+  /*
+    A 401 ends the session only if it refused the token still in use. A late
+    answer to an older token must not sign out whoever signed in since, and a
+    401 from the sign-in endpoint means a wrong password, not an expired session.
+  */
+  if (
+    response.status === 401 &&
+    sentToken !== null &&
+    sentToken === accessToken &&
+    path !== `${AUTH_PATH}/login`
+  ) {
+    accessToken = null;
+    onSessionExpired?.();
+  }
+
   if (!response.ok) {
     const failure = readErrorEnvelope(payload);
     throw new RequestFailed(
@@ -131,6 +162,21 @@ export async function requestWithStatus<T>(
       failure.code ?? "UNKNOWN",
       failure.message ?? "Something went wrong. Please try again.",
       failure.details,
+    );
+  }
+
+  /*
+    An answer belongs to the session that asked for it. Emptying the cache on
+    sign-out does not stop a write already on its way, and that write's success
+    callback would put the old account's offering back for the next person to
+    read. Refusing it here covers every hook. The wording does not say the
+    write failed, because it may well have been saved.
+  */
+  if (sentToken !== accessToken) {
+    throw new RequestFailed(
+      0,
+      SESSION_CHANGED,
+      "You were signed out before this finished. Sign in again to check whether it was saved.",
     );
   }
 

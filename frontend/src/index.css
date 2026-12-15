@@ -2,9 +2,15 @@
 
 /*
   The only file in this application that is allowed to contain a hex value.
-  Every colour, size, radius and metric below is transcribed from
-  design/DESIGN-SPEC.md section 3. Components reference the generated utilities
-  (bg-surface, text-ink-3, min-h-touch …) and never a literal.
+  Every colour, size and metric below is transcribed from
+  design/source/v2-kit.js, which the design handoff names as the source for
+  exact copy, colours, sizes and spacing. Components reference the generated
+  utilities (bg-surface, text-ink-3, min-h-touch …) and never a literal.
+
+  DESIGN-SPEC.md used to be the source. It was the consolidation that existed
+  because four of the five old decks were truncated at 256 KiB, and the 3
+  December handoff deleted it along with them — the kit is complete, so
+  nothing needs consolidating any more.
 
   The crest accents are TBC's. They are tokens, not hard-coded branding: when a
   church's own accent set arrives from its settings it overrides the four
@@ -13,6 +19,7 @@
 @theme {
   /* --- Typeface ------------------------------------------------------- */
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* --- Crest accents ---------------------------------------------------
      Small accents only — status chips, the primary button, chart fills.
@@ -67,59 +74,137 @@
   --color-status-revised-border: #e5d6ab;
   --color-status-revised-ink: #7a5e17;
 
-  /* --- Type scale ------------------------------------------------------ */
-  --text-page-title: 21px;
-  --text-page-title--line-height: 1.25;
+  /* --- Type scale ------------------------------------------------------
+     Eight sizes, and only these eight. The handoff's README is explicit:
+     "Type sizes: 12, 14, 16, 18, 20, 24, 28, 32px only." The scale this
+     replaces had nineteen, including half-pixel steps at 13.5, 14.5, 15.5
+     and 16.5, which is what a scale looks like when sizes are chosen per
+     screen rather than from a list.
+
+     The role of each is taken from how the kit uses it, not invented:
+     32 a hero figure, 28 a desktop page title, 24 a mobile page title,
+     20 a dialog title, 18 a section heading, 16 body and rows and fields,
+     14 everything secondary, 12 the uppercase caption above a block. */
+  --text-figure: 32px;
+  --text-figure--line-height: 1.2;
+  --text-figure--font-weight: 700;
+
+  --text-page-title-lg: 28px;
+  --text-page-title-lg--line-height: 1.2;
+  --text-page-title-lg--font-weight: 700;
+
+  --text-page-title: 24px;
+  --text-page-title--line-height: 1.2;
   --text-page-title--font-weight: 700;
 
-  --text-detail-header: 18.5px;
-  --text-detail-header--line-height: 1.3;
-  --text-detail-header--font-weight: 700;
+  --text-dialog-title: 20px;
+  --text-dialog-title--line-height: 1.3;
+  --text-dialog-title--font-weight: 700;
 
-  --text-section-label: 13px;
-  --text-section-label--line-height: 1.3;
-  --text-section-label--font-weight: 700;
-  --text-section-label--letter-spacing: 0.05em;
+  --text-detail-header: 18px;
+  --text-detail-header--line-height: 1.35;
+  --text-detail-header--font-weight: 600;
 
-  --text-row-title: 16.5px;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+
+  --text-row-title: 16px;
   --text-row-title--line-height: 1.35;
   --text-row-title--font-weight: 600;
 
-  --text-body: 17px;
-  --text-body--line-height: 1.5;
-
-  --text-input: 18px;
+  --text-input: 16px;
   --text-input--line-height: 1.4;
 
   --text-large-input: 20px;
   --text-large-input--line-height: 1.3;
   --text-large-input--font-weight: 600;
 
-  --text-button: 16.5px;
+  --text-button: 16px;
   --text-button--line-height: 1.2;
   --text-button--font-weight: 600;
 
-  --text-stat: 26px;
+  --text-stat: 24px;
   --text-stat--line-height: 1.15;
   --text-stat--font-weight: 700;
 
-  --text-kv: 22px;
+  --text-kv: 20px;
   --text-kv--line-height: 1.2;
   --text-kv--font-weight: 700;
 
-  --text-secondary: 14.5px;
-  --text-secondary--line-height: 1.4;
+  --text-secondary: 14px;
+  --text-secondary--line-height: 1.45;
 
-  --text-hint: 13px;
-  --text-hint--line-height: 1.4;
+  --text-hint: 14px;
+  --text-hint--line-height: 1.45;
 
-  --text-chip: 13px;
+  --text-chip: 14px;
   --text-chip--line-height: 1.2;
   --text-chip--font-weight: 600;
 
-  --text-chip-small: 12.5px;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.3;
+  --text-caption--font-weight: 600;
+  --text-caption--letter-spacing: 0.05em;
+
+  /* Kept so the screens still on the old scale keep compiling. They are
+     rebuilt against the kit, and this goes when the last one is. */
+  --text-section-label: 12px;
+  --text-section-label--line-height: 1.3;
+  --text-section-label--font-weight: 600;
+  --text-section-label--letter-spacing: 0.05em;
+
+  --text-chip-small: 12px;
   --text-chip-small--line-height: 1.2;
   --text-chip-small--font-weight: 600;
+
+  /* --- Status, by meaning ----------------------------------------------
+     Four colours, and the meaning is the colour's whole job:
+
+       amber  you must act          Draft, Due, Needs you, Warning
+       grey   waiting on someone    Awaiting, Finalized, None, Not live
+       green  done                  Approved, Live, Active, Connected
+       red    a problem             Returned, Blocked, Failed, Expired
+
+     This replaces a palette keyed to the state rather than to what the state
+     means — Finalized was blue and Approved was purple — which meant two
+     screens could use the same colour for "it is your turn" and "somebody
+     else is dealing with it". A Draft chip is amber because it needs you; a
+     Finalized chip is grey because it is the Pastor's turn now.
+
+     Blue is never a status. It is reserved for things you can tap. */
+  --color-state-act-bg: #fce6b8;
+  --color-state-act-ink: #5c3a00;
+
+  --color-state-waiting-bg: #eceae6;
+  --color-state-waiting-ink: #3f3b35;
+
+  --color-state-done-bg: #ddefe2;
+  --color-state-done-ink: #1d5a33;
+
+  --color-state-problem-bg: #fae0dc;
+  --color-state-problem-ink: #8e2a20;
+
+  /* --- Onboarding step states ------------------------------------------
+     A step list is the spine of the owner's church onboarding: five steps,
+     each done, blocked, in progress or not started. Same four meanings as
+     the chips, so a blocked step and a problem chip are the same red. */
+  --color-step-done: #1d5a33;
+  --color-step-now: #5c3a00;
+  --color-step-block: #8e2a20;
+  --color-step-todo: #8a857c;
+
+  /* --- WhatsApp chrome --------------------------------------------------
+     Owner screens show the actual message a Secretary receives, because the
+     login is a WhatsApp message and the owner needs to see what was sent.
+     These are WhatsApp's own colours, used only inside that preview and
+     nowhere else in the product. */
+  --color-wa-header: #f0f2f5;
+  --color-wa-thread: #efeae2;
+  --color-wa-bubble: #ffffff;
+  --color-wa-ink: #111b21;
+  --color-wa-meta: #667781;
+  --color-wa-avatar-bg: #d9dde0;
+  --color-wa-avatar-ink: #3b4a54;
 
   /* --- Metrics ---------------------------------------------------------
      Touch targets are never below --spacing-touch. */
@@ -136,6 +221,166 @@
   --radius-card: 8px;
   --radius-modal: 12px;
   --radius-pill: 999px;
+
+  /* --- Owner screens: a second, lighter treatment ----------------------
+     The 4 Dec handoff draws the platform owner's screens in their own
+     style — "no boxes, more space, one primary button and text links for
+     everything else" — and says plainly not to carry it onto church-facing
+     screens until that treatment has been reviewed for them. A separate
+     token namespace is how that stays true in code rather than policy:
+     nothing here is referenced outside frontend/src/owner, and nothing a
+     church sees can quietly start using it. Transcribed from
+     design/screens/owner/*.html, which design/README.md names as carrying
+     this treatment's exact copy, colours and spacing. */
+  --color-owner-ink: #1b1b19;
+  --color-owner-ink-2: #43433f;
+  --color-owner-ink-3: #5e5e58;
+  --color-owner-ink-4: #767670;
+  --color-owner-ink-5: #a8a29e;
+  --color-owner-placeholder: #767670;
+
+  --color-owner-accent-blue: #2547c9;
+  --color-owner-accent-blue-dark: #1a36a0;
+  --color-owner-tint-blue: #f3f6fe;
+
+  /* The primary button's own fill — distinct from --color-owner-accent-blue
+     because dark mode gives them different values (--btn vs --ac in the
+     design tokens). Using the accent for the button washed it out in dark
+     mode; this is the fix. */
+  --color-owner-button: #2547c9;
+  --color-owner-button-hover: #1a36a0;
+
+  /* The amber *mark* (progress segment, row rail, nav dot) — distinct from
+     --color-owner-state-act-ink, the amber *text* colour, because the
+     design gives these two different values (--warn-dot vs --warn). */
+  --color-owner-mark-amber: #d97706;
+
+  /* The page itself (--bg) and a raised surface sitting on it (--raised) —
+     identical in light (both white) but not in dark, where the page is
+     darker than a dialog or card floating on it. Conflating them into one
+     token is invisible in light mode and wrong in dark: it was caught by
+     O7's filter control, whose selected segment is explicitly --bg, not
+     --raised, unlike the sidebar's theme switch a few lines of CSS away. */
+  --color-owner-page: #ffffff;
+  --color-owner-surface: #ffffff;
+  --color-owner-sidebar: #f7f7f5;
+  --color-owner-sunken: #f1f1ee;
+  --color-owner-hover: #f8f8f6;
+
+  --color-owner-line: #ecece8;
+  --color-owner-line-2: #d9d9d3;
+  --color-owner-line-3: #e7e5e0;
+  --color-owner-dialog-line: transparent;
+
+  --color-owner-avatar-bg: #f1f1ee;
+  --color-owner-avatar-ink: #43433f;
+
+  /* An input's own background, and its background inside a dialog — the
+     design gives dialog fields a slightly different fill (--field2). */
+  --color-owner-field: #ffffff;
+  --color-owner-field-dialog: #ffffff;
+
+  /* Same four meanings as the church-facing chips — amber act, grey
+     waiting, green done, red problem — in the owner palette's own values. */
+  --color-owner-state-act-bg: #ffefc9;
+  --color-owner-state-act-ink: #9a4a00;
+  --color-owner-state-waiting-bg: #f1f1ee;
+  --color-owner-state-waiting-ink: #43433f;
+  --color-owner-state-done-bg: #e8f5ec;
+  --color-owner-state-done-ink: #15803d;
+  --color-owner-state-problem-bg: #fde7e4;
+  --color-owner-state-problem-ink: #b91c1c;
+
+  --color-owner-accent-red: #b91c1c;
+  --color-owner-line-red: #f0c4be;
+
+  --color-owner-overlay: rgba(16, 18, 24, 0.38);
+
+  /* The WhatsApp message preview on O4b and O6 — the design's own thread
+     and bubble colours, used only inside that preview. */
+  --color-owner-wa-bg: #efeae2;
+  --color-owner-wa-bubble: #ffffff;
+
+  --shadow-owner-lift: 0 1px 2px rgba(16, 18, 24, 0.06), 0 1px 1px rgba(16, 18, 24, 0.04);
+  --shadow-owner-dialog: 0 24px 60px rgba(16, 18, 24, 0.18);
+
+  --spacing-owner-sidebar: 240px;
+  --spacing-owner-control: 44px;
+  --spacing-owner-field: 48px;
+  --spacing-owner-chip: 28px;
+  --spacing-owner-touch: 44px;
+
+  --radius-owner-control: 8px;
+  --radius-owner-chip: 14px;
+  --radius-owner-dialog: 16px;
+  --radius-owner-card: 12px;
+}
+
+/*
+  The owner screens' dark mode. Scoped to `html[data-owner-theme="dark"]`
+  rather than `@media (prefers-color-scheme)`, because the toggle in
+  OwnerLayout is a choice the owner makes, not just the OS's — the same
+  reasoning the crest-override comment above already states for why a
+  church's own accent set overrides tokens at the root instead of a
+  stylesheet picking for it.
+
+  Only --color-owner-* changes. Nothing here touches the church-facing
+  tokens, so this can never leak into a church's own screens regardless of
+  where `data-owner-theme` ends up living in the document.
+*/
+html[data-owner-theme="dark"] {
+  --color-owner-ink: #ececea;
+  --color-owner-ink-2: #c9c9c5;
+  --color-owner-ink-3: #a3a39d;
+  --color-owner-ink-4: #8c8c86;
+  --color-owner-ink-5: #6b6558;
+  --color-owner-placeholder: #8c8c86;
+
+  --color-owner-accent-blue: #7c9cff;
+  --color-owner-accent-blue-dark: #a5b8ff;
+  --color-owner-tint-blue: #161a2e;
+
+  --color-owner-button: #3b5bdb;
+  --color-owner-button-hover: #3451c7;
+
+  --color-owner-mark-amber: #f59e0b;
+
+  --color-owner-page: #111214;
+  --color-owner-surface: #1b1d21;
+  --color-owner-sidebar: #0c0d0f;
+  --color-owner-sunken: #1f2126;
+  --color-owner-hover: #17191d;
+
+  --color-owner-line: #25272c;
+  --color-owner-line-2: #3a3d44;
+  --color-owner-line-3: #322f2b;
+  --color-owner-dialog-line: #30333a;
+
+  --color-owner-avatar-bg: #1f2126;
+  --color-owner-avatar-ink: #c9c9c5;
+
+  --color-owner-field: #1a1c20;
+  --color-owner-field-dialog: #26292f;
+
+  --color-owner-state-act-bg: #3a2a05;
+  --color-owner-state-act-ink: #fbbf24;
+  --color-owner-state-waiting-bg: #25272c;
+  --color-owner-state-waiting-ink: #c9c9c5;
+  --color-owner-state-done-bg: #10281a;
+  --color-owner-state-done-ink: #4ade80;
+  --color-owner-state-problem-bg: #3a1414;
+  --color-owner-state-problem-ink: #f87171;
+
+  --color-owner-accent-red: #f87171;
+  --color-owner-line-red: #5a2a27;
+
+  --color-owner-overlay: rgba(0, 0, 0, 0.62);
+
+  --color-owner-wa-bg: #0b141a;
+  --color-owner-wa-bubble: #202c33;
+
+  --shadow-owner-lift: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-owner-dialog: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
 /*
@@ -150,6 +395,208 @@
 /* Inputs and buttons are 1.5px, cards and dividers 1px. */
 @utility border-control {
   border-width: 1.5px;
+}
+
+/*
+  The owner screens' page title and stat figure, both a size smaller on a
+  phone than on a desktop — 28px and 32px, the same two sizes the mobile and
+  desktop decks use for every owner screen. A `--text-*` theme value can only
+  ever be one size, which is why these are hand-written utilities instead of
+  theme tokens: the thing that needed saying was the breakpoint, not a ninth
+  size added to the scale.
+*/
+@utility owner-page-title {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+
+  @variant sm {
+    font-size: 32px;
+    line-height: 40px;
+    letter-spacing: -0.025em;
+  }
+}
+
+@utility owner-stat {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+
+  @variant sm {
+    font-size: 32px;
+    line-height: 40px;
+    letter-spacing: -0.025em;
+    margin-top: 8px;
+  }
+}
+
+/* The per-church figures on O5 ("Sent 226", "Failed 3") — a plain number
+   among several in a row, not a hero stat, so it stays at body size. */
+@utility owner-mini-stat {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The section label every owner screen groups content under — "NEEDS
+   ATTENTION 2", "CHURCH WHATSAPP" — mono, uppercase, letter-spaced. Built by
+   SectionHeader; a utility rather than a one-off class so a screen that
+   needs the same label outside that component (O5's stat labels) can reach
+   for it directly. */
+@utility owner-section-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-owner-ink-3);
+}
+
+/* Phone numbers and counts in owner rows — the design sets these in mono,
+   tabular, and slightly tightened, never the body sans. */
+@utility owner-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/*
+  The owner screens' motion, transcribed from the design canvas
+  ("Platform owner screens redesign"): short ease-out entrances, a press
+  that gives under the finger, and nothing that moves for longer than it
+  takes to read it.
+
+  Scoped to the owner screens like the rest of this treatment — the
+  church-facing screens have not been reviewed for it.
+
+  Reduced motion doesn't switch everything off, it switches movement for a
+  plain fade: the same cue, without travel. Only the press feedback and the
+  progress fill stop entirely, because neither says anything a still frame
+  doesn't.
+*/
+@theme {
+  --ease-owner-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-owner-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes owner-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes owner-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes owner-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes owner-swap {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(2px);
+  }
+}
+
+@keyframes owner-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes owner-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Each block of a screen rises in turn, four steps and then together. */
+.owner-main > * > * > * {
+  animation: owner-rise 0.24s var(--ease-owner-out) both;
+}
+.owner-main > * > * > :nth-child(2) {
+  animation-delay: 0.03s;
+}
+.owner-main > * > * > :nth-child(3) {
+  animation-delay: 0.06s;
+}
+.owner-main > * > * > :nth-child(4) {
+  animation-delay: 0.09s;
+}
+.owner-main > * > * > :nth-child(n + 5) {
+  animation-delay: 0.12s;
+}
+
+/* A dialog is a sheet from the bottom on a phone and a small pop on a
+   desktop, over a scrim that only fades. */
+.owner-scrim {
+  animation: owner-fade 0.2s ease both;
+}
+
+.owner-dialog {
+  animation: owner-sheet 0.32s var(--ease-owner-drawer) both;
+}
+
+@media (width >= 40rem) {
+  .owner-dialog {
+    animation: owner-pop 0.24s var(--ease-owner-out) both;
+    transform-origin: center top;
+  }
+}
+
+/* One state replacing another in place — the test message's result
+   arriving where the question was. */
+.owner-swap {
+  animation: owner-swap 0.2s var(--ease-owner-out) both;
+}
+
+/* The onboarding bar fills a segment at a time, left to right. */
+.owner-fill > * {
+  transform-origin: left center;
+  animation: owner-fill 0.45s var(--ease-owner-out) both;
+}
+.owner-fill > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.owner-fill > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+.owner-fill > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+.owner-fill > :nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-main > * > * > *,
+  .owner-dialog,
+  .owner-swap {
+    animation-name: owner-fade;
+  }
+
+  .owner-fill > * {
+    animation: none;
+  }
+
+  .owner-press:active {
+    transform: none;
+  }
 }
 
 @layer base {
@@ -175,5 +622,15 @@
   :focus-visible {
     outline: 2px solid var(--color-accent-blue);
     outline-offset: 2px;
+  }
+
+  /* A <button> has no special cursor in the UA stylesheet — browsers only
+     give that to <a>. Every button in this app is clickable, so this is the
+     one place that needs saying rather than repeating `cursor-pointer` on
+     every button in every file. */
+  button:not(:disabled),
+  summary,
+  [role="button"] {
+    cursor: pointer;
   }
 }

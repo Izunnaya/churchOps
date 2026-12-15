@@ -7,7 +7,7 @@ import { authenticate } from "../../middleware/authenticate";
 import { authorize } from "../../middleware/authorize";
 import { churchOf, scopeToChurch } from "../../middleware/scopeToChurch";
 import { validate } from "../../middleware/validate";
-import { conflict, notFound } from "../../lib/errors";
+import { conflict, isUniqueViolation, notFound } from "../../lib/errors";
 import { param } from "../../lib/http";
 import { formatRatePercent } from "../../lib/money";
 
@@ -65,20 +65,29 @@ incomeCategoriesRouter.post(
     const existing = await prisma.incomeCategory.findFirst({
       where: { churchId, name: { equals: name, mode: "insensitive" } },
     });
-    if (existing) throw conflict(`${name} is already on the list.`);
+    if (existing) throw alreadyOnTheList(name);
 
     const count = await prisma.incomeCategory.count({ where: { churchId } });
 
-    const category = await prisma.incomeCategory.create({
-      data: {
-        churchId,
-        name,
-        isCashByDefault,
-        bucketRatePercent: bucketRatePercent ?? null,
-        sortOrder: count,
-        updatedById: req.user!.sub,
-      },
-    });
+    const category = await prisma.incomeCategory
+      .create({
+        data: {
+          churchId,
+          name,
+          isCashByDefault,
+          bucketRatePercent: bucketRatePercent ?? null,
+          sortOrder: count,
+          updatedById: req.user!.sub,
+        },
+      })
+      .catch((error: unknown) => {
+        // The check above and this insert are two statements, so a
+        // double-tapped save leaves the unique index on (churchId, name) to
+        // refuse the second. That is the duplicate this route already has copy
+        // for; letting P2002 reach errorHandler would answer it with a 500.
+        if (!isUniqueViolation(error, "name")) throw error;
+        throw alreadyOnTheList(name);
+      });
 
     res.status(201).json({ data: presentIncomeCategory(category) });
   },
@@ -98,10 +107,10 @@ incomeCategoriesRouter.patch(
   }),
   async (req, res) => {
     // findFirst, not findUnique: a row in another church has to read as missing.
-  const existing = await prisma.incomeCategory.findFirst({
-    where: { id: param(req, "id"), churchId: churchOf(req) },
-  });
-    if (!existing) throw notFound("That category");
+    const existing = await prisma.incomeCategory.findFirst({
+      where: { id: param(req, "id"), churchId: churchOf(req) },
+    });
+    if (!existing) throw notFound();
 
     const body = req.body as {
       name?: string;
@@ -138,7 +147,7 @@ incomeCategoriesRouter.delete("/:id", authorize(Role.TREASURER), async (req, res
   const existing = await prisma.incomeCategory.findFirst({
     where: { id: param(req, "id"), churchId: churchOf(req) },
   });
-  if (!existing) throw notFound("That category");
+  if (!existing) throw notFound();
 
   const category = await prisma.incomeCategory.update({
     where: { id: existing.id },
@@ -167,4 +176,11 @@ function presentIncomeCategory(category: {
     sortOrder: category.sortOrder,
     active: category.active,
   };
+}
+
+/// One sentence for a duplicate name, reachable both from the check above and
+/// from the unique index when two saves race past it. A caller must not be
+/// able to tell which refused, because it is the same situation.
+function alreadyOnTheList(name: string) {
+  return conflict(`${name} is already on the list.`);
 }
