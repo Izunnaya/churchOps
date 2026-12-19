@@ -1,5 +1,5 @@
 import { PrismaClient, type Church } from "../src/generated/prisma/client";
-import { Role, ServiceKind, Sex, UserStatus } from "../src/generated/prisma/enums";
+import { PlatformOperatorStatus, Role, ServiceKind, Sex, UserStatus } from "../src/generated/prisma/enums";
 import { hashPassword } from "../src/lib/auth";
 
 const prisma = new PrismaClient();
@@ -197,6 +197,23 @@ function requiredSeedPassword(): string {
 }
 
 /*
+  The one platform operator, so there is somebody to sign in as.
+
+  A fictional address on a reserved domain. `.test` is reserved by RFC 2606 and
+  can never be registered, so this cannot collide with a real mailbox the way an
+  invented `.com` can — and DEC-14/19 means this row is not a church account and
+  carries no churchId.
+
+  There is no endpoint that creates an operator, deliberately, so the seed is
+  the only way one comes into being. It is upserted on email, which means
+  re-running the seed resets the password to SEED_USER_PASSWORD rather than
+  failing or creating a second operator. It also means an operator disabled by
+  hand comes back ACTIVE on the next run; that is a development fixture
+  behaving like a fixture, and nothing here should ever exist anywhere real.
+*/
+const platformOperatorEmail = "owner@churchops.test";
+
+/*
   The seed's target has to be named, not assumed.
 
   `NODE_ENV` is a guess about the machine, and it is unset on most laptops, so
@@ -240,6 +257,25 @@ async function main() {
   assertDisposableTarget();
 
   const passwordHash = await hashPassword(requiredSeedPassword());
+
+  /*
+    Outside the church transaction, and before it.
+
+    The operator belongs to no church, so it has no place inside a transaction
+    whose job is to converge the Church table — and putting it there would mean
+    a failure anywhere in a hundred church round trips rolled back the one row
+    that lets anybody sign in to look at the result.
+  */
+  const operator = await prisma.platformOperator.upsert({
+    where: { email: platformOperatorEmail },
+    update: { passwordHash, status: PlatformOperatorStatus.ACTIVE },
+    create: {
+      email: platformOperatorEmail,
+      passwordHash,
+      status: PlatformOperatorStatus.ACTIVE,
+    },
+  });
+  console.log(`Seeded platform operator ${operator.email} (${operator.id})`);
 
   const { saved, removedSlugs } = await prisma.$transaction(async (tx) => {
     const saved: Church[] = [];

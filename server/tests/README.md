@@ -1,6 +1,6 @@
 # Server tests
 
-Twelve files, 333 cases. Named by what they hold the server to, not one per route
+Thirteen files, 342 cases. Named by what they hold the server to, not one per route
 file — see **DEC-25** in `docs/CONVENTIONS.md` for why, and do not rename them to
 match BLUEPRINT section 3's `OfferingRoute.test.ts` pattern.
 
@@ -22,6 +22,7 @@ This table is the mapping that naming would have given you.
 | ---- | ------------- | --------------------------------- |
 | `errorEnvelope` (27) | Every refusal is the same shape, and leaks nothing | Cuts across all four routers |
 | `errorHandlerEnvironments` (5) | A raw error never reaches a user in production | The handler, not a route |
+| `trustProxy` (8) | Who `req.ip` is, which decides whose throttle budget is spent | App setting, not a route |
 | `loginThrottle` (2) | `middleware/limitLoginAttempts` | Middleware |
 | `seedFixtures` (26) | The two-church fixtures are what the isolation tests assume | Test data |
 | `testDatabaseSafety` (11) | Fixtures refuse to run against a database not named as a test database | The harness itself |
@@ -36,6 +37,10 @@ Writing it out is the point — these were not obvious from the file names.
 - **`PATCH /income-categories/:id` renaming** had no case at all until it answered 500 on the dev
   server on 17 Dec, because the handler still wrote a column slice T-0 had dropped. 333 tests
   missed it. If you add one test to this suite, add that one.
+- **The owner console's screens are not covered here at all.** `ownerAuth` tests the two
+  endpoints; nothing tests that the console is actually gated, because the guard is frontend
+  code. `frontend/` has no case for it either — it was verified in a browser. Worth a case when
+  the owner screens stop running on data held in the browser.
 
 ## Running them
 
@@ -46,5 +51,9 @@ npm test -- health    # one file by substring
 
 They need a database whose name marks it as a test database; `testDatabaseSafety` enforces that
 and `.env.test` points at it. The hosted database can be slow enough to trip a default timeout,
-so `errorHandlerEnvironments`, `offeringsChurchIsolation` and `incomeCategoryDuplicateNames` set
-their own budget with `vi.setConfig` at the top of the file rather than per case.
+so `errorHandlerEnvironments`, `offeringsChurchIsolation`, `incomeCategoryDuplicateNames` and
+`trustProxy` set their own budget with `vi.setConfig` at the top of the file rather than per case.
+
+`seedFixtures` raises one case by name instead: it runs eleven sequential bcrypt compares at
+cost 12, which is CPU-bound rather than latency-bound, and a file-wide budget there would hide a
+real hang behind that one test's cost.

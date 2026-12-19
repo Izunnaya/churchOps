@@ -15,6 +15,7 @@
 
 import { Fragment } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useOwnerSession, useOwnerSignOut } from "@/api/OwnerAuthApi";
 import { Church, Layers, MessageSquare, Moon, type LucideIcon, RotateCcw, Sun } from "lucide-react";
 import { Bell } from "lucide-react";
 import { platformHasProblem, resetOwnerState, unreadNotificationCount, useOwnerState } from "@/owner/store";
@@ -41,6 +42,8 @@ const navClass = ({ isActive }: { isActive: boolean }): string =>
 
 const OwnerLayout = () => {
   const state = useOwnerState();
+  const { operator } = useOwnerSession();
+  const signOut = useOwnerSignOut();
   const location = useLocation();
   const showTabBar = LIST_ROUTES.has(location.pathname);
   const hasProblem = platformHasProblem(state);
@@ -81,10 +84,26 @@ const OwnerLayout = () => {
         </nav>
 
         <div className="mt-auto">
+          {/*
+            The operator the server says is signed in, not a fixed label. The
+            email is the only thing a PlatformOperator row carries to show —
+            there is no name field, because an operator is an account and not
+            a person record (DEC-14/19).
+          */}
           <div className="px-2.5 text-owner-ink-3 text-secondary">
             Signed in as
             <br />
-            <span className="font-semibold text-owner-ink">Platform owner</span>
+            <span className="font-semibold text-owner-ink">
+              {operator?.email ?? "Platform owner"}
+            </span>
+            <br />
+            <button
+              type="button"
+              onClick={signOut}
+              className="mt-1.5 min-h-owner-touch text-owner-accent-blue text-secondary font-semibold"
+            >
+              Sign out
+            </button>
           </div>
 
           {/*

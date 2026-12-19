@@ -226,6 +226,10 @@ describe("the seed runs, and this file can see what it would write", () => {
         // into and no rate to set aside at.
         "incomeCategory",
         "member",
+        // The one platform operator, so there is somebody to sign in to the
+        // console as. There is no endpoint that creates an operator, by
+        // design, so the seed is the only thing that can write this row.
+        "platformOperator",
         // An offering keys on a service and there is no services endpoint yet
         // (slice 2.1), so the seed is the only thing that can put one here.
         "service",
@@ -242,6 +246,10 @@ describe("the seed runs, and this file can see what it would write", () => {
     // finds a Tithe either way and looks like it worked.
     expect(writesTo("incomeCategory").length).toBe(2 * 5);
     expect(writesTo("service").length).toBe(2);
+
+    // One operator for the whole platform, not one per church. Two would mean
+    // the seed had started treating an operator as a church-shaped thing.
+    expect(writesTo("platformOperator").length).toBe(1);
   });
 });
 
@@ -363,16 +371,20 @@ describe("the one credential the seed handles", () => {
       }
     },
     // CPU-bound, not latency-bound, but the same reasoning as the hosted-
-    // database timeouts elsewhere: this is ten sequential bcrypt.compare
-    // calls at cost 12 (lib/auth.ts), each ~250-400ms per REVIEW-FINDINGS
-    // F-19's own measurement. That is 2.5-4s of pure hashing, right at the
-    // 5000ms default's edge, and vitest runs test files in parallel worker
-    // threads that compete for the same CPU. Verified: this file passes in
-    // 5.35s total when run alone; it times out only when other suites'
-    // bcrypt or database work contends for CPU at the same moment. Raised
-    // here, by name, on this one test — not globally, which would hide a
-    // genuine hang elsewhere behind this test's own cost.
-    15_000,
+    // database timeouts elsewhere: this is eleven sequential bcrypt.compare
+    // calls at cost 12 (lib/auth.ts) — ten church accounts and the platform
+    // operator — each ~250-400ms per REVIEW-FINDINGS F-19's own measurement.
+    // That is 2.75-4.4s of pure hashing, and vitest runs test files in
+    // parallel worker threads that compete for the same CPU.
+    //
+    // It was 15s for ten hashes and the eleventh took it to 15082ms, which is
+    // the whole reason this number is written down rather than guessed: the
+    // budget has to be a multiple of the real cost, not a figure that happened
+    // to pass. Doubled rather than nudged, so the next account added does not
+    // fail the same way. Raised here, by name, on this one test — not
+    // globally, which would hide a genuine hang elsewhere behind this test's
+    // own cost.
+    30_000,
   );
 
   it("takes the hashing cost from the application instead of stating it again", async () => {
@@ -426,14 +438,40 @@ describe("two churches, parallel and sharing no row", () => {
     expect(first).not.toBe(second);
   });
 
+  /*
+    The two models that are not church-owned, and why each is exempt.
+
+    `church` is the row the id comes from. `platformOperator` carries no
+    churchId on purpose: DEC-14/19 makes an operator a separate account in a
+    separate table with no relation to Church, so it never passes through
+    `scopeToChurch` and a church user cannot become one by any data change.
+
+    Exempting it is not a loophole — the case below asserts the absence rather
+    than skipping it, so an operator that ever gained a churchId fails here.
+  */
+  const NOT_CHURCH_OWNED = new Set(["church", "platformOperator"]);
+
   it("stamps every other row with one of those two churches and no other", () => {
     const allowed = new Set(churchIds());
 
-    for (const write of captured.writes.filter((write) => write.model !== "church")) {
+    for (const write of captured.writes.filter((write) => !NOT_CHURCH_OWNED.has(write.model))) {
       expect(
         allowed.has(write.data.churchId as string),
         `${write.model} would be written with churchId "${write.data.churchId}"`,
       ).toBe(true);
+    }
+  });
+
+  it("gives the platform operator no church at all, not a blank one", () => {
+    /*
+      The invariant behind the exemption above. A churchId of undefined and a
+      churchId of null are both "no church", but a *present* churchId would
+      make an operator reachable through church scoping, which is the one
+      thing DEC-14/19 is there to prevent.
+    */
+    for (const write of writesTo("platformOperator")) {
+      expect(write.data).not.toHaveProperty("churchId");
+      expect(write.data.church).toBeUndefined();
     }
   });
 

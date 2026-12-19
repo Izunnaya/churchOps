@@ -4,6 +4,8 @@ import OwnerLayout from "@/owner/OwnerLayout";
 import AddChurchPage from "@/owner/pages/AddChurchPage";
 import ChurchDetailPage from "@/owner/pages/ChurchDetailPage";
 import ChurchesPage from "@/owner/pages/ChurchesPage";
+import OwnerProtectedRoute from "@/owner/OwnerProtectedRoute";
+import OwnerSignInPage from "@/owner/pages/OwnerSignInPage";
 import ConnectWhatsAppPage from "@/owner/pages/ConnectWhatsAppPage";
 import FailedMessagesPage from "@/owner/pages/FailedMessagesPage";
 import LoginSentPage from "@/owner/pages/LoginSentPage";
@@ -42,7 +44,10 @@ const AppRoutes = () => {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/offerings/:offeringId" element={<OfferingEntryPage />} />
+          <Route
+            path="/offerings/:offeringId"
+            element={<OfferingEntryPage />}
+          />
         </Route>
 
         {/*
@@ -52,7 +57,9 @@ const AppRoutes = () => {
         <Route path="/theme" element={<ThemeCheckPage />} />
         <Route
           path="/preview/offering-entry"
-          element={<Navigate to="/preview/offering-entry/preview-offering" replace />}
+          element={
+            <Navigate to="/preview/offering-entry/preview-offering" replace />
+          }
         />
         <Route
           path="/preview/offering-entry/:offeringId"
@@ -63,18 +70,36 @@ const AppRoutes = () => {
       {/*
         The platform owner. Its own shell, outside the church layout and
         outside ProtectedRoute: the owner belongs to no church, so a church
-        session is the wrong thing to gate it with. Sign-in for this role is
-        a later slice; the screens run on invented data held in the browser.
+        session is the wrong thing to gate it with. It has its own guard
+        instead, against its own session, because a church user holding a valid
+        church token is not an operator.
+
+        The sign-in form sits outside both the guard and the shell. Inside the
+        guard it would redirect to itself; inside the shell it would show the
+        console's own navigation to whoever asked for the URL.
+
+        The screens behind the guard still run on invented data held in the
+        browser. Connecting them to the server is the next slice.
       */}
-      <Route path="/owner" element={<OwnerLayout />}>
-        <Route index element={<ChurchesPage />} />
-        <Route path="churches/new" element={<AddChurchPage />} />
-        <Route path="churches/:churchId" element={<ChurchDetailPage />} />
-        <Route path="churches/:churchId/connect" element={<ConnectWhatsAppPage />} />
-        <Route path="churches/:churchId/login-sent" element={<LoginSentPage />} />
-        <Route path="whatsapp" element={<WhatsAppHealthPage />} />
-        <Route path="whatsapp/failed" element={<FailedMessagesPage />} />
-        <Route path="notifications" element={<NotificationsPage />} />
+      <Route path="/owner/sign-in" element={<OwnerSignInPage />} />
+
+      <Route element={<OwnerProtectedRoute />}>
+        <Route path="/owner" element={<OwnerLayout />}>
+          <Route index element={<ChurchesPage />} />
+          <Route path="churches/new" element={<AddChurchPage />} />
+          <Route path="churches/:churchId" element={<ChurchDetailPage />} />
+          <Route
+            path="churches/:churchId/connect"
+            element={<ConnectWhatsAppPage />}
+          />
+          <Route
+            path="churches/:churchId/login-sent"
+            element={<LoginSentPage />}
+          />
+          <Route path="whatsapp" element={<WhatsAppHealthPage />} />
+          <Route path="whatsapp/failed" element={<FailedMessagesPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+        </Route>
       </Route>
     </Routes>
   );

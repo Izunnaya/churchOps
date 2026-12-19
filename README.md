@@ -92,7 +92,7 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, both migrations, a seed that creates two complete churches, and a green server run: 12 files, 333 tests | A seed-created platform operator: the table and the sign-in exist, and no account is written |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 13 files, 342 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
@@ -106,13 +106,21 @@ That is what now keeps this off the internet.
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
 | An Express server with helmet, an origin allow-list, uncacheable responses and four mounted routers | Deployment, and the hosting decision it waits on                            |
-| The platform owner screens, down to the wide-monitor layout — on invented sample data in the browser | Anything behind those screens: they read and write a local store, not a server |
+| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The data behind those screens: they read and write a local store, not a server |
 
 **The platform owner screens run on sample data only.** The owner screens —
 the church list, adding a church, connecting its WhatsApp, the church detail,
 WhatsApp health, the Secretary login and notifications — are built and
 navigable, including the panel layout wide monitors get. Every figure, name and
 number in them is invented and lives in the browser.
+
+They now sit behind an operator sign-in, which is the one part of that journey
+with a server behind it. `/owner` redirects to `/owner/sign-in` until the server
+answers who the operator is, and the gate is that answer rather than the
+presence of a token, because an operator can be disabled inside the life of a
+token they already hold. The sign-in form itself is not from a design frame —
+the canvas has no artboard for it, and it is built from the owner kit's own
+tokens so a real frame can replace it without undoing anything.
 
 A platform operator can now sign in, and that is the only part of the journey
 with a server behind it. `PlatformOperator` is its own table carrying no church
@@ -174,7 +182,7 @@ so. Copy `.env.test.example` to `.env.test` and point `DATABASE_URL` at a
 database the suite is allowed to truncate; the fixtures refuse to be written
 unless the connected database is named as a test database.
 
-A full run reports **12 files, 333 tests, all passing**, and takes between
+A full run reports **13 files, 342 tests, all passing**, and takes between
 five and six minutes, because the database is hosted and every authenticated
 request makes at least two round trips to it. Two of the suites set their own
 30-second per-test budget for that reason, stated at the top of each file:
@@ -433,15 +441,17 @@ Tracked here rather than quietly:
   discover who holds an account. Two things about the limiter are worth knowing
   before it is trusted: the buckets are plain maps in one process, capped at ten
   thousand keys, so a second instance would start its own count; and Express's
-  `trust proxy` is deliberately unset, so behind a reverse proxy every caller
-  would share one address budget until it is set.
+  `trust proxy` is set from `TRUST_PROXY_HOPS`, which defaults to 0 — correct
+  for a server reached directly, and the number of proxies has to be given
+  before deploying behind one.
 
-- No platform operator account exists. The table, the sign-in, the separate
-  token, the throttle and the middleware are all in, and `prisma/seed.ts` writes
-  no operator, so one has to be inserted by hand before the owner sign-in can be
-  used at all. That is deliberate for now — an account that administers every
-  church should not be created by a seed script — but it means the owner
-  journey cannot be demonstrated end to end.
+- The only platform operator is the one the seed writes, and it is a fixture.
+  `prisma/seed.ts` creates `owner@churchops.test` with `SEED_USER_PASSWORD`, on
+  a domain RFC 2606 reserves so it can never collide with a real mailbox. The
+  seed refuses to run against `NODE_ENV=production` and refuses to run at all
+  until it is told which database it may rewrite, so this cannot create an
+  operator anywhere real. There is still no endpoint that creates one, which is
+  deliberate: a real deployment's first operator is inserted by hand.
 
 - `frontend/tests/liveTransport.test.ts` only runs when `VITE_API_BASE_URL`
   is set and a server is up, so a default `npm test` says nothing about it. It
