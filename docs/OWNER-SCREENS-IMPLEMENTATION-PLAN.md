@@ -1,15 +1,25 @@
 # Owner screens: implementation plan
 
-Written 14 Dec 2026, for the engineer (or model) implementing the platform owner screens
-against the 14 Dec design export. **Read this file end to end before changing any code.**
+Written 14 Dec 2026, reconciled against the 17 Dec export on 17 Dec 2026, for the engineer
+(or model) implementing the platform owner screens. **Read this file end to end before
+changing any code.**
+
+**What changed on 17 December.** Every church now sends from the one Church Operations
+number instead of its own, so six screens that existed only to connect a church's own number
+are parked: Phase 3 in full, step 4.5 and step 5.4. Five screens are new and have frames but
+no behaviour spec, and are Phases 8 to 12 below. Seven screens gained a 1920px layout, which
+is Phase 13. The frames were renamed in the same export, so the filenames in the phases below
+are the new ones. Read the five canvas notes dated 16 and 17 Dec in
+`design/source/canvas-notes.md` before starting anything: they carry decisions
+this plan's older sections predate.
 
 ## What this is
 
 The owner screens O1–O7 already exist in `frontend/src/owner/`. They were built on 4–5 Dec
 against the older export, where the O screens lived inside `design/source/v2-kit.js`. On
 14 Dec the owner screens were re-exported into their own folder, `design/screens/owner/`,
-in a lighter visual treatment with an exact token set. The code is close but not faithful
-to that export.
+in a lighter visual treatment with an exact token set, and on 17 Dec that export was replaced
+in place. The code is close but not faithful to it.
 
 So this is **not a greenfield build**. It is: bring the existing owner screens to the new
 design, one screen at a time, starting with the foundations every screen shares.
@@ -19,9 +29,14 @@ design, one screen at a time, starting with the foundations every screen shares.
 1. `design/Owner journey spec.md` — what each screen does, what each button does, what data
    it needs. **Behaviour comes from here.**
 2. `design/screens/owner/*.html` — the frames. **Copy, colour, size and spacing come from
-   here.** Open `index.html` through a local web server and click through.
-3. `design/README.md` — the design rules carried into code.
-4. `CLAUDE.md` and `docs/CONVENTIONS.md` — how code in this repo must be written.
+   here.** Open `design/index.html` through a local web server and click through. That index
+   references all 78 live frames; **a frame it does not reference is not a live screen**, and
+   `design/screens/owner/parked/` is excluded from it deliberately.
+3. `design/source/canvas-notes.md` — the canvas's own notes, including the three written on
+   16 and 17 Dec that settle the import flow, the Secretary's form and the message wording.
+   Where these and the 4 Dec journey spec disagree, **these are newer and win.**
+4. `design/README.md` — the design rules carried into code.
+5. `CLAUDE.md` and `docs/CONVENTIONS.md` — how code in this repo must be written.
 
 Where this plan and a design frame disagree, the frame wins — except where this plan says
 "deliberate deviation", which marks a point Michael has decided directly.
@@ -39,7 +54,9 @@ Where this plan and a design frame disagree, the frame wins — except where thi
   light desktop, dark desktop, light mobile (390px), dark mobile. The design ships all four
   as separate files; compare against the matching one.
 - **Never surface** the words tenant, JWT, API, transaction or RBAC — or a raw error — to the
-  owner. The owner screens are still UI over invented local data; there is no backend yet.
+  owner. The owner screens are still UI over invented local data. The one exception is
+  sign-in: `PlatformOperator`, `/api/owner/auth` and its middleware exist on the server as of
+  16 Dec, and no owner account is seeded, so nothing behind the screens answers yet.
 - `README.md` keeps pace with the code in the same slice, and claims nothing that doesn't work.
 
 ## The Foursquare logo (deliberate deviation — Michael, 14 Dec)
@@ -310,7 +327,9 @@ colours, and the delivery figure sits right-aligned above the word "delivered".
 # Phase 2 — O2 Add a church
 
 Route `/owner/churches/new`. File `pages/AddChurchPage.tsx`.
-Frames: `O2-add-a-church-{desktop,mobile}[-dark].html`. Spec: "O2 Add a church".
+Frames: `add-a-church-{desktop,mobile}[-dark].html`. Spec: "O2 Add a church".
+Renamed on 17 Dec from `O2-add-a-church-*`. The screen itself is unchanged, except that its
+**Import onboarding form** link now opens Import a church (Phase 9).
 
 ## 2.1 Behaviour
 
@@ -357,7 +376,7 @@ Right-hand "AFTER YOU CREATE IT" rail, numbered 1–5:
 
 Restyle to the Phase 0 foundations: mono uppercase section headers, corrected field and
 button tokens, 16px inputs on `--field`. Read
-`design/screens/owner/O2-add-a-church-desktop.html` for the exact field widths, section
+`design/screens/owner/add-a-church-desktop.html` for the exact field widths, section
 spacing and the rail's placement before writing the JSX, and check the mobile frame for where
 the rail goes on a narrow screen.
 
@@ -366,11 +385,29 @@ onboarding form. Do not reword it.
 
 ---
 
-# Phase 3 — O3 Connect church WhatsApp (+ O3a, O3b, O3c)
+# Phase 3 — O3 Connect church WhatsApp (+ O3a, O3b, O3c) — **PARKED, do not build**
+
+**Parked on 17 Dec 2026.** Every church now sends from the one Church Operations number, so
+there is no church number to connect, no Meta admin to chase and no setup reminder to send.
+None of these four screens is reachable from a live screen, and all four frames have moved to
+`design/screens/owner/parked/`. The canvas keeps them on a page of its own for the same
+reason: if per-church numbers come back, through Meta Tech Provider and Embedded Signup, they
+plug into the "Own number: Later" slot on Church detail and the "Church numbers: Later" row on
+WhatsApp health — **and the canvas says to expect to redraw them first.**
+
+`ConnectWhatsAppPage.tsx` and its route still exist in the code. Removing them is its own
+decision and belongs to Michael, not to this plan; until he makes it, leave them alone and do
+not bring them to the 17 Dec design.
+
+Everything below in this phase is kept as the record of what was specified, and is **not a
+work instruction.**
+
+---
+
 
 Route `/owner/churches/:churchId/connect`. File `pages/ConnectWhatsAppPage.tsx`.
-Frames: `O3-connect-church-whatsapp-*`, `O3a-send-reminder-*`, `O3b-setup-instructions-*`,
-`O3c-change-meta-admin-contact-*`.
+Frames, all under `design/screens/owner/parked/`: `O3-connect-church-whatsapp-*`,
+`O3a-send-reminder-*`, `O3b-setup-instructions-*`, `O3c-change-meta-admin-contact-*`.
 
 ## 3.1 O3 behaviour
 
@@ -468,8 +505,13 @@ Both the collapsed and expanded reminder history, and that the current step neve
 # Phase 4 — O4 Church detail (+ O4a, O4b, O4c, O4d)
 
 Route `/owner/churches/:churchId`. File `pages/ChurchDetailPage.tsx`.
-Frames: `O4-church-detail-*`, `O4a-send-test-*`, `O4b-change-secretary-*`,
-`O4c-edit-church-details-*`, `O4d-rename-waiting-for-meta-*`.
+Frames: `O4-church-detail-*`, `send-test-*`, `change-secretary-*`,
+`edit-church-details-*`. The last three were renamed on 17 Dec from `O4a-`, `O4b-` and `O4c-`.
+`O4d-rename-waiting-for-meta-*` is parked — see 4.5.
+
+**Changed on 17 Dec.** Church detail now shows who turned WhatsApp alerts on, the daily limit
+and the spend, in place of anything about the church's own number. Take the section from the
+frame, not from 4.1 below, which predates the change.
 
 ## 4.1 O4 behaviour and copy
 
@@ -553,7 +595,12 @@ and that messages keep the old name until it does. The button then reads **"Save
 Meta"** and saving opens **O4d**. Any other change saves straight away. Footer otherwise:
 **Cancel** · **Save changes**.
 
-## 4.5 O4d Church detail, rename waiting for Meta
+## 4.5 O4d Church detail, rename waiting for Meta — **PARKED, do not build**
+
+**Parked on 17 Dec 2026.** A rename only had to wait on Meta because the church's name was
+registered against the church's own WhatsApp number. Nothing is registered per church now, so
+there is nothing to wait for. The frame is in `design/screens/owner/parked/`, and the rest of
+this step is the record of what was specified, not a work instruction.
 
 O4 with a **second, grey chip** beside Live: "Name change waiting for Meta".
 
@@ -573,8 +620,14 @@ default and both confirms firing.
 
 Routes `/owner/whatsapp`, `/owner/whatsapp/failed`. Files `pages/WhatsAppHealthPage.tsx`,
 `pages/FailedMessagesPage.tsx`.
-Frames: `O5-whatsapp-health-*`, `O5a-whatsapp-health-one-church-*`, `O5b-failed-messages-*`,
-`O5c-email-about-expiring-card-*`.
+Frames: `O5-whatsapp-health-*`, `whatsapp-health-one-church-*`, `o5-failed-messages-*`.
+The last two were renamed on 17 Dec from `O5a-` and `O5b-`.
+`O5c-email-about-expiring-card-*` is parked — see 5.4.
+
+**Changed on 17 Dec.** WhatsApp health is now about the one Church Operations number: its
+quality rating, its messaging limit, and the approved wording, which opens the new WhatsApp
+message wording screen (Phase 12) through a **View wording** link. Take the figures and
+sections from the frame, not from 5.1 below.
 
 ## 5.1 O5 behaviour and copy
 
@@ -633,7 +686,13 @@ Reason → fix (extend as new ones appear; do not invent beyond these three):
 Numbers stay masked in the middle. A failed message is still in the person's in-app
 Notifications — the copy must keep saying so.
 
-## 5.4 O5c Email about expiring card (dialog)
+## 5.4 O5c Email about expiring card (dialog) — **PARKED, do not build**
+
+**Parked on 17 Dec 2026.** The card in question was the one on the church's own Meta account.
+There is one account now, and whose card it is is not a church-by-church matter. The frame is
+in `design/screens/owner/parked/`, and it depends on the O3a email-preview component, which is
+parked with it. The rest of this step is the record of what was specified, not a work
+instruction.
 
 The **same email-preview component as O3a**. Title "Email Christ the Good Shepherd about the
 card?", To the church's Meta admin contact. Body:
@@ -724,10 +783,150 @@ red for a failure, green for an approval, grey for a record of something already
 
 ---
 
+# The five screens added on 16 and 17 December
+
+These have frames in the 17 Dec export and **no entry in `design/Owner journey spec.md`**,
+which is still the 4 Dec file and still says "'Import onboarding form' is not decided yet".
+What behaviour exists for them is in the canvas notes, reproduced in
+`design/source/canvas-notes.md`, and those notes are explicit that part of it is a proposal.
+
+So the rule from `CLAUDE.md` applies directly: **open questions get asked, never invented.**
+Each phase below says what the notes settle and what they do not. Do not start one whose
+blocker is still open.
+
+---
+
+# Phase 8 — Secretary's onboarding form
+
+Frames: `secretarys-onboarding-form-{desktop,mobile,wide}[-dark].html`.
+Canvas note: "Secretary's form, 16 Dec, updated 17 Dec".
+
+**Not an owner screen.** The Secretary opens it from the one-time invite, so it sits outside
+the owner shell and outside `ProtectedRoute` — nobody is signed in when it is filled in.
+Decide its route with Michael before building; this plan does not name one.
+
+What the note settles:
+
+- Church name and the Secretary's name arrive filled in from the invite.
+- Three required parts: the church, Sunday services, the Secretary's details.
+- AI help is a choice, not a requirement.
+- **Send for review** stays disabled until all three parts are done.
+- After sending, it appears under **Ready to review** in Import a church (Phase 9).
+- There is no church WhatsApp part and no Meta approval part. Both were removed on 17 Dec.
+
+**Decided 18 Dec, DEC-22.** Answers are saved on the server against the invite as a draft and
+deleted when the link expires, so a closed laptop or a move to a phone loses nothing. The draft
+is not a `Church` row and holds no account. The form lives at **`/setup/:token`, outside
+`ProtectedRoute`** — no session, no church context, no navigation, the token in the URL is the
+whole authorisation. A bad, expired or already-used token gets one sentence, and it must not
+say which of the three it was.
+
+---
+
+# Phase 9 — Import a church
+
+Frames: `import-a-church-{desktop,mobile,wide}[-dark].html`.
+Canvas note: "Import a church, 16 Dec". Opens from **Import onboarding form** on O2 (Phase 2).
+
+What the note settles:
+
+- There is **no public link**. The owner invites a named Secretary, by WhatsApp or email.
+- Submitted forms appear under **Ready to review**.
+- Nothing goes live until the owner presses **Create church**.
+- The Secretary's login is created when the church is created, not before.
+- Wide (1920px): the list shows the selected form in a right-hand panel.
+
+**Decided 18 Dec, DEC-22.** The link is **reusable until the form is sent** and expires 14 days
+after it is issued. The canvas said "works once" here and "Save and finish later" on the
+Secretary's form, which cannot both hold; coming back to a three-part form is the ordinary case,
+so returning wins. Sending consumes the link; 14 days unsent kills it and the owner re-invites.
+
+---
+
+# Phase 10 — Review an imported church
+
+Frames: `review-an-imported-church-{desktop,mobile,wide}[-dark].html`.
+
+The canvas note called this "a proposal, not yet agreed". **Michael agreed it as drawn on 18
+December (DEC-22)**, so build the frame as it stands:
+
+- Fields that came from the Secretary's form carry a tag saying so.
+- Missing or doubtful fields are amber and hold **Create church** disabled until they are
+  fixed, or the owner sends the form back with a note.
+- Wide (1920px): what needs the owner, **Create church** and **Send back** stay in a
+  right-hand panel while the fields scroll.
+
+**Create church is disabled, not merely warning,** while any field is amber. A church record
+going live incomplete is worse than a dead end the owner can clear in a second. The two routes
+out are fixing the field in place or sending the form back with a note.
+
+---
+
+# Phase 11 — Invite a church
+
+Frames: `invite-a-church-{desktop,mobile}[-dark].html`. No wide layout.
+
+The screen that sends the one-time invite to a named Secretary, on WhatsApp or email. It is
+the entry point to Phases 8 to 10, so it shares their open questions: the link's lifetime, and
+what happens when an invite is sent twice to the same person.
+
+**Decided 18 Dec, DEC-22**, with Phase 9: reusable until sent, 14 days to live.
+
+**An invite sent twice is decided too, DEC-24: it is blocked.** While an invite is open this
+screen does not offer a second one. It states that one is already open, when it was sent and
+when it expires, and gives **Resend** (same token, same draft, nothing lost) and **Cancel and
+re-invite** (one confirmation naming the discarded answers, then a fresh token). Build both
+buttons; do not add a path that issues a second live token.
+
+---
+
+# Phase 12 — WhatsApp message wording
+
+Frames: `whatsapp-message-wording-{desktop,mobile}[-dark].html`.
+Canvas note: "Message wording, 17 Dec". Opens from **View wording** on O5 (Phase 5).
+
+What the note settles:
+
+- One set of utility templates for every church. The person, the church and the details fill in.
+- Each bubble shows the Meta-approved wording, the opt-out line, and one **Open in app**
+  button that opens that record, after sign-in if needed.
+- **No wide version, deliberately.** It is a reading page with nothing beside it, so it stays
+  920px on big monitors. Do not add a panel.
+
+**Not blocked, but note:** the canvas says the wording itself is **sample text
+until Meta approves it**. Build the screen; do not treat the strings as final, and do not put
+them anywhere a church user would read them as a promise.
+
+---
+
+# Phase 13 — Wide monitors (1920px)
+
+Frames: `o1-churches-wide[-dark].html`, `o4-church-detail-wide[-dark].html`,
+`o5-whatsapp-health-wide[-dark].html`, `o7-notifications-wide[-dark].html`, plus the wide
+frames named in Phases 8, 9 and 10. Canvas note: "Wide monitors".
+
+Most of this is already built — the wide panels landed in commits `700ac72` through `2e8a738`
+in early December. This phase is the audit against the 17 Dec frames, not a fresh build.
+
+The rules, from the note:
+
+- Below 1600px: the desktop screens, content up to 880px.
+- From 1600px: a screen with a list or a table gets a **right-hand panel** instead of
+  stretching its lines across the monitor. Churches shows the selected church; Church detail
+  moves People right and adds Recent activity; WhatsApp health shows the failures beside the
+  table; Notifications opens the selected one beside the list.
+- Page margins go from 64 to 80px. Content stops at 1600px and stays beside the sidebar
+  past that.
+- **Type sizes do not grow, dialogs do not change size, and mobile is untouched.**
+- Recent activity on Church detail is new, and its entries in the frame are sample data.
+
+---
+
 # After every phase
 
 1. `npm run lint` and the type build in `frontend/`.
-2. Load the screen at 1280px and 390px, in light and dark, against the matching design frame.
+2. Load the screen at 1280px and 390px, in light and dark, against the matching design frame,
+   and at 1920px as well for the seven screens that have a wide frame.
 3. Check nothing in `docs/REVIEW-FINDINGS.md` covers the area you touched; if it does, fix it
    in the same change or leave the entry open.
 4. Update `README.md` in the same commit if the status of a screen changed.
@@ -735,13 +934,34 @@ red for a failure, green for an approval, grey for a record of something already
 
 # Open questions — ask, never invent
 
-- **"Import onboarding form"** on O2 has no decided behaviour.
+*(The four that used to block Phases 8 to 12 were answered on 18 December and are recorded as
+DEC-22 in `CONVENTIONS.md` section 6: the link is reusable until sent with a 14-day life, the
+Secretary's answers are saved server-side as a draft against the invite, the form lives at
+`/setup/:token` outside `ProtectedRoute`, and the Review screen is agreed as drawn. Nothing in
+Phases 8 to 13 is blocked now.)*
+
+Standing, not blocking:
+
 - **Cross-church data on O5.** O5 shows the platform owner per-church message counts across
   every church. `CLAUDE.md` is explicit that platform administration is a separate concern from
   church-facing permissions and that a platform operator must not be assumed to have any right
   to read member or financial data. Delivery counts are neither, but this is still a
   cross-church aggregate and Michael has not signed it off. Build the screen; flag the question.
-- **Owner authentication.** The owner shell sits outside `ProtectedRoute` and runs on invented
-  local data. How the owner signs in is a later slice and is not decided here.
+- **How owner alerts reach the owner outside the app** — in-app only, or email. Open on the
+  canvas's own decisions note, and it decides what O7 is a view of.
+- **Owner authentication, on the screens.** The server side landed on 16 Dec: `PlatformOperator`,
+  `/api/owner/auth`, its own signing secret and its own throttle. The shell still sits outside
+  `ProtectedRoute` on invented local data, and no operator account is seeded, so how the owner
+  actually signs in on screen is still a later slice.
+- **Whether the parked screens come back.** Still Michael's call.
+- **`ConnectWhatsAppPage.tsx` is to be deleted, but not on its own.** Michael decided on 18 Dec
+  to remove it. It cannot go yet: the claim once made here that nothing links to it was wrong.
+  Five live call sites route to `churches/:churchId/connect` — `ChurchesPage`,
+  `SelectedChurchPanel`, `AddChurchPage` (immediately after a church is created),
+  `ChurchDetailPage` (which bounces every `onboarding` church there) and the notification links
+  in `store.ts`. Deleting the page today leaves a church with no screen between being created
+  and going live. It goes in the commit that gives onboarding churches their replacement screen,
+  which is Phases 8 to 12. See DEC-26.
 - The names Pastor Daniel Akin, Deacon Femi Adeyemi and the owner's number ending 0188 are
-  invented placeholders in the mockups.
+  invented placeholders in the mockups, as are every name and figure in the import, invite and
+  Secretary's form frames. The message wording in Phase 12 is sample text until Meta approves it.

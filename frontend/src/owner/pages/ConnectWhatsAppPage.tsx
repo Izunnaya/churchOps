@@ -1,5 +1,18 @@
 /*
-  O3 — Connect church WhatsApp.
+  O3 — Connect church WhatsApp. PARKED, AND DUE TO BE DELETED (DEC-26).
+
+  Every church now sends from the one Church Operations number, so nothing on
+  this screen describes how the product works. Its frames moved to
+  `design/screens/owner/parked/` for the same reason. Do not build on it, and
+  do not fix it to match the 17 December design.
+
+  It is still routed only because five live call sites point at
+  `churches/:churchId/connect` and `ChurchDetailPage` bounces every
+  `onboarding` church here — deleting it now would leave a church with no
+  screen between being created and going live. It goes in the commit that
+  gives onboarding churches their replacement, which is Phases 8 to 12 of
+  `docs/OWNER-SCREENS-IMPLEMENTATION-PLAN.md`.
+
 
   The spine of onboarding: five steps, and the one the church is actually
   stuck on. Four of the five happen outside this product — Meta approves a
