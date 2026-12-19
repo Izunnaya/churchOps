@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   presentOffering,
   type OfferingWithRelations,
-} from "../src/modules/offerings/offerings.service";
+} from "../src/controllers/OfferingController";
 
 /*
   Who an offering names, now that a name is composed rather than stored.
@@ -61,7 +61,9 @@ const offeringNaming = (actors: {
     categories: [
       {
         id: "category-tithe",
-        name: "Tithe",
+        // The category is a reference; the name comes off the related row.
+        incomeCategoryId: "cat-tithe",
+        incomeCategory: { id: "cat-tithe", name: "Tithe" },
         isCash: true,
         transferAmountKobo: null,
         bucketRateSnapshot: "10",
@@ -75,7 +77,9 @@ const offeringNaming = (actors: {
             {
               id: "revision-1",
               reason: "A transfer arrived after the count was closed.",
-              categoryName: "Tithe",
+              incomeCategoryId: "cat-tithe",
+              incomeCategory: { id: "cat-tithe", name: "Tithe" },
+              receivedAs: "TRANSFER",
               deltaAmountKobo: 50_000,
               originalTotalKobo: 300_000,
               revisedTotalKobo: 350_000,

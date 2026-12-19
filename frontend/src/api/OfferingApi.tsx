@@ -4,7 +4,7 @@
 
   None of this has been run against a live server: server/src/index.ts mounts no
   router yet, so `/health` is the only reachable route. These hooks are typed and
-  structured against the code in server/src/modules/offerings/, and unverified.
+  structured against the code in server/src/controllers/, and unverified.
 */
 
 import { useState } from "react";

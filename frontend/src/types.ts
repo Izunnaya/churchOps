@@ -1,7 +1,7 @@
 /*
   The shapes the server actually returns and accepts today, transcribed from
-  server/src/modules/offerings/offerings.service.ts (`presentOffering`),
-  offerings.router.ts, incomeCategories.router.ts, server/src/domain/offering.ts
+  server/src/controllers/OfferingController.ts (`presentOffering`),
+  IncomeCategoryController.ts, server/src/domain/offering.ts
   and server/prisma/schema.prisma.
 
   Two rules run through every type here, and they are not symmetrical:
@@ -100,10 +100,16 @@ export type DenominationLine = {
 */
 export type OfferingCategoryRow = {
   id: string;
+  /// Which category this is. The name beside it is for display only — totals and
+  /// rates key on this, never on the text.
+  incomeCategoryId: string;
   name: string;
   isCash: boolean;
-  /// What this category is worth, however it arrived.
+  /// What was counted or stated on the day, before any correction.
   amountKobo: number;
+  /// The same figure with this category's corrections applied. Every rate and
+  /// every total is taken from this.
+  revisedAmountKobo: number;
   /// Counted note by note. Zero for a transfer category.
   cashTotalKobo: number;
   /// No physical cash behind it. Zero for a cash category.
@@ -131,7 +137,15 @@ export type OfferingTotals = {
 export type OfferingRevision = {
   id: string;
   reason: string;
-  categoryName: string | null;
+  /// Which category the correction belongs to. Required now, where it used to be
+  /// an optional free-text name: a delta belonging to no category cannot be
+  /// rated, and an unrated delta is money that moves a total and attracts no
+  /// set-aside.
+  incomeCategoryId: string;
+  categoryName: string;
+  /// Whether the money arrived as cash or a transfer. Only cash moves the figure
+  /// reconciled against the bank deposit.
+  receivedAs: "CASH" | "TRANSFER";
   /// Signed: a correction can take money off as well as add it.
   deltaAmountKobo: number;
   originalTotalKobo: number;
@@ -221,12 +235,12 @@ export type AddOfferingCommentRequest = { body: string };
 
 export type RecordRevisionRequest = {
   reason: string;
-  /*
-    Which category the correction is against, when it is against one. Omitted,
-    never null: the server's validator is `z.string().trim().min(1).optional()`,
-    so an explicit null is refused with a 400.
-  */
-  categoryName?: string;
+  /// Which category the correction is against. Required: the server refuses a
+  /// correction that belongs to no category.
+  incomeCategoryId: string;
+  /// How the money arrived. The server's validator is `z.enum(["CASH",
+  /// "TRANSFER"])`, so there is no third value and no default.
+  receivedAs: "CASH" | "TRANSFER";
   /// A signed naira amount as typed — a correction can take money off as well
   /// as add it. Same eight-digit bound and same ₦21,474,836.47 ceiling,
   /// checked by `signedAmountProblem` in lib/money.ts.
@@ -254,7 +268,10 @@ export type IncomeCategory = {
   id: string;
   name: string;
   isCashByDefault: boolean;
-  /// Two decimals as a string, or null for a category that is not bucketed.
+  /// The rate in force TODAY, two decimals as a string, or null for a category
+  /// that is not bucketed. Not necessarily the rate that rated any given
+  /// offering: that is the rate in force on the service's date, and once
+  /// finalized it is the snapshot frozen onto the offering's own row.
   bucketRatePercent: string | null;
   sortOrder: number;
   active: boolean;
@@ -276,11 +293,23 @@ export type CreateIncomeCategoryRequest = {
 export type UpdateIncomeCategoryRequest = {
   name?: string;
   isCashByDefault?: boolean;
-  /// As on create: /^\d{1,3}(\.\d{1,2})?$/, or null to stop bucketing this
-  /// category. The server's validator is `.nullish()`, so null is accepted.
-  bucketRatePercent?: string | null;
   active?: boolean;
   sortOrder?: number;
+};
+
+/*
+  A rate change appends; it never edits. Build Spec section 3: "Rates are never
+  edited in place. A change creates a new row with a new `effective_from` date."
+  That is why this is its own request against its own endpoint rather than a
+  field on the update above — the field it replaces overwrote a column, which is
+  how a rate set in July could rewrite what a June offering set aside.
+*/
+export type AddBucketRateRequest = {
+  /// A percentage as written, matching /^\d{1,3}(\.\d{1,2})?$/ — "10" or "12.5".
+  ratePercent: string;
+  /// ISO 8601 date. Defaults to today when omitted. A past date is allowed, for
+  /// a church recording a rate it agreed earlier.
+  effectiveFrom?: string;
 };
 
 /*

@@ -255,7 +255,7 @@ describe("the church every church-owned query carries", () => {
         request(app)
           .post("/api/offerings/an-id/categories")
           .set(bearer(treasurer))
-          .send({ name: "Tithe", isCash: true }),
+          .send({ incomeCategoryId: "an-income-category", isCash: true }),
     ],
     [
       "PATCH /api/offerings/:id/categories/:categoryId",
@@ -281,7 +281,13 @@ describe("the church every church-owned query carries", () => {
         request(app)
           .post("/api/offerings/an-id/revisions")
           .set(bearer(treasurer))
-          .send({ reason: "Late transfer", deltaAmount: "5000", idempotencyKey: VALID_KEY }),
+          .send({
+            reason: "Late transfer",
+            incomeCategoryId: "an-income-category",
+            receivedAs: "TRANSFER",
+            deltaAmount: "5000",
+            idempotencyKey: VALID_KEY,
+          }),
     ],
     ["GET /api/income-categories", () => request(app).get("/api/income-categories").set(bearer(treasurer))],
     [
@@ -438,7 +444,7 @@ describe("a role the route does not allow", () => {
         request(app)
           .post("/api/offerings/an-id/categories")
           .set(bearer(pastor))
-          .send({ name: "Tithe", isCash: true }),
+          .send({ incomeCategoryId: "an-income-category", isCash: true }),
     ],
     ["a secretary finalizing", () => request(app).post("/api/offerings/an-id/finalize").set(bearer(secretary))],
     ["a treasurer approving", () => request(app).post("/api/offerings/an-id/approve").set(bearer(treasurer))],
@@ -448,7 +454,13 @@ describe("a role the route does not allow", () => {
         request(app)
           .post("/api/offerings/an-id/revisions")
           .set(bearer(secretary))
-          .send({ reason: "Late transfer", deltaAmount: "5000", idempotencyKey: VALID_KEY }),
+          .send({
+            reason: "Late transfer",
+            incomeCategoryId: "an-income-category",
+            receivedAs: "TRANSFER",
+            deltaAmount: "5000",
+            idempotencyKey: VALID_KEY,
+          }),
     ],
     [
       "a secretary reading the rate table",
@@ -571,8 +583,18 @@ describe("the validator is not itself a distinguisher", () => {
       (id) => request(app).post(`/api/offerings/${id}/comments`).set(bearer(pastor)).send({ body: "   " }),
     ],
     [
+      /*
+        Moved from PATCH to POST /:id/rates in slice T-0: a rate is appended,
+        never edited, so the PATCH no longer accepts one at all. The property
+        this case exists for is unchanged — the validator refuses before any
+        church-owned row is read, so a bad body cannot probe which rows exist.
+      */
       "a rate above 100",
-      (id) => request(app).patch(`/api/income-categories/${id}`).set(bearer(treasurer)).send({ bucketRatePercent: "140" }),
+      (id) =>
+        request(app)
+          .post(`/api/income-categories/${id}/rates`)
+          .set(bearer(treasurer))
+          .send({ ratePercent: "140" }),
     ],
   ];
 
@@ -609,7 +631,8 @@ describe("the validator is not itself a distinguisher", () => {
         // A valid amount, so this case measures echoing rather than the
         // non-numeric 500 of F-28 below.
         deltaAmount: "4350000",
-        categoryName: "SENSITIVE-MARKER",
+        incomeCategoryId: "SENSITIVE-MARKER",
+        receivedAs: "TRANSFER",
         idempotencyKey: VALID_KEY,
       });
 
@@ -631,7 +654,7 @@ describe("FINDING F-28: an amount that is not a number answers 500, not 400", ()
     on our end. Please try again." invites a retry that will fail identically
     and tells the Treasurer it was not her doing.
 
-    What happens instead. `offerings.router.ts` builds both amount validators
+    What happens instead. `OfferingController.ts` builds both amount validators
     as `z.string().regex(...).refine(withinColumnCeiling, ...)`, and
     `withinColumnCeiling` calls `nairaToKobo`, which is documented to THROW on
     a string that is not an amount. Zod 4 runs every check on a string schema
@@ -747,7 +770,13 @@ describe("the revision endpoint's idempotency key", () => {
     request(app)
       .post("/api/offerings/an-id/revisions")
       .set(bearer(treasurer))
-      .send({ reason: "Late transfer", deltaAmount: "5000", idempotencyKey });
+      .send({
+        reason: "Late transfer",
+        incomeCategoryId: "an-income-category",
+        receivedAs: "TRANSFER",
+        deltaAmount: "5000",
+        idempotencyKey,
+      });
 
   it("accepts an RFC-conformant v4, which is what the client generates", async () => {
     const response = await postKey("9f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
@@ -798,7 +827,13 @@ describe("the revision endpoint's idempotency key", () => {
       const response = await request(app)
         .post(`/api/offerings/${id}/revisions`)
         .set(bearer(treasurer))
-        .send({ reason: "Late transfer", deltaAmount: "5000", idempotencyKey: "not-a-uuid" });
+        .send({
+          reason: "Late transfer",
+          incomeCategoryId: "an-income-category",
+          receivedAs: "TRANSFER",
+          deltaAmount: "5000",
+          idempotencyKey: "not-a-uuid",
+        });
       bodies.add(`${response.status} ${response.text}`);
     }
 
@@ -911,7 +946,7 @@ describe("what a row the caller cannot have looks like", () => {
         request(app)
           .post(`/api/offerings/${id}/categories`)
           .set(bearer(treasurer))
-          .send({ name: "Tithe", isCash: true }),
+          .send({ incomeCategoryId: "an-income-category", isCash: true }),
     ],
     [
       "PATCH /api/offerings/:id/categories/:categoryId",
@@ -937,7 +972,13 @@ describe("what a row the caller cannot have looks like", () => {
         request(app)
           .post(`/api/offerings/${id}/revisions`)
           .set(bearer(treasurer))
-          .send({ reason: "Late transfer", deltaAmount: "5000", idempotencyKey: VALID_KEY }),
+          .send({
+            reason: "Late transfer",
+            incomeCategoryId: "an-income-category",
+            receivedAs: "TRANSFER",
+            deltaAmount: "5000",
+            idempotencyKey: VALID_KEY,
+          }),
     ],
     /*
       `POST /api/offerings` with a foreign `serviceId` belongs in this list by

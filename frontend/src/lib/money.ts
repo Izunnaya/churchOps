@@ -22,7 +22,7 @@ const KOBO_PER_NAIRA = 100;
   Written as the limit itself rather than as the digits 2147483647, because it
   is not a figure anyone chose. It is INT4's maximum, which is what
   `server/src/lib/money.ts` explains and what the `amount` validator in
-  offerings.router.ts refuses above. A third hand-typed copy of the digits is
+  OfferingController.ts refuses above. A third hand-typed copy of the digits is
   how this drifted the first time, so there is nothing here to mistype.
 
   Above it the server refuses the request, so the client refuses the field
@@ -35,7 +35,7 @@ export const MAX_AMOUNT_KOBO = 2 ** 31 - 1;
 /*
   The shape of an amount a request may carry, mirroring the `amount` and
   `signedAmount` validators in
-  server/src/modules/offerings/offerings.router.ts.
+  server/src/controllers/OfferingController.ts.
 
   They live here, beside the conversion, because two screens check them — the
   add form's zod schema and the category card's transfer field. Kept as one

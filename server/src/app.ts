@@ -5,9 +5,9 @@ import { env } from "./lib/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { preventResponseCaching } from "./middleware/preventResponseCaching";
 import { refusePreflightFromUnknownOrigin } from "./middleware/refusePreflightFromUnknownOrigin";
-import { authRouter } from "./modules/auth/auth.router";
-import { incomeCategoriesRouter } from "./modules/offerings/incomeCategories.router";
-import { offeringsRouter } from "./modules/offerings/offerings.router";
+import { authRouter } from "./routes/AuthRoute";
+import { incomeCategoriesRouter } from "./routes/IncomeCategoryRoute";
+import { offeringsRouter } from "./routes/OfferingRoute";
 
 /*
   The Express application, with no server attached.

@@ -105,6 +105,7 @@ model Church {
   denominationCounts     DenominationCount[]
   offeringRevisions      OfferingRevision[]
   incomeCategories       IncomeCategory[]
+  bucketRates            BucketRate[]
   weeklyFinancialReports WeeklyFinancialReport[]
   weeklyExpenses         WeeklyExpense[]
   expenseItems           ExpenseItem[]
@@ -231,6 +232,7 @@ model User {
   offeringsApproved    Offering[]              @relation("OfferingApprovedBy")
   revisionsRecorded    OfferingRevision[]      @relation("RevisionRecordedBy")
   categoriesMaintained IncomeCategory[]        @relation("IncomeCategoryUpdatedBy")
+  bucketRatesSet       BucketRate[]            @relation("BucketRateCreatedBy")
   reportsPrepared      WeeklyFinancialReport[] @relation("FinancialReportPreparedBy")
   reportsApproved      WeeklyFinancialReport[] @relation("FinancialReportApprovedBy")
   expensesPrepared     WeeklyExpense[]         @relation("ExpensePreparedBy")
@@ -534,6 +536,13 @@ model AttendanceSummary {
 // Offering — category-first
 // ---------------------------------------------------------------------------
 
+/// How a correction's money arrived. A cash revision moves the cash figure the
+/// Treasurer reconciles against the bank deposit; a transfer one does not.
+enum ReceivedAs {
+  CASH
+  TRANSFER
+}
+
 enum OfferingStatus {
   DRAFT
   FINALIZED
@@ -594,10 +603,18 @@ model OfferingCategory {
   offeringId String
   offering   Offering @relation(fields: [churchId, offeringId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
 
-  name      String
-  sortOrder Int    @default(0)
+  /// A reference, never a name typed on the offering. The free-text column this
+  /// replaces was matched to the rate table by lowercasing it, so a Treasurer who
+  /// wrote "Tithes" where the table said "Tithe" silently attracted no set-aside
+  /// and nothing on screen showed it (REVIEW-FINDINGS F-02a).
+  incomeCategoryId String
+  incomeCategory   IncomeCategory @relation(fields: [churchId, incomeCategoryId], references: [churchId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  sortOrder Int @default(0)
 
   /// false = transfer with no physical cash, so no denomination breakdown.
+  /// Defaulted from the category's `isCashByDefault` and overridable per offering,
+  /// because one Sunday's Seed Faith can arrive as cash.
   isCash Boolean @default(true)
 
   /// The bucket rate that applied when this offering was finalized, frozen into
@@ -616,10 +633,13 @@ model OfferingCategory {
 
   denominations DenominationCount[]
 
-  @@unique([offeringId, name])
+  /// One row per category per offering. Two rows for the same category would
+  /// split one Sunday's Tithe across two rates and two buckets.
+  @@unique([offeringId, incomeCategoryId])
   @@unique([churchId, id])
   @@index([offeringId])
   @@index([churchId])
+  @@index([churchId, incomeCategoryId])
 }
 
 /// One row per note value the treasurer counted for a category, e.g.
@@ -661,7 +681,16 @@ model OfferingRevision {
   /// stays revisable.
   idempotencyKey String
 
-  categoryName    String?
+  /// Which category the correction belongs to. Without it a delta can be added to
+  /// the offering's total but never rated, which is why F-02c and F-02d are one
+  /// piece of work: you cannot rate a delta that belongs to no category.
+  incomeCategoryId String
+  incomeCategory   IncomeCategory @relation(fields: [churchId, incomeCategoryId], references: [churchId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Cash or transfer, so `offering.cashCounted` can include a late envelope and
+  /// still reconcile against the bank deposit (Build Spec section 4).
+  receivedAs ReceivedAs
+
   deltaAmountKobo Int
 
   /// Snapshotted so the revision stays readable even if categories change later.
@@ -675,6 +704,7 @@ model OfferingRevision {
   @@unique([offeringId, idempotencyKey])
   @@index([offeringId])
   @@index([churchId])
+  @@index([churchId, incomeCategoryId])
 }
 
 /// The treasurer-maintainable category list, and the bucket rate table the
@@ -692,9 +722,18 @@ model IncomeCategory {
   /// Seed Faith, Special Offering and Donations default to transfer.
   isCashByDefault Boolean @default(true)
 
-  /// Percentage set aside into the contingency bucket, e.g. 10.00 for Tithe,
-  /// 40.00 for Missionary Offering. Null means this category is not bucketed.
-  bucketRatePercent Decimal? @db.Decimal(5, 2)
+  /// The bucket rate lives in `BucketRate`, one row per change, never edited in
+  /// place (Build Spec section 3, DEC via BLUEPRINT D8). A category with no rate
+  /// row is simply not bucketed. The column that used to sit here was overwritten
+  /// by a PATCH, which is what let a rate set in July rewrite a June offering.
+  rates BucketRate[]
+
+  /// Every offering line and every correction that points at this category. Both
+  /// are `Restrict` on delete: a category named by a counted Sunday cannot be
+  /// removed out from under it, the same way an account that signed something
+  /// cannot be deleted.
+  offeringCategories OfferingCategory[]
+  revisions          OfferingRevision[]
 
   sortOrder Int     @default(0)
   active    Boolean @default(true)
@@ -706,6 +745,41 @@ model IncomeCategory {
   updatedAt DateTime @updatedAt
 
   @@unique([churchId, name])
+  @@unique([churchId, id])
+  @@index([churchId])
+}
+
+/// One row per rate change, never an edit (Build Spec section 3: "Rates are never
+/// edited in place. A change creates a new row with a new `effective_from` date.")
+///
+/// The rate that applies to an offering is the newest row whose `effectiveFrom` is
+/// on or before the service's date — so finalizing a draft after a rate change
+/// still sets money aside at the rate the Sunday actually had. Finalize then
+/// freezes it into `OfferingCategory.bucketRateSnapshot` so even a backdated row
+/// added later cannot move an approved figure.
+model BucketRate {
+  id       String @id @default(cuid())
+  churchId String
+  church   Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  incomeCategoryId String
+  incomeCategory   IncomeCategory @relation(fields: [churchId, incomeCategoryId], references: [churchId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  /// 0 to 100, as written: 10.00, 12.50.
+  ratePercent Decimal @db.Decimal(5, 2)
+
+  /// The date this rate starts applying, compared against the service's date and
+  /// never against today. Date-only in meaning; stored as a timestamp because
+  /// every other date in this schema is.
+  effectiveFrom DateTime
+
+  createdById String?
+  createdBy   User?   @relation("BucketRateCreatedBy", fields: [churchId, createdById], references: [churchId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt   DateTime @default(now())
+
+  /// Two rates for one category on one day would make the lookup a coin toss.
+  @@unique([churchId, incomeCategoryId, effectiveFrom])
+  @@index([churchId, incomeCategoryId, effectiveFrom])
   @@index([churchId])
 }
 

@@ -218,7 +218,10 @@ describe("the environment a test run gets", () => {
       .filter((name) => /^\s*import[^;]*lib\/prisma/m.test(sourceOf(name)))
       .sort();
 
-    expect(connecting).toEqual(["offeringsChurchIsolation.test.ts"]);
+    expect(connecting).toEqual([
+      "incomeCategoryDuplicateNames.test.ts",
+      "offeringsChurchIsolation.test.ts",
+    ]);
   });
 });
 

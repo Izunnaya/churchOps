@@ -278,7 +278,6 @@ async function main() {
         // next seed moves it. Everything else about the row stays put.
         const values = {
           isCashByDefault: category.isCashByDefault,
-          bucketRatePercent: category.bucketRatePercent,
           sortOrder: categoryIndex,
         };
 
@@ -300,6 +299,33 @@ async function main() {
         } else {
           await tx.incomeCategory.create({
             data: { id, churchId, name: category.name, ...values },
+          });
+        }
+
+        /*
+          The rate is its own row now, and it is never edited (Build Spec
+          section 3). The seed therefore upserts ONE row, dated from the epoch,
+          and leaves any later row a Treasurer added alone — re-running the seed
+          must not wipe a rate change, and must not stack a second row on the
+          same date either.
+        */
+        if (category.bucketRatePercent !== null) {
+          const effectiveFrom = new Date(0);
+          await tx.bucketRate.upsert({
+            where: {
+              churchId_incomeCategoryId_effectiveFrom: {
+                churchId,
+                incomeCategoryId: id,
+                effectiveFrom,
+              },
+            },
+            update: { ratePercent: category.bucketRatePercent },
+            create: {
+              churchId,
+              incomeCategoryId: id,
+              ratePercent: category.bucketRatePercent,
+              effectiveFrom,
+            },
           });
         }
       }

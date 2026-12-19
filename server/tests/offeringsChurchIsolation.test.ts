@@ -1,5 +1,5 @@
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken } from "../src/lib/auth";
@@ -57,14 +57,28 @@ const SETUP_TIMEOUT = 60_000;
   case issuing more than about eighteen requests runs out of time while
   working perfectly.
 
-  The budget is raised on the specific cases that need it, by name, and NOT on
-  the global default. A global raise would hide a genuine hang in some future
-  case behind a minute of patience, which is the opposite of what a timeout is
-  for. If one of these cases ever exceeds the budget below, that is a finding,
-  not something to raise again.
+  That budget used to be raised case by case, by name, with a note here saying
+  a case exceeding it would be a finding rather than a reason to raise it
+  again. 17 Dec 2026: it is a finding, and this is it. Three cases timed out at
+  5000ms, were given the raised budget by name, and three DIFFERENT cases timed
+  out on the very next run — so the cases were never the problem. The link got
+  slower. The whole file now takes around 300 seconds for 333 tests, which puts
+  the average authenticated case near a second and anything doing five or six
+  round trips over the default.
+
+  So the budget is stated once, for the file, which is what
+  errorHandlerEnvironments.test.ts already does and for the same reason: a test
+  that fails only when the network is slow teaches people to re-run rather than
+  to read, and a suite nobody trusts is worse than a slow one. 30 seconds is
+  still far short of the minute of patience that would hide a real hang, and
+  the two heaviest cases keep their own larger budget below.
+
+  If a case ever exceeds 30 seconds, treat that as the link being broken rather
+  than slow, and look at the connection before touching this number.
 */
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 const MANY_REQUESTS_TIMEOUT = 60_000;
-const SEVERAL_REQUESTS_TIMEOUT = 30_000;
 
 /*
   Confusable on purpose, mirroring prisma/seed.ts. A query that forgets its
@@ -97,6 +111,9 @@ type Fixture = {
   draftCategoryId: string;
   serviceIdWithoutOffering: string;
   titheCategoryId: string;
+  /// Seeded but deliberately NOT on either offering, so adding it is a genuine
+  /// add rather than a duplicate.
+  buildingFundCategoryId: string;
 };
 
 let churchAFixture: Fixture;
@@ -205,16 +222,32 @@ async function buildChurch(
   });
 
   for (const [index, name] of CATEGORY_NAMES.entries()) {
-    await prisma.incomeCategory.create({
+    const incomeCategory = await prisma.incomeCategory.create({
       data: {
         id: `${church.id}-income-${name.toLowerCase().replace(/\s+/g, "-")}`,
         churchId: church.id,
         name,
-        bucketRatePercent: name === "Tithe" ? "10.00" : null,
         sortOrder: index,
       },
     });
+
+    // The rate is a dated row now, never a column. Dated from the epoch so it
+    // is in force for every service date these fixtures use.
+    if (name === "Tithe") {
+      await prisma.bucketRate.create({
+        data: {
+          churchId: church.id,
+          incomeCategoryId: incomeCategory.id,
+          ratePercent: "10.00",
+          effectiveFrom: new Date(0),
+        },
+      });
+    }
   }
+
+  /// The id of one of this church's seeded categories, by name.
+  const incomeCategoryId = (name: string) =>
+    `${church.id}-income-${name.toLowerCase().replace(/\s+/g, "-")}`;
 
   const draftOffering = await prisma.offering.create({
     data: {
@@ -230,7 +263,7 @@ async function buildChurch(
       id: `${church.id}-offering-category`,
       churchId: church.id,
       offeringId: draftOffering.id,
-      name: "Tithe",
+      incomeCategoryId: incomeCategoryId("Tithe"),
       isCash: true,
       sortOrder: 0,
     },
@@ -261,7 +294,7 @@ async function buildChurch(
     data: {
       churchId: church.id,
       offeringId: finalizedOffering.id,
-      name: "Tithe",
+      incomeCategoryId: incomeCategoryId("Tithe"),
       isCash: false,
       transferAmountKobo: 2_500_000,
       bucketRateSnapshot: "10.00",
@@ -279,6 +312,7 @@ async function buildChurch(
     draftCategoryId: draftCategory.id,
     serviceIdWithoutOffering: serviceWithoutOffering.id,
     titheCategoryId: `${church.id}-income-tithe`,
+    buildingFundCategoryId: `${church.id}-income-building-fund`,
   };
 }
 
@@ -457,7 +491,7 @@ withDatabase("church B changing church A's offering", () => {
         request(app)
           .post(`/api/offerings/${id}/categories`)
           .set(bearer(churchBFixture.treasurerToken))
-          .send({ name: "Building Fund", isCash: true }),
+          .send({ incomeCategoryId: churchBFixture.buildingFundCategoryId, isCash: true }),
     ],
     [
       "finalizing",
@@ -483,6 +517,9 @@ withDatabase("church B changing church A's offering", () => {
           .set(bearer(churchBFixture.treasurerToken))
           .send({
             reason: "A late transfer",
+            incomeCategoryId: churchBFixture.titheCategoryId,
+            receivedAs: "TRANSFER",
+
             deltaAmount: "5000",
             idempotencyKey: "9f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
           }),
@@ -656,7 +693,7 @@ withDatabase("a write that references another church's row", () => {
         data: {
           churchId: CHURCH_B.id,
           offeringId: churchAFixture.draftOfferingId,
-          name: "Tithe",
+          incomeCategoryId: churchBFixture.titheCategoryId,
         },
       }),
     ).rejects.toThrow();
@@ -868,23 +905,36 @@ withDatabase("church B editing church A's income category", () => {
     expect(after).toEqual(before);
     expect(after!.name).toBe("Tithe");
     expect(after!.active).toBe(true);
-    expect(after!.bucketRatePercent!.toString()).toBe("10");
     expect(after!.updatedById).toBeNull();
+
+    // And the rate, which lives in its own table now, is equally untouched.
+    const rates = await prisma.bucketRate.findMany({
+      where: { incomeCategoryId: churchAFixture.titheCategoryId },
+    });
+    expect(rates).toHaveLength(1);
+    expect(rates[0].ratePercent.toString()).toBe("10");
   });
 
-  it("still lets church B edit its own", async () => {
-    // The control again.
+  it("still lets church B set its own rate", async () => {
+    // The control again. A rate change appends a row; it never edits one.
     const response = await request(app)
-      .patch(`/api/income-categories/${churchBFixture.titheCategoryId}`)
+      .post(`/api/income-categories/${churchBFixture.titheCategoryId}/rates`)
       .set(bearer(churchBFixture.treasurerToken))
-      .send({ bucketRatePercent: "12.50" });
+      .send({ ratePercent: "12.50" });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(201);
     expect(response.body.data.bucketRatePercent).toBe("12.50");
 
-    await prisma.incomeCategory.update({
-      where: { id: churchBFixture.titheCategoryId },
-      data: { bucketRatePercent: "10.00" },
+    // The earlier rate is still there. That is the point of the table.
+    const rates = await prisma.bucketRate.findMany({
+      where: { incomeCategoryId: churchBFixture.titheCategoryId },
+      orderBy: { effectiveFrom: "asc" },
+    });
+    expect(rates).toHaveLength(2);
+    expect(rates[0].ratePercent.toString()).toBe("10");
+
+    await prisma.bucketRate.deleteMany({
+      where: { incomeCategoryId: churchBFixture.titheCategoryId, effectiveFrom: { gt: new Date(0) } },
     });
   });
 });
@@ -976,6 +1026,9 @@ withDatabase("the validator is not a distinguisher against real rows", () => {
         .set(bearer(churchBFixture.treasurerToken))
         .send({
           reason: "A late transfer",
+          incomeCategoryId: churchBFixture.titheCategoryId,
+          receivedAs: "TRANSFER",
+
           deltaAmount: "5000",
           idempotencyKey: "9f1b2c3d-4e5f-4a6b-0c7d-9e0f1a2b3c4d",
         });
@@ -1027,11 +1080,11 @@ withDatabase("the validator is not a distinguisher against real rows", () => {
     const own = await request(app)
       .post(`/api/offerings/${churchBFixture.finalizedOfferingId}/categories`)
       .set(bearer(churchBFixture.treasurerToken))
-      .send({ name: "Building Fund", isCash: true });
+      .send({ incomeCategoryId: churchBFixture.buildingFundCategoryId, isCash: true });
     const foreign = await request(app)
       .post(`/api/offerings/${churchAFixture.finalizedOfferingId}/categories`)
       .set(bearer(churchBFixture.treasurerToken))
-      .send({ name: "Building Fund", isCash: true });
+      .send({ incomeCategoryId: churchBFixture.buildingFundCategoryId, isCash: true });
 
     expect(own.status).toBe(409);
     expect(foreign.status).toBe(404);
@@ -1063,7 +1116,7 @@ withDatabase("every mounted :id endpoint, swept", () => {
         request(app)
           .post(`/api/offerings/${id}/categories`)
           .set(bearer(churchBFixture.treasurerToken))
-          .send({ name: "Swept Category", isCash: true }),
+          .send({ incomeCategoryId: churchBFixture.buildingFundCategoryId, isCash: true }),
       ownId: () => churchBFixture.draftOfferingId,
     },
     {
@@ -1093,6 +1146,9 @@ withDatabase("every mounted :id endpoint, swept", () => {
           .set(bearer(churchBFixture.treasurerToken))
           .send({
             reason: "Swept revision",
+            incomeCategoryId: churchBFixture.titheCategoryId,
+            receivedAs: "TRANSFER",
+
             deltaAmount: "100",
             idempotencyKey: "11111111-2222-4333-8444-555555555555",
           }),
@@ -1146,7 +1202,7 @@ withDatabase("every mounted :id endpoint, swept", () => {
     expect(await prisma.auditEvent.count({ where: { churchId: CHURCH_A.id } })).toBe(0);
     expect(
       await prisma.offeringCategory.count({
-        where: { churchId: CHURCH_A.id, name: "Swept Category" },
+        where: { churchId: CHURCH_A.id, incomeCategoryId: churchBFixture.titheCategoryId },
       }),
     ).toBe(0);
     expect(
@@ -1214,6 +1270,9 @@ withDatabase("the money, exactly", () => {
         .set(bearer(churchBFixture.treasurerToken))
         .send({
           reason: "A late transfer found in the bank statement",
+          incomeCategoryId: churchBFixture.titheCategoryId,
+          receivedAs: "TRANSFER",
+
           deltaAmount: "5000",
           idempotencyKey: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
         });
@@ -1229,7 +1288,7 @@ withDatabase("the money, exactly", () => {
     });
     expect(revisions).toHaveLength(1);
     expect(revisions[0].deltaAmountKobo).toBe(500_000);
-  }, SEVERAL_REQUESTS_TIMEOUT);
+  });
 
   it("refuses a key reused for a different figure rather than acknowledging it", async () => {
     const key = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
@@ -1237,7 +1296,13 @@ withDatabase("the money, exactly", () => {
       request(app)
         .post(`/api/offerings/${churchBFixture.finalizedOfferingId}/revisions`)
         .set(bearer(churchBFixture.treasurerToken))
-        .send({ reason: "A late transfer", deltaAmount, idempotencyKey: key });
+        .send({
+          reason: "A late transfer",
+          incomeCategoryId: churchBFixture.titheCategoryId,
+          receivedAs: "TRANSFER",
+          deltaAmount,
+          idempotencyKey: key,
+        });
 
     const first = await send("5000");
     expect(first.status).toBe(201);
@@ -1250,14 +1315,20 @@ withDatabase("the money, exactly", () => {
     });
     expect(revisions).toHaveLength(1);
     expect(revisions[0].deltaAmountKobo).toBe(500_000);
-  }, SEVERAL_REQUESTS_TIMEOUT);
+  });
 
   it("loses neither of two concurrent revisions, and chains their totals", async () => {
     const send = (key: string, deltaAmount: string) =>
       request(app)
         .post(`/api/offerings/${churchBFixture.finalizedOfferingId}/revisions`)
         .set(bearer(churchBFixture.treasurerToken))
-        .send({ reason: "Concurrent correction", deltaAmount, idempotencyKey: key });
+        .send({
+          reason: "Concurrent correction",
+          incomeCategoryId: churchBFixture.titheCategoryId,
+          receivedAs: "TRANSFER",
+          deltaAmount,
+          idempotencyKey: key,
+        });
 
     await Promise.all([
       send("cccccccc-1111-4222-8333-444444444444", "5000"),
@@ -1282,7 +1353,7 @@ withDatabase("the money, exactly", () => {
     expect(revisions[1].originalTotalKobo).toBe(revisions[0].revisedTotalKobo);
     expect(revisions[0].originalTotalKobo).toBe(2_500_000);
     expect(revisions[1].revisedTotalKobo).toBe(2_500_000 + 500_000 + 300_000);
-  }, SEVERAL_REQUESTS_TIMEOUT);
+  });
 
   it("keeps the original figure, the adjustment and the actor when an approved offering is revised", async () => {
     await prisma.offering.update({
@@ -1304,6 +1375,9 @@ withDatabase("the money, exactly", () => {
       .set(bearer(churchBFixture.treasurerToken))
       .send({
         reason: "A late transfer arrived after approval",
+        incomeCategoryId: churchBFixture.titheCategoryId,
+        receivedAs: "TRANSFER",
+
         deltaAmount: "5000",
         idempotencyKey: "eeeeeeee-1111-4222-8333-444444444444",
       });
@@ -1332,23 +1406,23 @@ withDatabase("the money, exactly", () => {
       where: { id: churchBFixture.finalizedOfferingId },
       data: { status: OfferingStatus.FINALIZED, approvedById: null, approvedAt: null },
     });
-  }, SEVERAL_REQUESTS_TIMEOUT);
+  });
 
   it("does not move a finalized offering's deduction when the rate changes today", async () => {
     /*
       CLAUDE.md, non-negotiable: "Compute historical results from historically
       correct inputs, not today's settings." The finalized offering's category
-      carries bucketRateSnapshot = 10.00; the live table is changed to 25.00
-      underneath it and the figures must not move.
+      carries bucketRateSnapshot = 10.00; a new rate of 25.00 is added today and
+      the figures must not move.
     */
     const before = await request(app)
       .get(`/api/offerings/${churchBFixture.finalizedOfferingId}`)
       .set(bearer(churchBFixture.treasurerToken));
 
     await request(app)
-      .patch(`/api/income-categories/${churchBFixture.titheCategoryId}`)
+      .post(`/api/income-categories/${churchBFixture.titheCategoryId}/rates`)
       .set(bearer(churchBFixture.treasurerToken))
-      .send({ bucketRatePercent: "25.00" });
+      .send({ ratePercent: "25.00" });
 
     const after = await request(app)
       .get(`/api/offerings/${churchBFixture.finalizedOfferingId}`)
@@ -1361,9 +1435,8 @@ withDatabase("the money, exactly", () => {
     // 10% of ₦25,000, not 25%.
     expect(after.body.data.totals.bucketTotalKobo).toBe(250_000);
 
-    await prisma.incomeCategory.update({
-      where: { id: churchBFixture.titheCategoryId },
-      data: { bucketRatePercent: "10.00" },
+    await prisma.bucketRate.deleteMany({
+      where: { incomeCategoryId: churchBFixture.titheCategoryId, effectiveFrom: { gt: new Date(0) } },
     });
   });
 
@@ -1390,7 +1463,7 @@ withDatabase("the money, exactly", () => {
       data: {
         churchId: CHURCH_B.id,
         offeringId: offering.id,
-        name: "Tithe",
+        incomeCategoryId: churchBFixture.titheCategoryId,
         isCash: true,
         sortOrder: 0,
       },
@@ -1435,7 +1508,7 @@ withDatabase("the money, exactly", () => {
       data: {
         churchId: CHURCH_B.id,
         offeringId: offering.id,
-        name: "Tithe",
+        incomeCategoryId: churchBFixture.titheCategoryId,
         isCash: false,
         transferAmountKobo: 1_000_000,
         sortOrder: 0,

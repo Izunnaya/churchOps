@@ -9,7 +9,7 @@
   `Jsonified` applies that one rule and nothing else.
 */
 
-import type { presentOffering } from "../../server/src/modules/offerings/offerings.service";
+import type { presentOffering } from "../../server/src/controllers/OfferingController";
 import type { DENOMINATIONS as SERVER_DENOMINATIONS } from "../../server/src/domain/offering";
 import type {
   OfferingStatus as ServerOfferingStatus,

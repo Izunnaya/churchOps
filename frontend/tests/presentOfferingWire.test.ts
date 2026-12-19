@@ -2,7 +2,7 @@
   What `presentOffering` actually puts on the wire.
 
   This calls the REAL function from
-  server/src/modules/offerings/offerings.service.ts. Nothing is mocked. It needs
+  server/src/controllers/OfferingController.ts. Nothing is mocked. It needs
   no database because a FINALIZED offering takes the `frozenRates` branch, which
   reads the rate off each category row instead of querying the rate table, so
   the figures below come out of the same code the endpoint will run when a
@@ -24,7 +24,7 @@ import {
 import {
   presentOffering,
   type OfferingWithRelations,
-} from "../../server/src/modules/offerings/offerings.service";
+} from "../../server/src/controllers/OfferingController";
 
 /*
   Invented figures, invented names. A cash category counted note by note and a
@@ -46,7 +46,9 @@ const financeFixture = {
   categories: [
     {
       id: "category-tithe",
-      name: "Tithe",
+      // The category is a reference now; the name comes off the related row.
+      incomeCategoryId: "cat-tithe",
+      incomeCategory: { id: "cat-tithe", name: "Tithe" },
       isCash: true,
       transferAmountKobo: null,
       bucketRateSnapshot: "10",
@@ -57,7 +59,8 @@ const financeFixture = {
     },
     {
       id: "category-online",
-      name: "Online Giving",
+      incomeCategoryId: "cat-online",
+      incomeCategory: { id: "cat-online", name: "Online Giving" },
       isCash: false,
       transferAmountKobo: 250_075,
       bucketRateSnapshot: null,
@@ -79,11 +82,18 @@ describe("the category row the treasurer screen receives", () => {
   it("carries a non-empty id taken from the saved row, in first position", async () => {
     const presented = await presentOffering(financeFixture, { showBucketRates: true });
 
+    /*
+      Two keys joined this list in slice T-0 and both are load-bearing:
+      `incomeCategoryId` is the reference that replaced string matching, and
+      `revisedAmountKobo` is the figure every rate and total is taken from now.
+    */
     expect(Object.keys(presented.categories[0]!)).toEqual([
       "id",
+      "incomeCategoryId",
       "name",
       "isCash",
       "amountKobo",
+      "revisedAmountKobo",
       "cashTotalKobo",
       "transferTotalKobo",
       "bucketRatePercent",
@@ -103,9 +113,11 @@ describe("the category row the treasurer screen receives", () => {
 
     expect(Object.keys(presented.categories[0]!)).toEqual([
       "id",
+      "incomeCategoryId",
       "name",
       "isCash",
       "amountKobo",
+      "revisedAmountKobo",
       "cashTotalKobo",
       "transferTotalKobo",
       "denominations",
@@ -168,6 +180,7 @@ describe("the claim that adding an id to the category row moved nothing on the w
     const inputs: CategoryInput[] = [
       {
         id: "category-tithe",
+        incomeCategoryId: "cat-tithe",
         name: "Tithe",
         isCash: true,
         transferAmountKobo: null,
@@ -177,7 +190,7 @@ describe("the claim that adding an id to the category row moved nothing on the w
         ],
       },
     ];
-    const totals = computeOfferingTotals(inputs, new Map([["tithe", "10"]]));
+    const totals = computeOfferingTotals(inputs, new Map([["cat-tithe", "10"]]));
 
     const { bucketRatePercent, bucketDeductionKobo, netAmountKobo, ...row } =
       totals.categories[0]!;
@@ -212,6 +225,7 @@ describe("the claim that adding an id to the category row moved nothing on the w
     */
     const provisional: CategoryInput[] = [
       {
+        incomeCategoryId: "cat-tithe",
         name: "Tithe",
         isCash: true,
         denominations: [
@@ -221,7 +235,7 @@ describe("the claim that adding an id to the category row moved nothing on the w
       },
     ];
 
-    const totals = computeOfferingTotals(provisional, new Map([["tithe", "10"]]));
+    const totals = computeOfferingTotals(provisional, new Map([["cat-tithe", "10"]]));
 
     expect(totals.categories[0]!.id).toBeUndefined();
     expect(totals.categories[0]!.amountKobo).toBe(335_000);

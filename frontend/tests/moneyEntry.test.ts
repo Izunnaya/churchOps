@@ -62,7 +62,7 @@ const SIGNED_AMOUNT = SIGNED_NAIRA_AMOUNT;
   note at the end of this file for what would make these checks behavioural.
 */
 const routerSource = readFileSync(
-  resolve(__dirname, "..", "..", "server", "src", "modules", "offerings", "offerings.router.ts"),
+  resolve(__dirname, "..", "..", "server", "src", "controllers", "OfferingController.ts"),
   "utf8",
 );
 
@@ -77,7 +77,7 @@ describe("the one shared NAIRA_AMOUNT is still the server's rule", () => {
     either side is edited.
   */
 
-  it("appears verbatim in offerings.router.ts", () => {
+  it("appears verbatim in OfferingController.ts", () => {
     expect(routerSource).toContain(NAIRA_AMOUNT.source);
   });
 

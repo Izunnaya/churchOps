@@ -216,10 +216,14 @@ describe("the seed runs, and this file can see what it would write", () => {
 
     expect(models).toEqual(
       new Set([
+        // One rate row per rated category, dated from the epoch. The rate is
+        // its own table now and is never edited in place (Build Spec section 3).
+        "bucketRate",
         "church",
         "department",
-        // The category list is also the bucket rate table, so without it an
-        // offering has nothing to be counted into and no rate to set aside at.
+        // The categories an offering is counted into. The rate hangs off them
+        // through bucketRate above, so without both there is nothing to count
+        // into and no rate to set aside at.
         "incomeCategory",
         "member",
         // An offering keys on a service and there is no services endpoint yet
@@ -346,16 +350,30 @@ describe("the one credential the seed handles", () => {
     expect(seed).toMatch(/throw new Error\(/);
   });
 
-  it("writes a hash, never the password, and never a hash that is in the file", async () => {
-    const hashes = renderedStrings().filter(({ field }) => field === "passwordHash");
-    expect(hashes.length).toBeGreaterThan(0);
+  it(
+    "writes a hash, never the password, and never a hash that is in the file",
+    async () => {
+      const hashes = renderedStrings().filter(({ field }) => field === "passwordHash");
+      expect(hashes.length).toBeGreaterThan(0);
 
-    for (const { value } of hashes) {
-      expect(value).not.toBe(FIXTURE_SEED_PASSWORD);
-      expect(seed).not.toContain(value);
-      expect(await bcrypt.compare(FIXTURE_SEED_PASSWORD, value)).toBe(true);
-    }
-  });
+      for (const { value } of hashes) {
+        expect(value).not.toBe(FIXTURE_SEED_PASSWORD);
+        expect(seed).not.toContain(value);
+        expect(await bcrypt.compare(FIXTURE_SEED_PASSWORD, value)).toBe(true);
+      }
+    },
+    // CPU-bound, not latency-bound, but the same reasoning as the hosted-
+    // database timeouts elsewhere: this is ten sequential bcrypt.compare
+    // calls at cost 12 (lib/auth.ts), each ~250-400ms per REVIEW-FINDINGS
+    // F-19's own measurement. That is 2.5-4s of pure hashing, right at the
+    // 5000ms default's edge, and vitest runs test files in parallel worker
+    // threads that compete for the same CPU. Verified: this file passes in
+    // 5.35s total when run alone; it times out only when other suites'
+    // bcrypt or database work contends for CPU at the same moment. Raised
+    // here, by name, on this one test — not globally, which would hide a
+    // genuine hang elsewhere behind this test's own cost.
+    15_000,
+  );
 
   it("takes the hashing cost from the application instead of stating it again", async () => {
     const costOf = (hash: string) => hash.split("$")[2];
