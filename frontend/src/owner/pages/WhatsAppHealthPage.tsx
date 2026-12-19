@@ -141,10 +141,11 @@ const WhatsAppHealthPage = () => {
 
   if (filterChurch) {
     const totals = churchHealthTotals(filterChurch);
-    /// O5a has no wide artboard of its own, so it stays at 880px rather
-    /// than stretching into width the canvas never gave it.
+    /// O5a is a single-record page, so it keeps its 880px block and the
+    /// canvas's slide-and-centre rule carries it across a wide monitor.
+    /// `W-O5-Filtered` was drawn for it on 18 December.
     return (
-      <div className="min-[1600px]:max-w-220">
+      <div className="owner-single-column">
         <h1 className="text-owner-ink owner-page-title">WhatsApp health</h1>
         <p className="mt-1.5 text-owner-ink-3 text-body">
           {filterChurch.whatsapp.number} · {periodLabel()}

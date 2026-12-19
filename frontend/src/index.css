@@ -485,6 +485,52 @@ html[data-owner-theme="dark"] {
   --ease-owner-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/*
+  Wide monitors, the owner screens. Transcribed from the canvas's "Wide
+  monitors" note, formula included — it gives the CSS itself and five
+  measured positions, and both are reproduced below rather than re-derived.
+
+  Unlayered on purpose. `@import "tailwindcss"` puts its utilities in a
+  layer, and unlayered rules beat layered ones whatever the specificity, so
+  this wins over the `md:px-16` on the same element. The arbitrary variant
+  that used to do the padding here (`min-[1600px]:px-20`) lost to `md:px-16`
+  and left every wide screen on 64px margins.
+*/
+@media (width >= 1600px) {
+  .owner-main {
+    padding-inline: 80px;
+  }
+}
+
+/*
+  A form or a single-record page — Add a church, Invite a church, WhatsApp
+  health for one church, Secretary login sent, and the note is explicit that
+  it covers "any new screen without a list or table".
+
+  The block keeps its 880px and never widens; what changes is where it sits.
+  Below 1312px the second term holds it against the left, so at 1280px it is
+  exactly where the desktop frame puts it. From 1312px the first term takes
+  over and it is centred in the space beside the sidebar. The two cross at
+  1312px with the same value, which is what stops it jumping sideways when
+  the window passes a breakpoint — a plain `@media … { margin: auto }` would
+  snap it across.
+
+  The percentage resolves against `main`'s content box, so the sidebar and
+  the page margins are already out of it.
+
+  Measured against the note's own table:
+    1280px window -> 304 to 1184   (same as desktop)
+    1440px window -> 400 to 1280
+    1600px window -> 480 to 1360
+    1680px window -> 520 to 1400
+    1920px window -> 640 to 1520
+*/
+.owner-main > div:has(> .owner-single-column) {
+  max-width: 880px;
+  margin-left: max(0px, min((100% - 880px) / 2, 100% - 912px));
+}
+
+
 @keyframes owner-fade {
   from {
     opacity: 0;
