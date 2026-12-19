@@ -84,6 +84,15 @@ export const env = {
     return required("JWT_SECRET");
   },
 
+  /// A platform operator token is signed and verified with this secret, never
+  /// `jwtSecret`. DEC-14/19: the two account types live in different tables
+  /// reached by different routes, and a different secret is what makes a
+  /// church-signed token fail verification here rather than needing a shape
+  /// check to catch it.
+  get ownerJwtSecret(): string {
+    return required("OWNER_JWT_SECRET");
+  },
+
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL ?? "15m",
   refreshTokenTtlDays: numberFromEnv("REFRESH_TOKEN_TTL_DAYS", 30),
 };

@@ -221,6 +221,7 @@ describe("the environment a test run gets", () => {
     expect(connecting).toEqual([
       "incomeCategoryDuplicateNames.test.ts",
       "offeringsChurchIsolation.test.ts",
+      "ownerAuth.test.ts",
     ]);
   });
 });

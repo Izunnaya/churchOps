@@ -120,6 +120,35 @@ model Church {
 }
 
 // ---------------------------------------------------------------------------
+// Platform operator
+// ---------------------------------------------------------------------------
+//
+// DEC-14/19 (CONVENTIONS section 6, decided 2026-12-15): a platform operator is
+// its own account, in its own table, with its own sign-in. It carries no
+// `churchId` and no relation to `Church` — on purpose, not an oversight. It
+// never passes through `scopeToChurch`, and a church `User` cannot become one
+// by any data change, because the two live in different tables reached by
+// different routes. DEC-15 limits what an operator endpoint may ever read
+// (platform metadata only, never member or financial data); this model is
+// authentication only and does not by itself grant any of that reading.
+
+enum PlatformOperatorStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// A platform operator, never a church user. See the section comment above.
+model PlatformOperator {
+  id           String                 @id @default(cuid())
+  email        String                 @unique
+  passwordHash String
+  status       PlatformOperatorStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
 // Identity and access
 // ---------------------------------------------------------------------------
 //

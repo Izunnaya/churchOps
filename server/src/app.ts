@@ -8,6 +8,7 @@ import { refusePreflightFromUnknownOrigin } from "./middleware/refusePreflightFr
 import { authRouter } from "./routes/AuthRoute";
 import { incomeCategoriesRouter } from "./routes/IncomeCategoryRoute";
 import { offeringsRouter } from "./routes/OfferingRoute";
+import { platformAuthRouter } from "./routes/PlatformAuthRoute";
 
 /*
   The Express application, with no server attached.
@@ -81,6 +82,14 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/offerings", offeringsRouter);
 app.use("/api/income-categories", incomeCategoriesRouter);
+
+/*
+  The platform operator surface. Mounted under its own prefix, never under
+  `/api/auth`, so it is reachable but never mistaken for the church-facing
+  surface above: a platform operator is a separate account in a separate
+  table (DEC-14/19), and none of the church routers' middleware runs here.
+*/
+app.use("/api/owner/auth", platformAuthRouter);
 
 /*
   Last, and in this order. notFoundHandler turns an unmatched route into the
