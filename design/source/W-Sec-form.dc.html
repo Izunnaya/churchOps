@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Secretary's onboarding form, wide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap">
+<style>
+:root{color-scheme:light dark;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38)}
+@media (prefers-color-scheme:dark){:root{--btn-h:#3451C7;--ok-bg:#10281A;--hover:#17191D;--lift:0 1px 2px rgba(0,0,0,.4);--field:#1A1C20;--field2:#26292F;--dlg-line:#30333A;--dlg-shadow:0 24px 60px rgba(0,0,0,.5);--btn:#3B5BDB;--bg:#111214;--raised:#1B1D21;--side:#0C0D0F;--fill:#1F2126;--line:#25272C;--line2:#3A3D44;--txt:#ECECEA;--txt2:#C9C9C5;--mut:#A3A39D;--faint:#8C8C86;--ac:#7C9CFF;--ac-h:#A5B8FF;--ac-bg:#161A2E;--on-ac:#FFFFFF;--ok:#4ADE80;--warn:#FBBF24;--warn-bg:#3A2A05;--warn-dot:#F59E0B;--bad:#F87171;--bad-bg:#3A1414;--bad-line:#5A2A27;--wa-bg:#0B141A;--wa-bubble:#202C33;--scrim:rgba(0,0,0,.62)}}
+body{margin:0}
+a{color:var(--ac);text-decoration:none}a:hover{color:var(--ac-h)}
+summary{list-style:none}summary::-webkit-details-marker{display:none}details[open] .chev{transform:rotate(180deg)}
+.ch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;font-size:14px;font-weight:600;white-space:nowrap;box-sizing:border-box}
+.on{color:var(--ok)}.neu{color:var(--mut)}.on,.neu{padding:0}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+.bt{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:8px;font:600 16px 'IBM Plex Sans',sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.p{background:var(--btn);color:#fff;border:1px solid var(--btn)}.s{background:transparent;color:var(--txt);border:1px solid var(--line2)}.d{background:transparent;color:var(--bad);border:1px solid var(--bad-line)}
+.ln{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 16px 'IBM Plex Sans',sans-serif;color:var(--ac);background:none;border:0;padding:0;cursor:pointer}
+.mut{color:var(--mut);font-size:14px;line-height:21px;margin:0}
+.lbl{font-size:14px;font-weight:500;color:var(--mut)}
+.h2{font-size:16px;font-weight:600;margin:0}
+.nav{display:flex;align-items:center;gap:12px;height:44px;padding:0 10px;border-radius:8px;font-size:16px;color:var(--txt2)}
+.act{background:var(--raised);color:var(--txt);font-weight:600;box-shadow:0 0 0 1px var(--line2)}
+.row{display:flex;align-items:center;gap:16px;padding:20px 0;border-bottom:1px solid var(--line);color:inherit}
+.av{width:36px;height:36px;border-radius:18px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex:none;color:var(--txt2)}
+.stat .v{font-size:32px;line-height:40px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:8px;letter-spacing:-.025em}
+.num{font-variant-numeric:tabular-nums}
+.in{box-sizing:border-box;width:100%;height:48px;border:1px solid var(--line2);border-radius:8px;padding:0 14px;font:400 16px 'IBM Plex Sans',sans-serif;color:var(--txt);background:var(--bg)}
+.in::placeholder{color:var(--faint)}.in:focus{outline:2px solid var(--ac);outline-offset:-1px;border-color:var(--ac)}
+.fl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}
+  .rq{font-style:normal;margin-left:3px;color:var(--bad)}.fl span+span{font-weight:400;color:var(--mut)}
+.pre{display:flex;align-items:center;height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:16px;color:var(--mut);background:var(--side);flex:none}
+.tx{background:var(--side);border-radius:10px;padding:16px;font-size:16px;line-height:23px;white-space:pre-line}
+.in{background:var(--field)}[role=dialog] .in,[role=dialog] .ta{background:var(--field2)}
+.ta{box-sizing:border-box;width:100%;min-height:200px;border:1px solid var(--line2);border-radius:8px;padding:12px 14px;font:400 16px/24px 'IBM Plex Sans',sans-serif;color:var(--txt);background:var(--field);resize:vertical}
+.ta:focus{outline:2px solid var(--ac);outline-offset:-1px;border-color:var(--ac)}
+.wa{border-radius:12px;padding:16px;background:var(--wa-bg)}.wa .b{background:var(--wa-bubble);border-radius:10px;padding:10px 12px 6px;max-width:320px;font-size:16px;line-height:24px;color:var(--txt)}.wa .t{font-size:12px;color:var(--faint);text-align:right;margin-top:2px}
+.up{display:flex;align-items:center;gap:14px;padding:14px;border:1px dashed var(--line2);border-radius:10px;background:var(--field)}
+
+/* Redesign layer: type, status, depth, identity */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.h2{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.h2 .cnt{color:var(--faint);margin-left:8px;letter-spacing:0}
+.stat>.lbl,div.lbl[style*="grid-template-columns"]{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.stat .v{font-weight:700;letter-spacing:-.025em}
+.num{font-family:var(--mono);letter-spacing:-.02em}
+.ch{font-size:14px;padding:0 10px 0 8px}
+.on,.neu{padding:0 10px 0 8px}.on{background:var(--ok-bg);color:var(--ok)}.neu{background:var(--fill);color:var(--txt2)}
+.bt{transition:background-color .15s,border-color .15s,box-shadow .15s,color .15s}
+.p{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(16,18,24,.22)}
+.p:hover{background:var(--btn-h);border-color:var(--btn-h);color:#fff}
+.s{background:var(--raised);box-shadow:var(--lift)}.s:hover{border-color:var(--faint);color:var(--txt)}
+.d{background:var(--raised)}.d:hover{background:var(--bad-bg);color:var(--bad)}
+.ln:hover{color:var(--ac-h)}
+.nav{transition:background-color .15s,color .15s}.nav:hover{background:var(--fill);color:var(--txt)}
+.act,.act:hover{background:var(--raised);color:var(--txt);box-shadow:0 0 0 1px var(--line2),var(--lift)}.act svg{color:var(--ac)}
+.av{box-shadow:inset 0 0 0 1px var(--line2);letter-spacing:.02em}
+a.row{transition:background-color .15s,box-shadow .15s}
+a.row:not([style*="margin:0 -16px"]):hover{background:var(--hover);box-shadow:-16px 0 0 var(--hover),16px 0 0 var(--hover);color:inherit}
+a.row[style*="margin:0 -16px"]:not([style*="background"]):hover{background:var(--hover);color:inherit}
+a.row[style*="background:var(--ac-bg)"]{box-shadow:inset 3px 0 0 var(--ac)}
+.rail{position:relative}
+.rail::before{content:"";position:absolute;left:var(--rx,-24px);top:20px;bottom:20px;width:3px;border-radius:2px;background:var(--rail,var(--warn-dot))}
+.fig{display:flex;flex-direction:column;align-items:flex-end;flex:none;min-width:64px}
+.fig b{font:600 20px/24px var(--mono);letter-spacing:-.02em;color:var(--txt)}
+.fig span{font-size:12px;line-height:16px;color:var(--mut)}
+.back{display:inline-flex;align-items:center;gap:2px}
+.bn[style*="var(--ac)"]::before{content:"";position:absolute;top:0;left:32%;right:32%;height:3px;border-radius:0 0 3px 3px;background:var(--ac)}
+.bn[style*="var(--ac)"]{font-weight:700}
+.in{transition:border-color .15s}.in:hover{border-color:var(--faint)}
+[role=dialog]{border-radius:16px!important}
+.steps{display:flex;gap:4px;width:240px;margin-top:14px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line2)}.steps i.ok{background:var(--ok)}.steps i.now{background:var(--warn-dot)}
+a:focus-visible,button:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:6px}
+
+/* Theme preview (Tweaks): forces one theme on this artboard */
+.th-light{color-scheme:light;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38)}
+.th-dark{color-scheme:dark;--btn-h:#1A36A0;--ok-bg:#E8F5EC;--hover:#F8F8F6;--mono:'IBM Plex Mono',ui-monospace,monospace;--lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);--field:#FFFFFF;--field2:#FFFFFF;--dlg-line:transparent;--dlg-shadow:0 24px 60px rgba(16,18,24,.18);--btn:#2547C9;--bg:#FFFFFF;--raised:#FFFFFF;--side:#F7F7F5;--fill:#F1F1EE;--line:#ECECE8;--line2:#D9D9D3;--txt:#1B1B19;--txt2:#43433F;--mut:#5E5E58;--faint:#767670;--ac:#2547C9;--ac-h:#1A36A0;--ac-bg:#F3F6FE;--on-ac:#FFFFFF;--ok:#15803D;--warn:#9A4A00;--warn-bg:#FFEFC9;--warn-dot:#D97706;--bad:#B91C1C;--bad-bg:#FDE7E4;--bad-line:#F0C4BE;--wa-bg:#EFEAE2;--wa-bubble:#FFFFFF;--scrim:rgba(16,18,24,.38);--btn-h:#3451C7;--ok-bg:#10281A;--hover:#17191D;--lift:0 1px 2px rgba(0,0,0,.4);--field:#1A1C20;--field2:#26292F;--dlg-line:#30333A;--dlg-shadow:0 24px 60px rgba(0,0,0,.5);--btn:#3B5BDB;--bg:#111214;--raised:#1B1D21;--side:#0C0D0F;--fill:#1F2126;--line:#25272C;--line2:#3A3D44;--txt:#ECECEA;--txt2:#C9C9C5;--mut:#A3A39D;--faint:#8C8C86;--ac:#7C9CFF;--ac-h:#A5B8FF;--ac-bg:#161A2E;--on-ac:#FFFFFF;--ok:#4ADE80;--warn:#FBBF24;--warn-bg:#3A2A05;--warn-dot:#F59E0B;--bad:#F87171;--bad-bg:#3A1414;--bad-line:#5A2A27;--wa-bg:#0B141A;--wa-bubble:#202C33;--scrim:rgba(0,0,0,.62)}
+
+/* Theme switch */
+.thm{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--fill)}
+.thm-o{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--mut);text-decoration:none}
+a.thm-o:hover{color:var(--txt);background:var(--hover)}
+.thm-o.on{background:var(--raised);color:var(--txt);box-shadow:var(--lift)}
+.thm-i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-12px;border-radius:10px;color:var(--mut);text-decoration:none}
+.thm-i:hover{color:var(--txt);background:var(--hover)}
+
+/* Motion: ease-out curves, short durations, press feedback (see the canvas note) */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1)}
+@keyframes dc-fade{from{opacity:0}}
+@keyframes dc-rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes dc-pop{from{opacity:0;transform:scale(.96)}}
+@keyframes dc-swap{from{opacity:0;transform:scale(.97);filter:blur(2px)}}
+@keyframes dc-sheet{from{transform:translateY(100%)}}
+@keyframes dc-fill{from{transform:scaleX(0)}}
+.bt,.thm-o,.thm-i{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,color .15s ease,transform .16s var(--ease-out)}
+.bt:active,.thm-i:active,a.thm-o:active{transform:scale(.97)}
+.nav,a.row,.bn,.in{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,color .15s ease}
+.steps i{transform-origin:left center;animation:dc-fill .45s var(--ease-out) both}
+.steps i:nth-child(2){animation-delay:.05s}.steps i:nth-child(3){animation-delay:.1s}.steps i:nth-child(4){animation-delay:.15s}.steps i:nth-child(5){animation-delay:.2s}
+.dc-swap{animation:dc-swap .2s var(--ease-out) both}
+
+main > div > *,.app > header + div > *{animation:dc-rise .24s var(--ease-out) both}
+main > div > :nth-child(2),.app > header + div > :nth-child(2){animation-delay:.03s}
+main > div > :nth-child(3),.app > header + div > :nth-child(3){animation-delay:.06s}
+main > div > :nth-child(4),.app > header + div > :nth-child(4){animation-delay:.09s}
+main > div > :nth-child(n+5),.app > header + div > :nth-child(n+5){animation-delay:.12s}
+
+@media (prefers-reduced-motion:reduce){
+main > div > *,.app > header + div > *,[role="dialog"],.dc-swap{animation-name:dc-fade}
+.steps i{animation:none}
+.bt:active,.thm-i:active,a.thm-o:active{transform:none}
+}
+
+/* Import flow (16 Dec): source tags, needs-you fields, disabled primary, channel switch */
+.tag{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 8px;border-radius:14px;font-size:12px;font-weight:600;background:var(--fill);color:var(--txt2);white-space:nowrap;flex:none}
+.need .in{border-color:var(--warn-dot)}
+.needmsg{display:flex;align-items:flex-start;gap:6px;margin:6px 0 0;font-size:14px;line-height:21px;color:var(--warn)}
+.okmsg{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:14px;line-height:21px;color:var(--mut)}
+.bt.p[disabled],.bt.p[disabled]:hover{background:var(--fill);border-color:var(--line2);color:var(--faint);box-shadow:none;cursor:not-allowed}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--fill)}
+.seg button{display:flex;align-items:center;gap:8px;height:44px;padding:0 18px;border:0;border-radius:7px;background:none;font:600 16px 'IBM Plex Sans',sans-serif;color:var(--mut);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--raised);color:var(--txt);box-shadow:var(--lift)}
+.kv{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px 24px;margin:0;font-size:16px;line-height:24px}
+.kv dt{color:var(--mut)}.kv dd{margin:0}
+.banner{display:flex;gap:12px;align-items:flex-start;padding:16px 20px;border-radius:12px}
+.banner.w{background:var(--warn-bg)}.banner.g{background:var(--ok-bg)}
+.wa .cta{max-width:320px;margin-top:2px;background:var(--wa-bubble);border-radius:10px;padding:10px 12px;text-align:center;font-size:16px;font-weight:600;color:var(--ac)}
+
+/* Secretary's form (16 Dec) */
+.num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:14px;background:var(--fill);font-size:14px;font-weight:600;color:var(--txt2);flex:none}
+.num.done{background:var(--ok-bg);color:var(--ok)}
+.drop{display:flex;align-items:center;gap:16px;padding:16px;border:1px dashed var(--line2);border-radius:12px}
+.svc{display:grid;gap:8px;align-items:center}
+.iconbt{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer}
+.part{display:flex;gap:12px;align-items:flex-start;padding:12px 0}
+.metabox{padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--side)}
+</style>
+</helmet>
+<div class="app {{themeClass}}" style="width:1920px;min-height:1850px;display:flex;flex-direction:column;background:var(--bg);font-family:'IBM Plex Sans',sans-serif;color:var(--txt)">
+<header style="display:flex;align-items:center;gap:10px;height:64px;padding:0 80px;background:var(--side);border-bottom:1px solid var(--line)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"></path><path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path></svg><span style="font-size:16px;font-weight:600">Church Operations</span><span style="flex:1"></span><div class="thm" role="group" aria-label="Theme"><span class="thm-o on" aria-current="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>Light</span><a class="thm-o" href="Dark-W-Sec-form.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"></path></svg>Dark</a></div></header>
+<main style="flex:1;padding:48px 80px 64px;box-sizing:border-box"><div style="max-width:1600px;margin:0 auto">
+<div style="margin-bottom:48px;max-width:880px"><p style="margin:0 0 8px;font-size:14px;font-weight:600;color:var(--mut)">Hello Chiamaka</p>
+<h1 style="margin:0;font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.025em">Set up Living Faith Chapel</h1>
+<p style="margin:10px 0 0;font-size:16px;line-height:24px;color:var(--txt2)">Church Operations invited you to set up your church. We check everything before it goes live.</p>
+<p class="mut" style="margin-top:6px">This link is for you only and works until Sat 26 Dec.</p></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:56px;align-items:start"><div style="min-width:0">
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}"><div style="padding:32px;border:1px solid var(--line);border-radius:12px;background:var(--raised)">
+<span style="width:48px;height:48px;border-radius:24px;background:var(--ok-bg);display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span>
+<h2 style="margin:20px 0 0;font-size:24px;line-height:32px;font-weight:700">Sent for review</h2>
+<p style="margin:8px 0 0;font-size:16px;line-height:24px;color:var(--txt2)">Thank you, {{secFirst}}. If anything needs changing, we'll send the form back to you with a note, and everything you filled in stays.</p>
+<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:8px"><div class="part"><span class="num">1</span><div><div style="font-size:16px;font-weight:600">We check it</div><p class="mut">Church Operations reviews your form. Nothing goes live before that.</p></div></div><div class="part"><span class="num">2</span><div><div style="font-size:16px;font-weight:600">You get your login</div><p class="mut">On WhatsApp from Church Operations, at the number you gave.</p></div></div></div></div></sc-if>
+<sc-if value="{{notSent}}" hint-placeholder-val="{{ true }}"><form onSubmit="{{noop}}">
+<section style="margin-bottom:56px"><div style="display:flex;gap:14px;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid var(--line)">
+<sc-if value="{{d1}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d1}}" hint-placeholder-val="{{ true }}"><span class="num">1</span></sc-if>
+<div style="min-width:0"><h2 style="margin:2px 0 0;font-size:20px;line-height:24px;font-weight:600">Your church</h2></div></div>
+<div style="display:flex;flex-direction:column;gap:20px;padding-top:24px"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div style="min-width:0"><label class="fl" for="sc1"><span>Church name<i class="rq" aria-hidden="true">*</i></span></label><input class="in" id="sc1" required type="text" value="{{name}}" onChange="{{on_name}}"></div><div style="min-width:0"><label class="fl" for="sc2"><span>Short name</span><span>Optional</span></label><input class="in" id="sc2" type="text" placeholder="e.g. Living Faith" value="{{short}}" onChange="{{on_short}}"><p class="mut" style="margin-top:6px">Used where space is tight, like WhatsApp lists.</p></div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div style="min-width:0"><label class="fl" for="sc3"><span>City and state<i class="rq" aria-hidden="true">*</i></span></label><input class="in" id="sc3" required type="text" placeholder="e.g. Owerri, Imo State" value="{{city}}" onChange="{{on_city}}"></div><div style="min-width:0"><div class="fl"><span>Logo</span><span>Optional</span></div><div class="drop"><span style="width:48px;height:48px;border-radius:10px;background:var(--fill);display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"></path><path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path></svg></span><div style="flex:1;min-width:0"><button type="button" class="ln" style="min-height:24px">Choose a file</button><p class="mut">PNG or JPG, square works best</p></div></div></div></div></div></section><section style="margin-bottom:56px"><div style="display:flex;gap:14px;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid var(--line)">
+<sc-if value="{{d2}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d2}}" hint-placeholder-val="{{ true }}"><span class="num">2</span></sc-if>
+<div style="min-width:0"><h2 style="margin:2px 0 0;font-size:20px;line-height:24px;font-weight:600">Sunday services</h2><p class="mut" style="margin-top:4px">Add each service your church holds on Sunday.</p></div></div>
+<div style="display:flex;flex-direction:column;gap:10px;padding-top:24px"><div class="svc" style="grid-template-columns:minmax(0,1fr) 160px 44px;font-size:14px;font-weight:600"><span>Service name<i class="rq" aria-hidden="true">*</i></span><span>Starts<i class="rq" aria-hidden="true">*</i></span><span></span></div><div class="svc" style="grid-template-columns:minmax(0,1fr) 160px 44px"><input class="in" required aria-label="Service 1 name" value="{{n1}}" onChange="{{on_n1}}"><input class="in" required type="time" aria-label="Service 1 start time" value="{{t1}}" onChange="{{on_t1}}"><span></span></div>
+<sc-if value="{{s2}}" hint-placeholder-val="{{ true }}"><div class="svc" style="grid-template-columns:minmax(0,1fr) 160px 44px"><input class="in" required aria-label="Service 2 name" value="{{n2}}" onChange="{{on_n2}}"><input class="in" required type="time" aria-label="Service 2 start time" value="{{t2}}" onChange="{{on_t2}}"><button type="button" class="iconbt" aria-label="Remove this service" onClick="{{rm2}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button></div></sc-if>
+<sc-if value="{{s3}}" hint-placeholder-val="{{ false }}"><div class="svc" style="grid-template-columns:minmax(0,1fr) 160px 44px"><input class="in" required aria-label="Service 3 name" value="{{n3}}" onChange="{{on_n3}}"><input class="in" required type="time" aria-label="Service 3 start time" value="{{t3}}" onChange="{{on_t3}}"><button type="button" class="iconbt" aria-label="Remove this service" onClick="{{rm3}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button></div></sc-if>
+<sc-if value="{{canAdd}}" hint-placeholder-val="{{ true }}"><button type="button" class="ln" style="align-self:flex-start" onClick="{{addSvc}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a service</button></sc-if></div></section><section style="margin-bottom:56px"><div style="display:flex;gap:14px;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid var(--line)">
+<sc-if value="{{d5}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d5}}" hint-placeholder-val="{{ true }}"><span class="num">3</span></sc-if>
+<div style="min-width:0"><h2 style="margin:2px 0 0;font-size:20px;line-height:24px;font-weight:600">Your details</h2><p class="mut" style="margin-top:4px">You'll be the church's Secretary on Church Operations.</p></div></div>
+<div style="display:flex;flex-direction:column;gap:20px;padding-top:24px"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><div style="min-width:0"><label class="fl" for="sc9"><span>Your full name<i class="rq" aria-hidden="true">*</i></span></label><input class="in" id="sc9" required type="text" value="{{secName}}" onChange="{{on_secName}}"></div><div style="min-width:0"><label class="fl" for="sc10"><span>Your WhatsApp number<i class="rq" aria-hidden="true">*</i></span></label><div style="display:flex;gap:8px"><span class="pre">NG +234</span><input class="in" id="sc10" required type="text" inputmode="tel" placeholder="803 000 0000" value="{{secPhone}}" onChange="{{on_secPhone}}"></div><p class="mut" style="margin-top:6px">Your login comes here once your church is approved.</p></div></div></div></section><section style="margin-bottom:0"><div style="display:flex;gap:14px;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid var(--line)">
+<sc-if value="{{d6}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d6}}" hint-placeholder-val="{{ true }}"><span class="num">4</span></sc-if>
+<div style="min-width:0"><h2 style="margin:2px 0 0;font-size:20px;line-height:24px;font-weight:600">AI help</h2></div></div>
+<label style="display:flex;gap:12px;align-items:flex-start;padding-top:24px;cursor:pointer"><input type="checkbox" style="width:20px;height:20px;margin:2px 0 0;accent-color:var(--ac);flex:none"><span><span style="display:block;font-size:16px;font-weight:600">Our church agrees to AI help</span><span class="mut" style="display:block;margin-top:2px">Drafts and suggestions only, never totals or approvals. You can change this later.</span></span></label></section>
+<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:56px;padding-top:24px;border-top:1px solid var(--line)"><sc-if value="{{cantSend}}" hint-placeholder-val="{{ true }}"><button type="button" class="bt p" disabled="disabled">Send for review</button></sc-if><sc-if value="{{canSend}}" hint-placeholder-val="{{ false }}"><button type="button" class="bt p" onClick="{{send}}">Send for review</button></sc-if><button type="button" class="ln" style="color:var(--mut)">Save and finish later</button><div style="flex:1"></div><p class="mut" role="status">{{leftText}}</p></div>
+</form></sc-if>
+</div>
+<aside style="position:sticky;top:48px;align-self:start;border-left:1px solid var(--line);padding-left:40px;min-width:0">
+<h2 class="h2" style="padding-bottom:12px;border-bottom:1px solid var(--line)">Your progress</h2>
+<sc-if value="{{notSent}}" hint-placeholder-val="{{ true }}"><div style="padding-top:8px"><div class="part"><sc-if value="{{d1}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d1}}" hint-placeholder-val="{{ true }}"><span class="num" aria-label="Not done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></span></sc-if><div style="font-size:16px;line-height:28px">Your church</div></div><div class="part"><sc-if value="{{d2}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d2}}" hint-placeholder-val="{{ true }}"><span class="num" aria-label="Not done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></span></sc-if><div style="font-size:16px;line-height:28px">Sunday services</div></div><div class="part"><sc-if value="{{d5}}" hint-placeholder-val="{{ false }}"><span class="num done" aria-label="Done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if><sc-if value="{{not_d5}}" hint-placeholder-val="{{ true }}"><span class="num" aria-label="Not done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></span></sc-if><div style="font-size:16px;line-height:28px">Your details</div></div></div>
+<p class="mut" role="status" style="margin-top:8px">{{leftText}}</p>
+<div style="margin-top:32px"><div style="padding:16px 20px;border-radius:12px;background:var(--side)"><div style="font-size:16px;font-weight:600">Have these ready</div><ul style="margin:8px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:var(--txt2)"><li>Your Sunday service times</li><li>Your church logo, if you have one</li></ul><p class="mut" style="margin-top:8px">Takes about 5 minutes.</p></div></div></sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:10px;align-items:center;padding-top:16px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg><span style="font-size:16px;font-weight:600">All 3 parts sent</span></div></sc-if>
+<h2 class="h2" style="margin-top:40px;padding-bottom:12px;border-bottom:1px solid var(--line)">After you send it</h2>
+<div style="padding-top:4px"><div class="part"><span class="num">1</span><div><div style="font-size:16px;font-weight:600">We check it</div><p class="mut">Church Operations reviews your form. Nothing goes live before that.</p></div></div><div class="part"><span class="num">2</span><div><div style="font-size:16px;font-weight:600">You get your login</div><p class="mut">On WhatsApp from Church Operations, at the number you gave.</p></div></div></div>
+</aside>
+</div></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Light","Dark","System"],"default":"Light"},"$preview":{"width":1920,"height":1850}}'>
+class Component extends DCLogic {
+  themeClass() {
+    const t = this.props.theme ?? 'Light';
+    return t === 'Dark' ? 'th-dark' : t === 'Light' ? 'th-light' : '';
+  }
+  constructor(p) {
+    super(p);
+    this.state = { name: 'Living Faith Chapel', short: '', city: '', n1: '1st Service', t1: '', n2: '2nd Service', t2: '', n3: '', t3: '', s2: true, s3: false,
+      phone: '', waName: '', metaName: '', metaEmail: '', metaPhone: '', metaOk: false, secName: 'Chiamaka Nwosu', secPhone: '', sent: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const v = (x) => !!(x && String(x).trim());
+    const set = (k) => (e) => this.setState({ [k]: e.target.value });
+    const d1 = v(s.name) && v(s.city);
+    const d2 = v(s.n1) && v(s.t1) && (!s.s2 || (v(s.n2) && v(s.t2))) && (!s.s3 || (v(s.n3) && v(s.t3)));
+    const waDiff = v(s.waName) && s.waName.trim() !== s.name.trim();
+    const d3 = v(s.phone) && v(s.waName);
+    const d4 = v(s.metaName) && v(s.metaEmail) && s.metaOk;
+    const d5 = v(s.secName) && v(s.secPhone);
+    const left = [d1, d2, d5].filter(x => !x).length;
+    const out = { themeClass: this.themeClass() };
+    for (const k of ['name','short','city','n1','t1','n2','t2','n3','t3','phone','waName','metaName','metaEmail','metaPhone','secName','secPhone']) { out[k] = s[k]; out['on_' + k] = set(k); }
+    Object.assign(out, {
+      s2: s.s2, s3: s.s3, canAdd: !(s.s2 && s.s3),
+      addSvc: () => this.setState(s.s2 ? { s3: true, n3: '3rd Service' } : { s2: true }),
+      rm2: () => this.setState(s.s3 ? { n2: s.n3, t2: s.t3, s3: false, n3: '', t3: '' } : { s2: false, n2: '', t2: '' }),
+      rm3: () => this.setState({ s3: false, n3: '', t3: '' }),
+      waDiff, waSame: !waDiff, waCls: waDiff ? 'need' : '',
+      useName: () => this.setState({ waName: this.state.name }),
+      metaOk: s.metaOk, metaNo: !s.metaOk, connect: () => this.setState({ metaOk: true }),
+      d1, d2, d3, d4, d5, not_d1: !d1, not_d2: !d2, not_d3: !d3, not_d4: !d4, not_d5: !d5, d6: false, not_d6: true,
+      canSend: left === 0, cantSend: left > 0,
+      leftText: left === 0 ? 'All done. You can send it.' : left === 1 ? '1 part left' : left + ' parts left',
+      sent: s.sent, notSent: !s.sent, send: () => this.setState({ sent: true }),
+      secFirst: (s.secName || '').trim().split(' ')[0] || 'there',
+      noop: (e) => e.preventDefault()
+    });
+    return out;
+  }
+}
+</script>
+</body>
+</html>
