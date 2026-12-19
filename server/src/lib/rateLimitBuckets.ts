@@ -29,7 +29,9 @@ import { AppError } from "./errors";
 
   Behind a reverse proxy `req.ip` is the proxy's address unless Express's
   `trust proxy` is set, which would make every caller share one budget. It is
-  not set here because nothing is deployed; set it with the real proxy.
+  set from TRUST_PROXY_HOPS in app.ts — a hop count, because trusting the whole
+  X-Forwarded-For header lets a caller mint a new address, and a new budget, on
+  every attempt. Unset means 0, which is correct for a server reached directly.
 */
 
 const WINDOW_MS = 15 * 60 * 1000;

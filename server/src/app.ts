@@ -45,6 +45,24 @@ export const app = express();
 */
 app.use(helmet());
 
+/*
+  Who `req.ip` is, which decides whose budget the login throttle spends.
+
+  Left off, Express reports the socket address. Behind a proxy that is the
+  proxy, so every caller in the world shares one budget and the first flood
+  locks everyone out. Set to a hop count, Express walks that many entries back
+  from the right of X-Forwarded-For and reports the one the proxy appended.
+
+  The hop count is `trust proxy`'s only safe form here. `true` believes the
+  whole header, so a caller who sends their own X-Forwarded-For gets a new
+  address — and a new allowance — on every attempt, which removes the throttle
+  rather than fixing it. TRUST_PROXY_HOPS defaults to 0, so a server reached
+  directly, and every local run, behaves as before.
+*/
+if (env.trustProxyHops > 0) {
+  app.set("trust proxy", env.trustProxyHops);
+}
+
 app.use(preventResponseCaching);
 app.use(refusePreflightFromUnknownOrigin);
 
