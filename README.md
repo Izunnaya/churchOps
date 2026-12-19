@@ -14,11 +14,12 @@ church using it, and is not the parent of the others.
 
 ## Where it stands
 
-The domain model and the design are finished. The server starts, connects to a
-PostgreSQL database, and now answers on three mounted routers: authentication,
-offerings and income categories. Both migrations have been applied and the seed
-creates two complete churches, so the schema is real rather than described. The
-Prisma schema covers every entity.
+The domain model is finished and the design is still moving. The server starts,
+connects to a PostgreSQL database, and now answers on four mounted routers:
+authentication, offerings, income categories and the platform operator's
+sign-in. Both migrations have been applied and the seed creates two complete
+churches, so the schema is real rather than described. The Prisma schema covers
+every entity.
 
 Mounting is what turned written code into the platform's live answer, so the
 refusals got the same attention as the features. A record in another church, a
@@ -37,77 +38,103 @@ income-category endpoint the server has written. One screen is built on top of
 them, Offering Entry — adding a category, counting it note by note, and
 finalizing — with every total coming from the server and none typed.
 
-**None of those hooks has ever reached a live endpoint.** The endpoints answer
-now, but nothing on the frontend has been run against them: the request and
-response types are still transcribed from the server's source rather than
-confirmed against traffic. The screen renders and builds; it has never shown a
-real figure, and nothing links to it yet, because the screen that lists
-offerings does not exist.
+**Signing in works; the offering hooks still have not met a live endpoint.**
+There is a sign-in screen, neutral by design — no crest, no church name, no
+church picker, because one account belongs to one church and the username
+resolves to it. Everything behind it is gated on the server's answer to `/me`
+rather than on a token being present, since a token is a fifteen-minute
+snapshot and the server re-reads the account on every request. Signing out
+clears the whole query cache, not just the session, so a second person signing
+in on the same device cannot be shown the first one's figures.
 
-**The offering money path is reachable and still does not match the
-specification.** Four coupled defects are known and recorded, and mounting the
-router published them rather than fixing them: the income category on an
-offering is free text matched to the rate table by lowercased string, so a
-"Tithes" typed where the table says "Tithe" silently attracts no set-aside;
-there is no rate history, so finalizing a draft after a rate change sets money
-aside at today's rate against a week that had another one; a revision carries
-no category and no cash-or-transfer marker; and the set-aside and usable-income
-figures ignore revision deltas entirely. They are one piece of work and they
-wait on two open domain questions, so **the figures this path produces are not
-yet trustworthy for a real church.** Nothing in the interface claims otherwise,
-and nobody should deploy it believing otherwise.
+The offering and income-category hooks are a different matter: their request
+and response types are still transcribed from the server's source rather than
+confirmed against traffic, and the Offering Entry screen has never shown a real
+figure. The screen that lists offerings does not exist, so nothing links to it
+yet.
+
+**The offering money path now matches the specification.** Four coupled
+defects stood here until 17 December 2026 and all four are fixed, in one piece
+of work, because they were one defect wearing four faces.
+
+An offering's category is a reference to the church's own list, not text typed
+on the day: a Treasurer writing "Tithes" where the table says "Tithe" used to
+attract no set-aside at all, with nothing on screen showing the 10% had been
+skipped. Bucket rates are dated rows that are appended and never edited, so
+setting a new quarter's rate on Tuesday no longer rewrites what Sunday's
+uncounted draft is set aside at — finalize resolves the rate in force on the
+service's date and freezes it. A correction carries the category it belongs to
+and whether it arrived as cash or a transfer, so the cash figure reconciled
+against the bank deposit self-corrects. And set-aside and usable income are
+computed from the revised figure, so a late ₦5,000 is rated like every other
+naira instead of moving the total and attracting nothing.
+
+What has not changed is the design's own worked example: ₦134,000 counted,
+₦11,820 set aside, ₦122,180 usable. `server/src/domain/offering.check.ts`
+asserts that and the four reproductions, and runs on its own.
 
 On the server, `npx tsc --noEmit` reports no errors in the application code. The
 account models carry a church, signing in reads it from the account row and
 signs it into the session token, and everything downstream — the scoping
 middleware and every scoped query — now runs on every request. `npm run dev`
-answers `/health` without a database and the three routers with one.
+answers `/health` without a database and the four routers with one.
 
-**Signing in is live, and nothing throttles it.** There is no per-address or
-per-IP limit on sign-in, on verification codes or on password reset, so an open
-sign-in endpoint can be guessed at as fast as the network allows. A limiter is
-its own piece of work and is not in yet; until it is, this should not face the
-internet. Verification codes are at least capped at five attempts per code.
+**Sign-in is throttled now; the rest of the auth surface is not.** Two keyed
+buckets over a fifteen-minute sliding window stand in front of
+`POST /api/auth/login` and turn a failure away before any bcrypt work happens:
+twenty attempts per address, eight per username. The platform operator's
+sign-in carries the same limiter, keyed on email. **Verification codes and
+password reset still have no per-address limit**, so those two can be guessed
+at as fast as the network allows; codes are capped only at five attempts each.
+That is what now keeps this off the internet.
 
 | Built                                                                      | Not yet built                                                               |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| The domain model: entities, computations, state machines, validation rules  | **An offering money path that matches the specification** — reachable now, and four known defects stand |
-| The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry, and the sign-in the protected ones wait on |
-| A PostgreSQL database, both migrations, and a seed that creates two complete churches | A database the suites can reach: the database-backed tests need one `server/.env.test` may empty |
-| A server test harness: vitest, supertest, and the app split from the listener | Proof at run time that the isolation holds — the two-church suites are written and have not run |
+| The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
+| The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
+| A PostgreSQL database, both migrations, a seed that creates two complete churches, and a green server run: 12 files, 333 tests | A seed-created platform operator: the table and the sign-in exist, and no account is written |
+| A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
-| Church scoping on every query, and one middleware that resolves the church, the account's status and its roles from the database on every request | A throttle in front of sign-in, verification codes and password reset        |
+| Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
 | The church column on the account models, and sign-in reading that church from the account and refusing a church that is not active | Any way to retire an account, which is disabling it rather than deleting it |
-| The design: 88 screens across five roles, mobile and desktop               | Approval and revision screens: the endpoints answer and nothing calls them  |
-| A fixed visual language: palette, type scale, status chips, touch metrics   | A path for a church where one person holds both offices, now that no account may approve its own count |
-| Prisma schema, 26 models and 15 enums, covering every entity               | A backend for the platform owner screens, and any way for an owner to sign in |
-| A frontend skeleton: Vite, React, the theme tokens, a PWA shell, the routing | Any proof that a hook and its endpoint agree at run time        |
+| The design: every role's journey, mobile and desktop, on one canvas               | Approval and revision screens: the endpoints answer and nothing calls them  |
+| A fixed visual language: palette, type scale, status chips, touch metrics   | The single-account church path: "No approval needed" and the `RECORDED` status it ends in are decided and unbuilt |
+| Prisma schema, 26 models and 15 enums, covering every entity               | A backend for the platform owner screens: an operator can sign in, and nothing behind the screens answers |
+| A frontend skeleton: Vite, React, the theme tokens, a PWA shell, the routing | The move from roles to positions: the docs now specify a permission per church, and the schema still carries `Role` and `UserRole` |
 | The Offering Entry screen: categories, note-by-note counting, server-owned totals, finalize | Offering History, the screen that lists offerings and links into entry |
-| Typed offering and income-category hooks, and one module that owns the transport | Auth hooks — eight endpoints written on the server, called by nothing  |
+| Typed offering and income-category hooks, one module that owns the transport, and a sign-in screen gated on the server's own answer | Any proof that the offering hooks and their endpoints agree at run time |
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
-| An Express server with helmet, an origin allow-list, uncacheable responses and three mounted routers | Deployment, and the hosting decision it waits on                            |
-| The seven platform owner screens, down to the wide-monitor layout — on invented sample data in the browser | Anything behind those screens: they read and write a local store, not a server |
+| An Express server with helmet, an origin allow-list, uncacheable responses and four mounted routers | Deployment, and the hosting decision it waits on                            |
+| The platform owner screens, down to the wide-monitor layout — on invented sample data in the browser | Anything behind those screens: they read and write a local store, not a server |
 
-**The platform owner screens run on sample data only.** The seven owner
-screens — the church list, adding a church, connecting its WhatsApp, the
-church detail, WhatsApp health, the Secretary login and notifications — are
-built and navigable, including the panel layout wide monitors get. Every
-figure, name and number in them is invented and lives in the browser, and
-there is no owner account, no owner sign-in and no endpoint behind any of it.
-They demonstrate the journey; they do not administer anything.
+**The platform owner screens run on sample data only.** The owner screens —
+the church list, adding a church, connecting its WhatsApp, the church detail,
+WhatsApp health, the Secretary login and notifications — are built and
+navigable, including the panel layout wide monitors get. Every figure, name and
+number in them is invented and lives in the browser.
+
+A platform operator can now sign in, and that is the only part of the journey
+with a server behind it. `PlatformOperator` is its own table carrying no church
+at all; its token is signed with its own secret, so a church session cannot
+verify as an operator and an operator cannot pass a church route — the refusal
+happens at the signature check, before any claim is read. `/api/owner/auth`
+answers sign-in and `me`, and nothing else. No operator account is seeded, and
+no owner screen reads one figure from the server. They demonstrate the journey;
+they do not administer anything.
 
 The written routes predate the move to multiple churches, so scoping every
 query and making every refusal identical came before mounting them rather than
 after — retro-fitting that to endpoints already in use is how a leak ships.
-What is still outstanding is the proof: the two-church suites are written and
-need a database they are allowed to empty before they can run.
+The proof is no longer outstanding for the routes that have it. The two-church
+suites run against a real database now, and they cover the offering routes and
+the operator's sign-in; every router written after them will need its own.
 
 ## Running it locally
 
 Needs Node 22 or later. The server answers a health check without a database,
-and the authentication, offering and income-category routers with one. The
-frontend runs and builds, and shows a theme-check page at `/`.
+and the authentication, offering, income-category and owner sign-in routers
+with one. The frontend runs and builds, and shows a theme-check page at `/`.
 
 ```sh
 cd server
@@ -119,7 +146,7 @@ curl localhost:4000/health   # {"status":"ok"}
 | Command (in `server/`) | What it does                                       |
 | ---------------------- | -------------------------------------------------- |
 | `npm run dev`          | nodemon + ts-node against `src/index.ts`            |
-| `npm test`             | vitest + supertest against the app, no port bound   |
+| `npm test`             | vitest + supertest against the app, against a test database |
 | `npm run db:migrate`   | `prisma migrate dev`                                |
 | `npm run db:seed`      | Loads the two fictional churches                    |
 | `npx prisma generate`  | Regenerates the client into `src/generated/prisma`  |
@@ -130,18 +157,30 @@ exits if it cannot, because a server that accepts requests and then fails every
 query is harder to diagnose than one that never came up. Copy `.env.example` to
 `.env` and fill it in. `PORT` defaults to 4000. `JWT_SECRET` is read lazily and
 matters only once tokens are signed, but it has no default — a shared fallback
-signing secret is worse than a refusal to sign. `CORS_ORIGIN` is the browser
+signing secret is worse than a refusal to sign. `OWNER_JWT_SECRET` is the
+same, and must not be set to the same value: a platform operator's token is
+refused on a church route, and a church token on an operator route, at the
+signature check, and that only holds while the two secrets differ. `CORS_ORIGIN` is the browser
 origin allowed to call the server, comma-separated for more than one; left
 empty it falls back to the Vite dev server at `http://localhost:5173`, so local
 work needs nothing set.
 
-`npm test` needs no database today — the suites exercise the app through
-supertest and `/health` deliberately runs no query — but it does need
-`server/.env.test` to exist. A test run loads that file and never `.env`, and
-throws on startup if it is missing, because the fallback is what would let the
-first database-backed suite empty the development database without saying so.
-Copy `.env.test.example` to `.env.test` and point `DATABASE_URL` at a database
-the suite is allowed to truncate.
+`npm test` needs a database now. Some suites still go through supertest alone
+and `/health` deliberately runs no query, but the isolation, seed and
+owner-auth suites all read and write. A run loads `server/.env.test` and never
+`.env`, and throws on startup if it is missing, because the fallback is what
+would let a database-backed suite empty the development database without saying
+so. Copy `.env.test.example` to `.env.test` and point `DATABASE_URL` at a
+database the suite is allowed to truncate; the fixtures refuse to be written
+unless the connected database is named as a test database.
+
+A full run reports **12 files, 333 tests, all passing**, and takes between
+five and six minutes, because the database is hosted and every authenticated
+request makes at least two round trips to it. Two of the suites set their own
+30-second per-test budget for that reason, stated at the top of each file:
+vitest's 5-second default is shorter than a case that issues five or six
+requests while working perfectly, and which cases overran moved between runs as
+the link's latency changed.
 
 ```sh
 cd frontend
@@ -169,11 +208,11 @@ Most suites run in Node. A test that needs a browser opts in with
 `// @vitest-environment jsdom` as a docblock on its first line, so only the
 files that render pay for a DOM.
 
-`npm test` on its own reports **7 files, 262 tests**: the live-server test is
-skipped, because a machine with nothing listening would otherwise report an
-absence as a failure. Copy `frontend/.env.example` to `.env`, set
-`VITE_API_BASE_URL` to the server's address and start the server, and the run
-becomes **8 files, 274 tests**:
+`npm test` on its own reports **9 files, 286 tests, all passing**: the
+live-server test is excluded, because a machine with nothing listening would
+otherwise report an absence as a failure. Copy `frontend/.env.example` to
+`.env`, set `VITE_API_BASE_URL` to the server's address and start the server,
+and the run becomes **10 files, 299 tests**, also all passing:
 
 ```sh
 VITE_API_BASE_URL=http://localhost:4000 npm test
@@ -199,8 +238,8 @@ while counting. In `server/`, `npx tsc --noEmit` reports no errors.
 │       ├── app.ts           Headers, origins, caching, the routers, the error envelope
 │       ├── domain/          Offering rules and their checks
 │       ├── lib/             Env, the Prisma client, money, errors, HTTP and auth helpers
-│       ├── middleware/      authenticate, scopeToChurch, authorize, validate, headers, errors
-│       └── modules/         Route files for auth, offerings and income categories
+│       ├── middleware/      authenticate, scopeToChurch, authorize, validate, headers, errors, the sign-in throttles
+│       └── modules/         Route files for auth, offerings, income categories and the operator's sign-in
 ├── frontend/            The React PWA: skeleton, theme, typed hooks, one screen
 │   ├── src/
 │   │   ├── api/             One file per resource, exporting its hooks
@@ -211,9 +250,15 @@ while counting. In `server/`, `npx tsc --noEmit` reports no errors.
 │   │   ├── lib/             The transport, Naira formatting, class merging
 │   │   └── types.ts         The shapes the server returns and accepts
 │   └── tests/               Naira formatting, the transport, the wire shape, the entry screen under a DOM, two contracts
-├── design/              Design frames, and the consolidated design spec
+├── design/              The frames, the tokens, and the canvas they came from
+│   ├── README.md            Start here: what the frames are and how to read them
+│   ├── index.html           Click through the frames in a browser
+│   ├── screens/owner/       Static frames for the platform owner screens
+│   ├── source/              The canvas files the frames were exported from, and its notes
+│   ├── tokens.css           Colours, shadows and motion
 │   └── DESIGN-SPEC.md       Tokens, states, component inventory, screen list
 └── docs/
+    ├── README.md            Which document wins, and what each one is for
     ├── domain.md            What the entities are and the rules on money
     └── architecture.md      How it is put together, and why Postgres
 ```
@@ -224,24 +269,61 @@ while counting. In `server/`, `npx tsc --noEmit` reports no errors.
 | -------------------------------------------------- | ------------------------------------------------------------------------- |
 | [docs/domain.md](docs/domain.md)                   | The Sunday being digitized, the entities, and every rule on money         |
 | [docs/architecture.md](docs/architecture.md)       | How the packages fit, where authority lives, why PostgreSQL over MongoDB  |
-| [design/DESIGN-SPEC.md](design/DESIGN-SPEC.md)     | Palette, type scale, status chips, metrics, and all 88 screens            |
+| [design/README.md](design/README.md)               | The frames, the sizes, the type scale, the tokens, and how to read them    |
+| [docs/OWNER-SCREENS-IMPLEMENTATION-PLAN.md](docs/OWNER-SCREENS-IMPLEMENTATION-PLAN.md) | The ordered plan for building the platform owner screens from the frames |
 
-The designer brief, the build spec, the project brief, the project handbook, the
-coding conventions, the build plan and the conflict resolutions all live outside
-this repository, because they quote the church's own figures and internal
-decisions. Where those documents disagree the designer brief wins, then the build
-spec, then the project brief, then the handbook.
+The blueprint, the build spec, the designer brief, the project brief, the
+project handbook, the coding conventions, the build plan and the conflict
+resolutions all live outside this repository, because they quote the church's
+own figures and internal decisions. Where those documents disagree the
+blueprint wins, then the build spec, then the designer brief, then the rest —
+an order set on 17 December 2026, replacing the one that put the designer brief
+first.
 
-Design and domain decisions are tracked in that brief as a numbered register,
-`DEC-01` to `DEC-12`. Two have since been settled: one account belongs to
-exactly one church, and a revision to an approved offering returns it for
-approval again — the second on an interim basis, pending the alternative the
-brief still asks for. The other ten are open, and each blocks named work, which
-is why some things here are specified in detail and deliberately not built. An older `Q`-numbered register in the conventions document is kept as
+Design and domain decisions are tracked as a numbered register that started at
+`DEC-01` to `DEC-12` and has since grown past it. Several are settled: one
+account belongs to exactly one church; the sign-in page names no church; nobody
+approves their own submission, in any church, even if the church asks for it;
+and each church chooses its own structure of positions, permissions and
+approvals at onboarding, with Foursquare TBC's locked. A revision to an approved
+offering returns it for approval again, on an interim basis, pending the
+alternative the brief still asks for. The rest are open, and each blocks named
+work, which is why some things here are specified in detail and deliberately
+not built. An older `Q`-numbered register in the conventions document is kept as
 history where the two overlap.
 
-Four of the five design frame files were truncated in transfer at 256 KiB, and
-`design/DESIGN-SPEC.md` records which file recovers each missing section.
+## Design
+
+The frames live in `design/`. Start with `design/README.md`, then open
+`design/index.html` in a browser to click through them. `design/tokens.css`
+carries the colours, shadows and motion, and `design/source/` holds the canvas
+files the frames were exported from, along with the canvas's own notes.
+
+**The frames are mockups.** Take values from them and build real components;
+do not lift their markup. Each one shows its screen in a default state, and the
+dialogs that change after a press — sending a test message, editing a church's
+details — keep their other states in `design/source/`.
+
+`design/screens/owner/` holds **78 frames for 16 screens**: each at 390px and
+1280px, seven of them also at 1920px, every one in light and dark. The index
+references all 78, and a frame it does not reference is not a live screen.
+
+Six further screens sit in `design/screens/owner/parked/`. They were drawn for
+each church sending from its own WhatsApp number — connecting it, the Meta
+admin, the reminders, the card, a rename waiting on Meta — and every church now
+sends from one shared number, so nothing reaches them. They are kept rather
+than deleted, because the design keeps them, and they are a version behind the
+live frames. Nothing should be built from them.
+
+Three older decks under `design/screens/` cover the church-facing journeys
+instead, and four of the five were truncated in transfer at 256 KiB, so a deck
+that stops mid-frame is missing content rather than showing all there is.
+
+`design/source/` holds the canvas files those frames were exported from, with
+each screen's interactive states. They load `design/source/support.js`, which
+pulls React and Babel from a CDN as it starts, so serve `design/` over http and
+have a network connection rather than opening them off disk. `design/_blob/`
+carries the images they reference by hash.
 
 ## Deployment
 
@@ -249,10 +331,11 @@ Not deployed. The hosting decision has not been made, and it is the last task in
 the build plan rather than an early one.
 
 **It must not face the internet in this state**, and the reason is no longer that
-there is nothing to reach. Three routers answer: signing in is live and nothing
-throttles it, and the offering money path is reachable while four known defects
-in it stand. Both are set out above. Whatever hosting is chosen, a throttle in
-front of sign-in and a conforming money path come before anything is exposed.
+there is nothing to reach. Four routers answer. Sign-in is throttled now;
+verification codes and password reset are not, and that is set out above.
+Whatever hosting is chosen, a throttle across the rest of the auth surface
+comes before anything is exposed — and `trust proxy` has to be set for the
+throttle to see real callers rather than one proxy.
 
 ## Stack
 
@@ -301,8 +384,10 @@ Tracked here rather than quietly:
 - Cross-church *reads* are still controller discipline, not a database
   guarantee. A query that forgets its church filter compiles and returns another
   church's rows. Child-against-parent divergence is now enforced in the schema,
-  but nothing stops an unscoped `findMany`. The two-church test suite is what
-  turns the convention into a guarantee, and it is not written yet.
+  but nothing stops an unscoped `findMany`. The two-church suites that turn the
+  convention into a guarantee are written and run against a real database; they
+  cover the offering routes and the operator's sign-in, and every router written
+  after them needs its own.
 - An account that is named on a record cannot be deleted; it is disabled
   instead. A composite foreign key cannot also set itself to null on delete —
   Postgres would null the church column too, and that column is required — so
@@ -321,32 +406,49 @@ Tracked here rather than quietly:
   exchange there is no cookie, so there is no CSRF surface to defend. The client
   holds the token in memory only, never in `localStorage`, and the whole scheme
   sits in one file, so the decision can be reversed without touching a hook.
-- Nothing on the frontend has been run against a working endpoint. The hooks
-  for offerings and income categories are typed from the server's source and
-  structured against its routers; the routers answer now, but no hook has been
-  pointed at one, so not one of them has ever had a reply. What is proven is the
-  failure path: the transport is tested against the live process, and an error
-  page that is not the server's own envelope arrives as a sentence rather than
-  as a crash.
-- The offering money path is live and still does not conform to the
-  specification. Four coupled defects stand — a free-text category matched to
-  the rate table by lowercased string, no rate history behind a finalize, a
-  revision with no category and no cash-or-transfer marker, and a set-aside
-  that ignores revision deltas. Mounting the router made them reachable
-  instead of theoretical; they are one piece of work, they wait on two open
-  domain questions, and until they are settled **no figure this path reports
-  should be relied on.**
-- No sign-in screen and no auth hooks. Eight auth endpoints are written on the
-  server and nothing calls them, so there is no way into the app yet and no
-  protected route to come back to.
-- Nothing is rate-limited — not sign-in, not verification codes, not password
-  reset — and **sign-in is now reachable**, which is the combination that
-  matters: an open endpoint with no throttle can be guessed at as fast as the
-  network allows. Verification codes are at least capped at five attempts per
-  code, and every failure there answers with one sentence so the endpoint
-  cannot be used to discover who holds an account. Per-address and per-IP
-  limits need a library this project has not agreed to add yet, and this should
-  not face the internet until they are in.
+- The offering hooks have still not been run against a working endpoint. The
+  auth hooks have — signing in and `/me` are what the gate is built on — but the
+  hooks for offerings and income categories are typed from the server's source
+  and structured against its routers without ever having been pointed at one,
+  so not one of them has had a reply. What is proven either way is the failure
+  path: the transport is tested against the live process, and an error page
+  that is not the server's own envelope arrives as a sentence rather than as a
+  crash.
+- The bucket rates have endpoints and no screen. `POST /api/income-categories/:id/rates`
+  appends a rate and the list returns the one in force today, but nothing renders
+  the history, so a Treasurer cannot yet see that a rate changed in March or
+  what the rate was before it. The figures are right; the explanation of them is
+  not built.
+- Nothing survives a reload. The access token is held in a module variable and
+  never in `localStorage`, so closing a tab leaves no token to replay — which is
+  the point — but it also means a refresh returns the person to sign-in. The
+  refresh token is in the sign-in response and nothing spends it yet.
+- Sign-in is rate-limited and the rest of the auth surface is not. Both
+  sign-ins, the church one and the operator's, turn a failure away before
+  bcrypt runs, at twenty attempts per address and eight per account over a
+  fifteen-minute window — written here rather than pulled from a library the
+  project has not agreed to add. **Verification codes and password reset still
+  have no per-address limit.** Codes are capped at five attempts each, and every
+  failure there answers with one sentence, so the endpoint cannot be used to
+  discover who holds an account. Two things about the limiter are worth knowing
+  before it is trusted: the buckets are plain maps in one process, capped at ten
+  thousand keys, so a second instance would start its own count; and Express's
+  `trust proxy` is deliberately unset, so behind a reverse proxy every caller
+  would share one address budget until it is set.
+
+- No platform operator account exists. The table, the sign-in, the separate
+  token, the throttle and the middleware are all in, and `prisma/seed.ts` writes
+  no operator, so one has to be inserted by hand before the owner sign-in can be
+  used at all. That is deliberate for now — an account that administers every
+  church should not be created by a seed script — but it means the owner
+  journey cannot be demonstrated end to end.
+
+- `frontend/tests/liveTransport.test.ts` only runs when `VITE_API_BASE_URL`
+  is set and a server is up, so a default `npm test` says nothing about it. It
+  spent the time between the routers being mounted and 17 Dec asserting that the
+  offering router was *not* mounted, and nobody saw it, because nobody had run
+  it. It is correct now and it is still the one suite whose silence means
+  "not run" rather than "passed".
 - A Church Secretary can work out the bucket rate for a category even though the
   rate is not sent to her. She sees each category's amount and the offering's
   total set-aside, and the rate is one division: on the project's own worked
