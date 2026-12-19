@@ -186,7 +186,18 @@ const OwnerLayout = () => {
           rules out.
         */}
         <main className="owner-main w-full flex-1 px-4 py-8 md:px-16 md:pt-12 md:pb-16 min-[1600px]:px-20">
-          <div className="max-w-220 min-[1600px]:max-w-[1600px]">
+          {/*
+            912px, which is what the frame leaves for content and not a round
+            number chosen here: the desktop artboard is 1280px wide, the sidebar
+            takes 240px and this main element's own padding takes 64px on each
+            side. 1280 - 240 - 128 = 912. It was capped at 880px, which made
+            every desktop screen 32px narrower than the design.
+
+            Past 1600px the wide artboards take over and the cap lifts, because
+            that is where the canvas puts a panel beside the content rather than
+            under it.
+          */}
+          <div className="max-w-228 min-[1600px]:max-w-[1600px]">
             <Outlet />
           </div>
         </main>

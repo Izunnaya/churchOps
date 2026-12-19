@@ -79,10 +79,30 @@ Foursquare TBC has a real crest, already in the repo at
 
 ---
 
-# Phase 0 — Foundations
+# Phase 0 — Foundations — DONE 20 Dec 2026
 
 Every screen depends on this phase. **Do it first, in full, as one commit.** Restyling a
 screen before the tokens are right means doing that screen twice.
+
+**Audited 20 December, and almost all of it had already been built.** 0.1 to 0.6 were in place:
+IBM Plex Mono is loaded with a `--font-mono` token, every colour below matches the design hex
+in both themes, `SectionHeader` exists and renders mono uppercase, the primary button uses
+`--color-owner-button` (and in dark mode `#3b5bdb`, not the accent — the bug 0.5 names), the
+progress bar uses `--color-owner-mark-amber`, the `act` chip uses a credit-card icon, the dialog
+is 540px at 32px padding and 16px radius, the sidebar is 240px at `28px 16px`, and the mobile
+tab bar is a stacked 64px bar with a 3px top indicator.
+
+**One real gap, now fixed.** The desktop content column was capped at 880px where the frame
+leaves 912px (1280 artboard − 240 sidebar − 64 padding × 2), so every desktop screen was 32px
+narrower than the design.
+
+Verified by measuring the running app rather than reading the code: content 912px, main padding
+`48px 64px 64px`, sidebar 240px / `28px 16px`, h1 32px/40px/700 at `-0.8px` tracking on desktop
+and 28px/36px/700 on mobile, section headers 12px/600 IBM Plex Mono uppercase at `0.96px`, and
+in light mode `--color-owner-mark-amber` `#d97706` distinct from the `#9a4a00` amber text.
+
+**Note for anyone following 0.7:** it names `O1-churches-desktop.html`. The frames were renamed
+to lowercase in the 17 Dec export, so the file is `o1-churches-desktop.html`.
 
 Files: `frontend/index.html`, `frontend/src/index.css`, `frontend/src/owner/components/*`,
 `frontend/src/owner/OwnerLayout.tsx`.
