@@ -19,6 +19,12 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   /// A fixed part of the value the person does not type, like a country code.
   prefix?: string;
   optional?: boolean;
+  /// Marks the label with an asterisk. The field's own `required` HTML
+  /// attribute still carries the semantics for assistive tech — this is
+  /// the sighted hint that lets someone see which fields are mandatory
+  /// before they submit, instead of only finding out from a post-submit
+  /// error.
+  required?: boolean;
 };
 
 /*
@@ -29,7 +35,7 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
 export const inputClassName =
   "h-owner-field min-w-0 w-full rounded-owner-control border border-owner-line-2 bg-owner-field px-3.5 text-owner-ink text-body transition-colors duration-150 placeholder:text-owner-placeholder hover:border-owner-ink-4 focus:border-owner-accent-blue focus:outline-2 focus:-outline-offset-1 focus:outline-owner-accent-blue";
 
-const Field = ({ label, hint, error, prefix, optional, id, className, ...input }: Props) => {
+const Field = ({ label, hint, error, prefix, optional, required, id, className, ...input }: Props) => {
   const fieldId = id ?? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const describedBy = `${fieldId}-note`;
 
@@ -42,6 +48,11 @@ const Field = ({ label, hint, error, prefix, optional, id, className, ...input }
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <label htmlFor={fieldId} className="font-semibold text-owner-ink text-secondary">
           {label}
+          {required ? (
+            <i aria-hidden="true" className="ml-0.5 not-italic text-owner-accent-red">
+              *
+            </i>
+          ) : null}
         </label>
         {optional ? <span className="text-owner-ink-3 text-secondary">Optional</span> : null}
       </div>

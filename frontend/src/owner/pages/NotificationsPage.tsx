@@ -20,6 +20,7 @@ import SelectedNotificationPanel from "@/owner/components/SelectedNotificationPa
 import {
   cardExpiryEmailContent,
   findChurch,
+  formatDate,
   formatTime,
   markAllNotificationsRead,
   markNotificationRead,
@@ -41,9 +42,7 @@ const dayLabel = (iso: string): string => {
   const diffDays = Math.round((startOfDay(new Date()) - startOfDay(date)) / (24 * 60 * 60 * 1000));
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
-  return new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
-    .format(date)
-    .replace(/,/g, "");
+  return formatDate(iso);
 };
 
 const NotificationRow = ({

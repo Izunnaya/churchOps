@@ -124,7 +124,7 @@ const failed = (
 });
 
 
-export const OWNER_STATE_VERSION = 4;
+export const OWNER_STATE_VERSION = 5;
 
 export const seedState = (): OwnerState => ({
   version: OWNER_STATE_VERSION,
@@ -167,9 +167,6 @@ export const seedState = (): OwnerState => ({
       startedAt: daysAgo(5),
       userCount: 0,
       activeUserCount: 0,
-      lastActivity: "—",
-      lastActivityDetail: "Not live yet",
-      recentActivity: [],
       messagesSentThisMonth: 0,
       messagesDeliveredThisMonth: 0,
       messagesRetryingThisMonth: 0,
@@ -213,14 +210,6 @@ export const seedState = (): OwnerState => ({
       liveSince: daysAgo(186),
       userCount: 14,
       activeUserCount: 12,
-      lastActivity: "Today",
-      lastActivityDetail: "Offering saved",
-      recentActivity: [
-        { id: "a-ft-1", what: "Offering saved", who: "Treasurer", at: daysAgo(0, 10, 12) },
-        { id: "a-ft-2", what: "Bisi Ade signed in", who: "Secretary", at: daysAgo(0, 8, 40) },
-        { id: "a-ft-3", what: "Weekly report sent", who: "To the Senior Pastor", at: daysAgo(14, 16, 0) },
-        { id: "a-ft-4", what: "New Usher added", who: "By Bisi Ade", at: daysAgo(15, 11, 20) },
-      ],
       messagesSentThisMonth: 86,
       messagesDeliveredThisMonth: 84,
       messagesRetryingThisMonth: 1,
@@ -263,12 +252,6 @@ export const seedState = (): OwnerState => ({
       cardExpiresAt: "2026-12-31T00:00:00.000Z",
       userCount: 9,
       activeUserCount: 9,
-      lastActivity: "Yesterday",
-      lastActivityDetail: "Weekly report approved",
-      recentActivity: [
-        { id: "a-cg-1", what: "Weekly report approved", who: "Senior Pastor", at: daysAgo(0, 9, 5) },
-        { id: "a-cg-2", what: "Offering approved", who: "Senior Pastor", at: daysAgo(4, 19, 40) },
-      ],
       messagesSentThisMonth: 226,
       messagesDeliveredThisMonth: 222,
       messagesRetryingThisMonth: 1,

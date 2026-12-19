@@ -86,27 +86,6 @@ export type FailedMessage = {
   occurredAt: string;
 };
 
-/*
-  One line of a church's own activity, for O4's wide panel.
-
-  SAMPLE DATA. Nothing in the product records this yet, and whether a
-  platform operator may see a church's internal activity at all is not a
-  decided question — CLAUDE.md is explicit that platform administration is
-  a separate concern from church-facing permissions. The canvas draws the
-  section and marks its entries as sample; this carries that forward
-  rather than implying a feed exists.
-*/
-export type ChurchActivity = {
-  id: string;
-  /// What happened, in the church's words: "Offering saved".
-  what: string;
-  /// Who it is attributed to, as the canvas phrases it — a role
-  /// ("Treasurer"), a direction ("To the Senior Pastor") or a person
-  /// ("By Bisi Ade").
-  who: string;
-  at: string;
-};
-
 export type MetaAdminContact = {
   fullName: string;
   email: string;
@@ -166,10 +145,6 @@ export type Church = {
   /// the local store does, in one place, for the same reason.
   userCount: number;
   activeUserCount: number;
-  lastActivity: string;
-  lastActivityDetail: string;
-  /// Sample only — see ChurchActivity.
-  recentActivity: ChurchActivity[];
   messagesSentThisMonth: number;
   messagesDeliveredThisMonth: number;
   messagesRetryingThisMonth: number;

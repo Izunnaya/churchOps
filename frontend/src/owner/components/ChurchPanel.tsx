@@ -1,25 +1,14 @@
 /*
-  O4's wide-monitor panel: the church's people, and what has been happening
-  in it.
+  O4's wide-monitor panel: the church's people.
 
   Past 1600px the canvas moves People out of the main column — it is a
   short list of two, and it reads better beside the WhatsApp detail than
-  under it — and puts Recent activity underneath.
-
-  **Recent activity is sample data and an open question.** Nothing records
-  it, and CLAUDE.md is explicit that platform administration is a separate
-  concern from church-facing permissions: a platform operator is not
-  assumed to be allowed to read a church's records. These entries name a
-  church's own people and what they did. The canvas draws the section and
-  says the entries are sample; this is built to the canvas and flagged, not
-  decided. If Michael rules it out, the section goes and nothing else here
-  changes.
+  under it.
 */
 
 import { LinkButton } from "@/owner/components/Buttons";
 import SectionHeader from "@/owner/components/SectionHeader";
 import WidePanel from "@/owner/components/WidePanel";
-import { formatActivityWhen } from "@/owner/store";
 import type { Church } from "@/owner/types";
 
 const PanelSection = ({
@@ -73,8 +62,8 @@ const ChurchPanel = ({
   onChangeSecretary: () => void;
   onChangeContact: () => void;
 }) => (
-  <WidePanel label="People and activity">
-    <PanelSection title="People">
+  <WidePanel label="People">
+    <PanelSection title="People" last>
       <PersonRow
         label="Secretary"
         name={church.secretary.fullName}
@@ -87,24 +76,6 @@ const ChurchPanel = ({
         note={church.metaAdminContact.email}
         onChange={onChangeContact}
       />
-    </PanelSection>
-
-    <PanelSection title="Recent activity" last>
-      {church.recentActivity.length === 0 ? (
-        <p className="py-3.5 text-owner-ink-3 text-body">Nothing yet.</p>
-      ) : (
-        church.recentActivity.map((entry) => (
-          <div key={entry.id} className="flex items-start gap-4 border-b border-owner-line py-3.5 last:border-b-0">
-            <span aria-hidden className="mt-2 size-2 flex-none rounded-full bg-owner-line-2" />
-            <div className="min-w-0">
-              <div className="text-owner-ink text-body">{entry.what}</div>
-              <p className="mt-0.5 text-owner-ink-3 text-secondary">
-                {entry.who} · {formatActivityWhen(entry.at)}
-              </p>
-            </div>
-          </div>
-        ))
-      )}
     </PanelSection>
   </WidePanel>
 );

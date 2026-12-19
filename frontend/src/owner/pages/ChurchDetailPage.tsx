@@ -187,16 +187,20 @@ const ChurchDetailPage = () => {
       </div>
 
       {/*
-        From 1600px People moves out of the column and into a 400px panel,
-        with Recent activity under it — the W-O4 artboard's grid, which
-        opens here, with the figures inside the left column.
+        From 1600px People moves out of the column and into a 400px panel —
+        the W-O4 artboard's grid, which opens here, with the figures inside
+        the left column.
       */}
       <div className="min-[1600px]:grid min-[1600px]:grid-cols-[minmax(0,1fr)_400px] min-[1600px]:items-start min-[1600px]:gap-14">
       <div className="min-w-0">
 
       <div className="mt-8 grid grid-cols-2 gap-8 sm:mt-0 sm:grid-cols-4 sm:mb-14">
         <Figure label="Users" value={String(church.userCount)} note={`${church.activeUserCount} active${waiting > 0 ? `, ${waiting} waiting` : ""}`} />
-        <Figure label="Last activity" value={church.lastActivity} note={church.lastActivityDetail} />
+        <Figure
+          label="Templates"
+          value={`${church.whatsapp.templatesApproved}/${church.whatsapp.templatesTotal}`}
+          note="Approved by Meta"
+        />
         <Figure label="Sent this month" value={String(totals.sent)} note="WhatsApp messages" />
         <Figure
           label="Delivered"

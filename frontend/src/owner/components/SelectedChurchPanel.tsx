@@ -46,7 +46,15 @@ const PanelLink = ({ to, children }: { to: string; children: React.ReactNode }) 
   </Link>
 );
 
-const SelectedChurchPanel = ({ church }: { church: Church }) => {
+const SelectedChurchPanel = ({
+  church,
+  onEmailContact,
+}: {
+  church: Church;
+  /// Only offered where there is a card problem to email about, so the
+  /// panel never shows a button that would open a dialog about nothing.
+  onEmailContact?: () => void;
+}) => {
   const chip = churchChip(church);
   const onboarding = church.status === "onboarding";
   const totals = churchHealthTotals(church);
@@ -80,7 +88,7 @@ const SelectedChurchPanel = ({ church }: { church: Church }) => {
             The church&rsquo;s messages stop if the card on Meta runs out. Only their Meta admin
             contact can update it.
           </p>
-          <SecondaryButton>Email contact</SecondaryButton>
+          <SecondaryButton onClick={onEmailContact}>Email contact</SecondaryButton>
         </div>
       ) : null}
 

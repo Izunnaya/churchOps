@@ -15,7 +15,7 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import BackLink from "@/owner/components/BackLink";
 import Field, { inputClassName } from "@/owner/components/Field";
 import LogoUpload from "@/owner/components/LogoUpload";
@@ -190,23 +190,30 @@ const AddChurchPage = () => {
         <div>
           <h1 className="text-owner-ink owner-page-title">Add a church</h1>
           <p className="mt-1.5 text-owner-ink-3 text-body">
-            Copy the details from the church&rsquo;s onboarding form.
+            Copy the details from the church&rsquo;s onboarding form. Fields marked{" "}
+            <i aria-hidden="true" className="not-italic font-semibold text-owner-accent-red">
+              *
+            </i>{" "}
+            are required.
           </p>
         </div>
-        <LinkButton
-          type="button"
-          title="Not available yet"
-          className="text-owner-ink-4"
-          onClick={(event) => event.preventDefault()}
-        >
-          Import onboarding form
-        </LinkButton>
+        <div className="hidden sm:flex">
+          <LinkButton type="button" onClick={(event) => event.preventDefault()}>
+            Import onboarding form
+          </LinkButton>
+        </div>
       </div>
 
       <div className="mt-9 gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
         <div>
           <Section title="The church" description="How the church appears on every screen and message">
-            <Field label="Church name" value={draft.name} onChange={setName} error={errorFor("name")} />
+            <Field
+              label="Church name"
+              value={draft.name}
+              onChange={setName}
+              error={errorFor("name")}
+              required
+            />
             <div className="grid gap-5 sm:grid-cols-2">
               <Field
                 label="Short name"
@@ -222,6 +229,7 @@ const AddChurchPage = () => {
                 onChange={set("cityState")}
                 error={errorFor("cityState")}
                 placeholder="e.g. Enugu, Enugu State"
+                required
               />
             </div>
             <LogoUpload
@@ -282,17 +290,24 @@ const AddChurchPage = () => {
                 inputMode="tel"
                 placeholder="806 902 3315"
                 hint="Paste it any way. We tidy the format."
+                required
               />
               <Field
                 label="Name shown on WhatsApp"
                 value={draft.whatsappDisplayName}
                 onChange={setDisplayName}
                 error={errorFor("whatsappDisplayName")}
+                required
                 hint={
                   nameMismatch ? (
-                    <span className="text-owner-state-act-ink">Meta may reject it.</span>
+                    <span className="text-owner-state-act-ink">
+                      Different from the church name. Meta may reject it.
+                    </span>
                   ) : (
-                    "Copied from the church name. Meta checks they match."
+                    <span className="flex items-center gap-1.5">
+                      <Check aria-hidden size={15} strokeWidth={2.4} className="flex-none text-owner-state-done-ink" />
+                      Copied from the church name. Meta checks they match.
+                    </span>
                   )
                 }
               />
@@ -301,14 +316,32 @@ const AddChurchPage = () => {
 
           <Section
             title="Meta admin contact"
-            description="Connects WhatsApp with you. Needs admin access to the church's Meta business account."
+            description="The church's WhatsApp number lives inside a Meta business account. Someone who is already an admin on that account has to approve us to send from it, once."
           >
+            <div className="flex flex-col gap-3.5 rounded-owner-control bg-owner-sidebar p-4">
+              <div>
+                <div className="text-owner-ink text-secondary font-semibold">What the admin does</div>
+                <p className="mt-0.5 text-owner-ink-3 text-secondary">
+                  Signs in on Meta&rsquo;s own website and approves us to send messages from the
+                  church&rsquo;s number. A few minutes, once.
+                </p>
+              </div>
+              <div>
+                <div className="text-owner-ink text-secondary font-semibold">What we get</div>
+                <p className="mt-0.5 text-owner-ink-3 text-secondary">
+                  Permission to send from that number, nothing more. They stay the admin, and we never
+                  see their password.
+                </p>
+              </div>
+            </div>
             <Field
-              label="Full name"
+              label="Admin's full name"
               value={draft.metaAdminContactName}
               onChange={set("metaAdminContactName")}
               error={errorFor("metaAdminContactName")}
+              hint="Someone who already has admin on the church's Meta business account."
               placeholder="e.g. Pastor Uche Obi"
+              required
             />
             <div className="grid gap-5 sm:grid-cols-2">
               <Field
@@ -317,8 +350,9 @@ const AddChurchPage = () => {
                 value={draft.metaAdminContactEmail}
                 onChange={set("metaAdminContactEmail")}
                 error={errorFor("metaAdminContactEmail")}
-                hint="Setup instructions and reminders go here."
+                hint="We email the setup steps and reminders here."
                 placeholder="name@church.org"
+                required
               />
               <Field
                 label="Own phone"
@@ -348,6 +382,7 @@ const AddChurchPage = () => {
                     : undefined
                 }
                 placeholder="e.g. Ngozi Eze"
+                required
               />
               <Field
                 label="WhatsApp number"
@@ -357,6 +392,7 @@ const AddChurchPage = () => {
                 error={errorFor("secretaryWhatsappNumber")}
                 inputMode="tel"
                 placeholder="803 512 9047"
+                required
               />
             </div>
           </Section>

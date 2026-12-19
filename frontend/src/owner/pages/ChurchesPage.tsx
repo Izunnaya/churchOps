@@ -25,6 +25,7 @@ import {
   attentionChip,
   cardExpiryEmailContent,
   firstName,
+  formatDate,
   healthyLiveChurches,
   needsAttentionChurches,
   ordinal,
@@ -39,10 +40,7 @@ import type { Church, OnboardingStepId } from "@/owner/types";
 const lastReminderLabel = (church: Church): string | null => {
   const last = church.reminders[church.reminders.length - 1];
   if (!last) return null;
-  const date = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
-    .format(new Date(last.sentAt))
-    .replace(/,/g, "");
-  return `last reminder ${date}`;
+  return `last reminder ${formatDate(last.sentAt)}`;
 };
 
 const BLOCKED_SHORT: Record<OnboardingStepId, string> = {
@@ -299,11 +297,14 @@ const ChurchesPage = () => {
   const attention = needsAttentionChurches(state);
   const live = healthyLiveChurches(state);
 
-  const match = (church: Church): boolean =>
-    church.name.toLowerCase().includes(query.trim().toLowerCase());
-
-  const filteredAttention = useMemo(() => attention.filter(match), [attention, query]);
-  const filteredLive = useMemo(() => live.filter(match), [live, query]);
+  const filteredAttention = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return attention.filter((church) => church.name.toLowerCase().includes(needle));
+  }, [attention, query]);
+  const filteredLive = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return live.filter((church) => church.name.toLowerCase().includes(needle));
+  }, [live, query]);
 
   const remindType = remindChurch?.status === "onboarding" ? "step" : "card-expiry";
 
@@ -414,7 +415,14 @@ const ChurchesPage = () => {
           </Section>
         </div>
 
-        {wide && selected ? <SelectedChurchPanel church={selected} /> : null}
+        {wide && selected ? (
+          <SelectedChurchPanel
+            church={selected}
+            onEmailContact={
+              selected.status !== "onboarding" ? () => setRemindChurch(selected) : undefined
+            }
+          />
+        ) : null}
       </div>
 
       {remindChurch ? (

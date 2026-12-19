@@ -133,14 +133,6 @@ export const waitingDays = (church: Church): number => {
   return Math.floor((Date.now() - new Date(since).getTime()) / DAY);
 };
 
-/// Whole days the current step has specifically been blocked, or null if
-/// nothing is. Distinct from `waitingDays`, which never returns null.
-export const daysBlocked = (church: Church): number | null => {
-  const blocked = church.steps.find((step) => step.state === "block");
-  if (!blocked?.blockedSince) return null;
-  return Math.floor((Date.now() - new Date(blocked.blockedSince).getTime()) / DAY);
-};
-
 const CARD_WARNING_WINDOW_DAYS = 30;
 
 /// Whether a live church's Meta card is close enough to expiry to be the
@@ -183,18 +175,6 @@ export const formatDate = (iso: string): string =>
     .format(new Date(iso))
     .replace(/,/g, "");
 
-/// "today, 10:12 AM" on the day itself, "Tue 1 Dec" before it — the two
-/// forms the canvas uses in O4's Recent activity.
-export const formatActivityWhen = (iso: string): string => {
-  const date = new Date(iso);
-  const now = new Date();
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  return sameDay ? `today, ${formatTime(iso)}` : formatDate(iso);
-};
-
 /// "Thu 3 Dec, 10:42 AM"
 export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 
@@ -228,14 +208,6 @@ export const needsAttentionChurches = (state: OwnerState): Church[] => [
 /// attention", not twice.
 export const healthyLiveChurches = (state: OwnerState): Church[] =>
   state.churches.filter((church) => church.status !== "onboarding" && !churchHasLiveProblem(church));
-
-/// "3 churches · 2 need attention", or just the count when none do.
-export const churchesSummary = (state: OwnerState): string => {
-  const total = state.churches.length;
-  const attention = needsAttentionChurches(state).length;
-  const churches = `${total} ${total === 1 ? "church" : "churches"}`;
-  return attention === 0 ? churches : `${churches} · ${attention} need attention`;
-};
 
 export type Tone = "act" | "waiting" | "done" | "problem";
 
@@ -308,17 +280,6 @@ export const healthTotals = (state: OwnerState): HealthTotals =>
 
 /// One church's own figures, same shape as the platform totals.
 export const churchHealthTotals = (church: Church): HealthTotals => totalsFor([church]);
-
-/// A live church's own delivery health, by the same rule the chips use.
-export const churchHealthChip = (church: Church): { tone: Tone; label: string } => {
-  if (church.status === "onboarding") return { tone: "waiting", label: "Not live yet" };
-  if (church.status === "paused") return { tone: "waiting", label: "Paused" };
-  if (churchHasLiveProblem(church)) {
-    return { tone: "act", label: `Card expires ${formatCardExpiry(church)}` };
-  }
-  if (church.messagesSentThisMonth === 0) return { tone: "waiting", label: "Nothing sent yet" };
-  return { tone: "done", label: "Healthy" };
-};
 
 export type FailedMessageRow = FailedMessage & {
   churchId: string;
@@ -548,14 +509,10 @@ export const addChurch = (input: NewChurch): string => {
         startedAt: new Date().toISOString(),
         userCount: 0,
         activeUserCount: 0,
-        lastActivity: "—",
-        lastActivityDetail: "Not live yet",
         messagesSentThisMonth: 0,
         messagesDeliveredThisMonth: 0,
         messagesRetryingThisMonth: 0,
         failedMessages: [],
-        /// A church added a moment ago has not done anything yet.
-        recentActivity: [],
       },
     ],
   }));
@@ -617,8 +574,6 @@ export const sendSecretaryLogin = (churchId: string): boolean => {
       deliveredAt: now.toISOString(),
       linkExpiresAt: expires.toISOString(),
     },
-    lastActivity: "Today",
-    lastActivityDetail: "Secretary login sent",
   }));
 
   return true;
