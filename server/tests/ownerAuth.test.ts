@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app";
 import { env } from "../src/lib/env";
 import { prisma } from "../src/lib/prisma";
@@ -28,6 +28,22 @@ import { PlatformOperatorStatus, Role } from "../src/generated/prisma/enums";
 */
 
 const SETUP_TIMEOUT = 60_000;
+
+/*
+  A per-case budget for the whole file, following offeringsChurchIsolation and
+  incomeCategoryDuplicateNames.
+
+  Several cases here sign in for real, and a sign-in is a bcrypt verify at cost
+  12 (~250-400ms, REVIEW-FINDINGS F-19) plus a round trip to a hosted database.
+  "leaves the operator's other browsers signed in" does two sign-ins, a logout
+  and a refresh — six such trips — and timed out at 5098ms against the 5000ms
+  default on a full-suite run while passing in 40s when this file ran alone.
+  A test that fails only when the machine is busy teaches people to re-run
+  rather than to read.
+
+  Hooks keep their own SETUP_TIMEOUT above; this is the per-case figure only.
+*/
+vi.setConfig({ testTimeout: 30_000 });
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -288,5 +304,191 @@ withDatabase("GET /api/owner/auth/me", () => {
     const response = await request(app).get("/api/auth/me").set(bearer(operatorToken));
 
     expect(response.status).toBe(401);
+  });
+});
+
+/*
+  Staying signed in, and stopping.
+
+  The access token is fifteen minutes on purpose, so these two endpoints are
+  the whole reason an operator is not signed out every quarter of an hour. The
+  claims that matter are that a refresh token is good exactly once, that a
+  revoked or expired one is indistinguishable from an invented one, and that
+  signing out of one browser leaves another browser alone.
+*/
+
+/// Signs in for real and hands back both halves, so each case below starts
+/// from a session the server actually issued rather than a row written here.
+async function signInForTokens() {
+  const response = await request(app)
+    .post("/api/owner/auth/login")
+    .send({ email: ACTIVE_EMAIL, password: PASSWORD });
+
+  expect(response.status).toBe(200);
+  return {
+    accessToken: response.body.data.accessToken as string,
+    refreshToken: response.body.data.refreshToken as string,
+  };
+}
+
+withDatabase("POST /api/owner/auth/refresh", () => {
+  it("login issues a refresh token alongside the access token", async () => {
+    const { refreshToken } = await signInForTokens();
+
+    expect(typeof refreshToken).toBe("string");
+    // 48 random bytes, base64url. Long enough that guessing is not a strategy.
+    expect(refreshToken.length).toBeGreaterThanOrEqual(60);
+
+    const stored = await prisma.platformOperatorSession.findUnique({ where: { refreshToken } });
+    expect(stored?.operatorId).toBe(activeOperatorId);
+    expect(stored?.revokedAt).toBeNull();
+  });
+
+  it("exchanges a valid refresh token for a working access token", async () => {
+    const { refreshToken } = await signInForTokens();
+
+    const refreshed = await request(app).post("/api/owner/auth/refresh").send({ refreshToken });
+
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.operator).toEqual({
+      id: activeOperatorId,
+      email: ACTIVE_EMAIL,
+      status: "ACTIVE",
+    });
+
+    /// The point of the whole endpoint: the token it returns opens /me.
+    const me = await request(app)
+      .get("/api/owner/auth/me")
+      .set(bearer(refreshed.body.data.accessToken));
+
+    expect(me.status).toBe(200);
+    expect(me.body.data.id).toBe(activeOperatorId);
+  });
+
+  it("rotates, so a refresh token is good exactly once", async () => {
+    const { refreshToken } = await signInForTokens();
+
+    const first = await request(app).post("/api/owner/auth/refresh").send({ refreshToken });
+    expect(first.status).toBe(200);
+
+    const replayed = await request(app).post("/api/owner/auth/refresh").send({ refreshToken });
+    expect(replayed.status).toBe(401);
+
+    /// And the token it handed back is a different one, not the same string
+    /// returned twice.
+    expect(first.body.data.refreshToken).not.toBe(refreshToken);
+  });
+
+  it("refuses an invented, a revoked and an expired token identically", async () => {
+    const invented = await request(app)
+      .post("/api/owner/auth/refresh")
+      .send({ refreshToken: "not-a-token-anybody-ever-issued" });
+
+    const { refreshToken: toRevoke } = await signInForTokens();
+    await request(app).post("/api/owner/auth/logout").send({ refreshToken: toRevoke });
+    const revoked = await request(app)
+      .post("/api/owner/auth/refresh")
+      .send({ refreshToken: toRevoke });
+
+    const { refreshToken: toExpire } = await signInForTokens();
+    await prisma.platformOperatorSession.update({
+      where: { refreshToken: toExpire },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const expired = await request(app)
+      .post("/api/owner/auth/refresh")
+      .send({ refreshToken: toExpire });
+
+    expect(invented.status).toBe(401);
+    /*
+      Byte-identical, not merely all-401. A caller must not be able to tell an
+      invented token from one that was real and is finished with — the second
+      would confirm that a stolen string had once been a live session.
+    */
+    expect(signatureOf(revoked)).toBe(signatureOf(invented));
+    expect(signatureOf(expired)).toBe(signatureOf(invented));
+  });
+
+  it("refuses an operator disabled since the session was issued", async () => {
+    const { refreshToken } = await signInForTokens();
+
+    await prisma.platformOperator.update({
+      where: { id: activeOperatorId },
+      data: { status: PlatformOperatorStatus.DISABLED },
+    });
+
+    try {
+      const response = await request(app).post("/api/owner/auth/refresh").send({ refreshToken });
+
+      /*
+        The reason the access token is short. A disabled operator keeps working
+        until their current access token runs out, and then cannot renew — so
+        disabling an account takes effect within fifteen minutes without
+        anything having to hunt down their sessions.
+      */
+      expect(response.status).toBe(401);
+    } finally {
+      await prisma.platformOperator.update({
+        where: { id: activeOperatorId },
+        data: { status: PlatformOperatorStatus.ACTIVE },
+      });
+    }
+  });
+
+  it("refuses a malformed body with 400, so a bad request is not read as a dead session", async () => {
+    const response = await request(app).post("/api/owner/auth/refresh").send({});
+
+    expect(response.status).toBe(400);
+  });
+
+  it("will not take a church refresh token", async () => {
+    /*
+      The two surfaces keep separate session tables, so a church refresh token
+      is simply not a row here. This is the session-level half of the token
+      separation the cases above prove for access tokens.
+    */
+    const churchSession = await prisma.session.findFirst({ where: { revokedAt: null } });
+
+    if (churchSession) {
+      const response = await request(app)
+        .post("/api/owner/auth/refresh")
+        .send({ refreshToken: churchSession.refreshToken });
+
+      expect(response.status).toBe(401);
+    }
+  });
+});
+
+withDatabase("POST /api/owner/auth/logout", () => {
+  it("revokes the session it was given and answers 204", async () => {
+    const { refreshToken } = await signInForTokens();
+
+    const response = await request(app).post("/api/owner/auth/logout").send({ refreshToken });
+
+    expect(response.status).toBe(204);
+
+    const stored = await prisma.platformOperatorSession.findUnique({ where: { refreshToken } });
+    expect(stored?.revokedAt).not.toBeNull();
+  });
+
+  it("leaves the operator's other browsers signed in", async () => {
+    const browserOne = await signInForTokens();
+    const browserTwo = await signInForTokens();
+
+    await request(app).post("/api/owner/auth/logout").send({ refreshToken: browserOne.refreshToken });
+
+    const stillGood = await request(app)
+      .post("/api/owner/auth/refresh")
+      .send({ refreshToken: browserTwo.refreshToken });
+
+    expect(stillGood.status).toBe(200);
+  });
+
+  it("answers 204 for a token that was never a session, so nothing is learned from it", async () => {
+    const response = await request(app)
+      .post("/api/owner/auth/logout")
+      .send({ refreshToken: "not-a-token-anybody-ever-issued" });
+
+    expect(response.status).toBe(204);
   });
 });

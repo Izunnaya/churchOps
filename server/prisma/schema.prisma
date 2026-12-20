@@ -144,8 +144,33 @@ model PlatformOperator {
   passwordHash String
   status       PlatformOperatorStatus @default(ACTIVE)
 
+  sessions PlatformOperatorSession[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/*
+  An operator's sessions. Deliberately its own table rather than a nullable
+  operator column on `Session`: that table's `userId` is a required relation to
+  a church `User`, and widening it so one row could point at either account type
+  is how the two surfaces start leaking into each other. Two tables cannot.
+
+  Same shape as `Session` otherwise — a long random token, an expiry, a
+  revocation stamp and the user agent — because the refresh flow is the same
+  flow and a second design would be a second set of mistakes.
+*/
+model PlatformOperatorSession {
+  id           String           @id @default(cuid())
+  operatorId   String
+  operator     PlatformOperator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  refreshToken String           @unique
+  userAgent    String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@index([operatorId])
 }
 
 // ---------------------------------------------------------------------------

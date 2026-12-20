@@ -122,11 +122,86 @@ export function setOwnerAccessToken(token: string | null) {
 }
 
 /*
+  Whether a surface currently holds an access token, so the session queries can
+  tell "freshly loaded, renew first" from "signed out". Returns the fact, never
+  the token: nothing outside this file needs to read one.
+*/
+export function hasAccessToken(surface: Surface): boolean {
+  return tokens[surface] !== null;
+}
+
+export function hasOwnerAccessToken(): boolean {
+  return hasAccessToken("owner");
+}
+
+export function hasChurchAccessToken(): boolean {
+  return hasAccessToken("church");
+}
+
+/*
   What to do when the server stops accepting the token. main.tsx sets it,
   because ending a session means emptying the query cache and this file knows
   nothing about that cache.
 */
 const onSessionExpired: Record<Surface, (() => void) | null> = { church: null, owner: null };
+
+/*
+  How a surface renews its own access token, registered by the API module that
+  knows how. Returns the new access token, or null when the session is really
+  over.
+
+  This exists because the access token is fifteen minutes and a person's work
+  is not. Without it, the fifteenth minute of reading a screen ends the session
+  and the next click is a redirect to sign-in — which is the same complaint as
+  losing the session on reload, arriving later.
+*/
+type Renewer = () => Promise<string | null>;
+
+const renewers: Record<Surface, Renewer | null> = { church: null, owner: null };
+
+export function setSessionRenewer(surface: Surface, renew: Renewer | null) {
+  renewers[surface] = renew;
+}
+
+/*
+  One renewal in flight per surface, shared by everything waiting on it.
+
+  A screen that fires four queries at once would otherwise send four refresh
+  requests with the same token. The server rotates on use, so the first would
+  succeed and the other three would present a token that had just been retired
+  — signing the person out precisely because they had renewed. Everything joins
+  the same promise instead.
+*/
+const renewalInFlight: Record<Surface, Promise<string | null> | null> = {
+  church: null,
+  owner: null,
+};
+
+function renewOnce(surface: Surface): Promise<string | null> {
+  const existing = renewalInFlight[surface];
+  if (existing) return existing;
+
+  const renew = renewers[surface];
+  if (!renew) return Promise.resolve(null);
+
+  const attempt = renew().finally(() => {
+    renewalInFlight[surface] = null;
+  });
+
+  renewalInFlight[surface] = attempt;
+  return attempt;
+}
+
+/// The paths that must never trigger a renewal: they are how renewal and
+/// sign-in happen, so retrying them through it would recurse.
+function isSessionEndpoint(path: string): boolean {
+  return (
+    path === `${AUTH_PATH}/login` ||
+    path === `${AUTH_PATH}/refresh` ||
+    path === `${OWNER_AUTH_PATH}/login` ||
+    path === `${OWNER_AUTH_PATH}/refresh`
+  );
+}
 
 export function setSessionExpiredHandler(handler: (() => void) | null) {
   onSessionExpired.church = handler;
@@ -150,6 +225,9 @@ export type Answered<T> = { data: T; status: number };
 export async function requestWithStatus<T>(
   path: string,
   options: RequestOptions = {},
+  /// Set only by the retry below, so one request can be renewed once and never
+  /// loop. Not part of the public shape.
+  alreadyRenewed = false,
 ): Promise<Answered<T>> {
   const { method = "GET", body, query } = options;
   const surface = surfaceFor(path);
@@ -180,13 +258,26 @@ export async function requestWithStatus<T>(
     answer to an older token must not sign out whoever signed in since, and a
     401 from the sign-in endpoint means a wrong password, not an expired session.
   */
+  /*
+    A 401 is a dead access token, a dead session, or a wrong password. Only the
+    first is recoverable, so it is tried first: renew once, and if that works,
+    send the request again. The session is only declared over when renewal has
+    been tried and failed.
+
+    The guards are the same ones as before plus the renewal flag. A late answer
+    to an older token must not disturb whoever signed in since, and the sign-in
+    and refresh endpoints answer 401 for reasons renewal cannot fix.
+  */
   if (
     response.status === 401 &&
     sentToken !== null &&
     sentToken === tokens[surface] &&
-    path !== `${AUTH_PATH}/login` &&
-    path !== `${OWNER_AUTH_PATH}/login`
+    !isSessionEndpoint(path)
   ) {
+    const renewed = alreadyRenewed ? null : await renewOnce(surface);
+
+    if (renewed) return requestWithStatus<T>(path, options, true);
+
     tokens[surface] = null;
     onSessionExpired[surface]?.();
   }

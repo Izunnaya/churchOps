@@ -1,6 +1,6 @@
 # Server tests
 
-Thirteen files, 342 cases. Named by what they hold the server to, not one per route
+Thirteen files, 352 cases. Named by what they hold the server to, not one per route
 file — see **DEC-25** in `docs/CONVENTIONS.md` for why, and do not rename them to
 match BLUEPRINT section 3's `OfferingRoute.test.ts` pattern.
 
@@ -12,8 +12,8 @@ This table is the mapping that naming would have given you.
 | ---------- | ---------- |
 | `routes/OfferingRoute.ts` | `offeringsChurchIsolation` (52), `offeringScopingAndRefusals` (28), `mountedRoutes` (22), `offeringActorNames` (8) |
 | `routes/IncomeCategoryRoute.ts` | `incomeCategoryDuplicateNames` (7), and the category cases in `offeringsChurchIsolation` |
-| `routes/PlatformAuthRoute.ts` | `ownerAuth` (14) |
-| `routes/AuthRoute.ts` | `loginThrottle` (2) covers `/login`'s throttle only. **The rest of this router has no suite.** |
+| `routes/PlatformAuthRoute.ts` | `ownerAuth` (24) |
+| `routes/AuthRoute.ts` | `loginThrottle` (2) covers `/login`'s throttle only. **The rest of this router has no suite** — though `/refresh` and `/logout` now have an owner-side equivalent in `ownerAuth` that the church side could be held to. |
 | `app.ts` health route | `health` (4) |
 
 ## Not route tests
@@ -51,8 +51,9 @@ npm test -- health    # one file by substring
 
 They need a database whose name marks it as a test database; `testDatabaseSafety` enforces that
 and `.env.test` points at it. The hosted database can be slow enough to trip a default timeout,
-so `errorHandlerEnvironments`, `offeringsChurchIsolation`, `incomeCategoryDuplicateNames` and
-`trustProxy` set their own budget with `vi.setConfig` at the top of the file rather than per case.
+so `errorHandlerEnvironments`, `offeringsChurchIsolation`, `incomeCategoryDuplicateNames`,
+`ownerAuth` and `trustProxy` set their own budget with `vi.setConfig` at the top of the file
+rather than per case.
 
 `seedFixtures` raises one case by name instead: it runs eleven sequential bcrypt compares at
 cost 12, which is CPU-bound rather than latency-bound, and a file-wide budget there would hide a

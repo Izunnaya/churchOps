@@ -92,7 +92,7 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 13 files, 342 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 13 files, 352 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
@@ -182,7 +182,7 @@ so. Copy `.env.test.example` to `.env.test` and point `DATABASE_URL` at a
 database the suite is allowed to truncate; the fixtures refuse to be written
 unless the connected database is named as a test database.
 
-A full run reports **13 files, 342 tests, all passing**, and takes between
+A full run reports **13 files, 352 tests, all passing**, and takes between
 five and six minutes, because the database is hosted and every authenticated
 request makes at least two round trips to it. Two of the suites set their own
 30-second per-test budget for that reason, stated at the top of each file:
@@ -427,10 +427,15 @@ Tracked here rather than quietly:
   the history, so a Treasurer cannot yet see that a rate changed in March or
   what the rate was before it. The figures are right; the explanation of them is
   not built.
-- Nothing survives a reload. The access token is held in a module variable and
-  never in `localStorage`, so closing a tab leaves no token to replay — which is
-  the point — but it also means a refresh returns the person to sign-in. The
-  refresh token is in the sign-in response and nothing spends it yet.
+- A session survives a reload but not a closed tab. The access token is still
+  held in a module variable and never in storage, so nothing on the page can
+  read one out. The refresh token is kept in `sessionStorage`, which is what a
+  reload spends to get a new access token: it is single-use, the server rotates
+  it on every use, signing out revokes it, and it buys an access token and
+  nothing else. `sessionStorage` rather than `localStorage` so a shared device
+  does not hand the next person the previous one's session. A 401 renews once
+  before the session is called over, because the access token is fifteen
+  minutes and a person's reading is not.
 - Sign-in is rate-limited and the rest of the auth surface is not. Both
   sign-ins, the church one and the operator's, turn a failure away before
   bcrypt runs, at twenty attempts per address and eight per account over a
