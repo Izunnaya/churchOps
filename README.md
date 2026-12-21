@@ -92,21 +92,22 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 13 files, 352 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 385 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
 | The church column on the account models, and sign-in reading that church from the account and refusing a church that is not active | Any way to retire an account, which is disabling it rather than deleting it |
 | The design: every role's journey, mobile and desktop, on one canvas               | Approval and revision screens: the endpoints answer and nothing calls them  |
 | A fixed visual language: palette, type scale, status chips, touch metrics   | The single-account church path: "No approval needed" and the `RECORDED` status it ends in are decided and unbuilt |
-| Prisma schema, 26 models and 15 enums, covering every entity               | A backend for the platform owner screens: an operator can sign in, and nothing behind the screens answers |
+| Prisma schema, 30 models and 19 enums, covering every entity               | WhatsApp health and owner notifications: both screens read figures that would come from Meta, which nothing is connected to |
 | A frontend skeleton: Vite, React, the theme tokens, a PWA shell, the routing | The move from roles to positions: the docs now specify a permission per church, and the schema still carries `Role` and `UserRole` |
 | The Offering Entry screen: categories, note-by-note counting, server-owned totals, finalize | Offering History, the screen that lists offerings and links into entry |
 | Typed offering and income-category hooks, one module that owns the transport, and a sign-in screen gated on the server's own answer | Any proof that the offering hooks and their endpoints agree at run time |
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
-| An Express server with helmet, an origin allow-list, uncacheable responses and four mounted routers | Deployment, and the hosting decision it waits on                            |
-| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The data behind those screens: they read and write a local store, not a server |
+| An Express server with helmet, an origin allow-list, uncacheable responses and five mounted routers | Deployment, and the hosting decision it waits on                            |
+| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The screens' own use of that backend: the three church endpoints answer, and the screens still read the local store |
+| Three church endpoints for the operator — list, read one, create one — with the created church, its onboarding state and its five steps written in one transaction | Anything that advances an onboarding step, changes a church, or invites its Secretary: a created church sits on step one |
 
 **The platform owner screens run on sample data only.** The owner screens —
 the church list, adding a church, connecting its WhatsApp, the church detail,
@@ -127,22 +128,45 @@ with a server behind it. `PlatformOperator` is its own table carrying no church
 at all; its token is signed with its own secret, so a church session cannot
 verify as an operator and an operator cannot pass a church route — the refusal
 happens at the signature check, before any claim is read. `/api/owner/auth`
-answers sign-in and `me`, and nothing else. No operator account is seeded, and
-no owner screen reads one figure from the server. They demonstrate the journey;
-they do not administer anything.
+answers sign-in, refresh, sign-out and `me`.
+
+**The operator can now read and create churches on the server.**
+`/api/owner/churches` lists them, reads one, and creates one from the "Add a
+church" form: the church, the state it starts in and its five onboarding steps
+are written in one transaction, so a church can never render as an empty
+progress bar that reads like one which has stalled. A church created this way
+starts at `ONBOARDING`, not `ACTIVE`, which is what stops anyone signing in to
+it — a church goes live only once its own WhatsApp is connected.
+
+What an operator is shown is deliberately narrow: who the church is, how to
+reach whoever administers its WhatsApp, how far onboarding has got, and two
+account *counts*. Never a member, never a figure, never a record. The suite
+asserts the exact set of fields the response carries, because a leak is an
+extra key and only an exact comparison catches one.
+
+Four things the owner screens show still have no server behind them — message
+counts, delivery rates, Meta template approvals and card expiry. All four come
+from Meta, which this platform is not connected to, so they are absent from the
+response rather than defaulted to zero: a delivery rate of 0% is a claim, and
+"we have not been told" is the truth. The screens themselves still read the
+browser store; connecting them is the next slice.
 
 The written routes predate the move to multiple churches, so scoping every
 query and making every refusal identical came before mounting them rather than
 after — retro-fitting that to endpoints already in use is how a leak ships.
 The proof is no longer outstanding for the routes that have it. The two-church
 suites run against a real database now, and they cover the offering routes and
-the operator's sign-in; every router written after them will need its own.
+the operator's sign-in; every router written after them will need its own. The
+owner's church routes are the one set that is not church-scoped, and that is
+not an exemption — an operator has no church to be scoped to, and the suite
+proves a church user's own, correctly signed access token is refused there,
+indistinguishably from no token at all.
 
 ## Running it locally
 
 Needs Node 22 or later. The server answers a health check without a database,
-and the authentication, offering, income-category and owner sign-in routers
-with one. The frontend runs and builds, and shows a theme-check page at `/`.
+and the authentication, offering, income-category, owner sign-in and owner
+church routers with one. The frontend runs and builds, and shows a theme-check page at `/`.
 
 ```sh
 cd server
@@ -247,7 +271,7 @@ while counting. In `server/`, `npx tsc --noEmit` reports no errors.
 │       ├── domain/          Offering rules and their checks
 │       ├── lib/             Env, the Prisma client, money, errors, HTTP and auth helpers
 │       ├── middleware/      authenticate, scopeToChurch, authorize, validate, headers, errors, the sign-in throttles
-│       └── modules/         Route files for auth, offerings, income categories and the operator's sign-in
+│       └── modules/         Route files for auth, offerings, income categories, the operator's sign-in and the operator's churches
 ├── frontend/            The React PWA: skeleton, theme, typed hooks, one screen
 │   ├── src/
 │   │   ├── api/             One file per resource, exporting its hooks
@@ -394,7 +418,7 @@ Tracked here rather than quietly:
   church's rows. Child-against-parent divergence is now enforced in the schema,
   but nothing stops an unscoped `findMany`. The two-church suites that turn the
   convention into a guarantee are written and run against a real database; they
-  cover the offering routes and the operator's sign-in, and every router written
+  cover the offering routes and both operator surfaces, and every router written
   after them needs its own.
 - An account that is named on a record cannot be deleted; it is disabled
   instead. A composite foreign key cannot also set itself to null on delete —

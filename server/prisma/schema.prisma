@@ -37,10 +37,43 @@ datasource db {
 // Tenancy
 // ---------------------------------------------------------------------------
 
+/// ONBOARDING is where a church created from the owner's O2 form begins, and it
+/// is deliberately not ACTIVE. `scopeToChurch` admits a session only to a
+/// church whose status is exactly ACTIVE, so the new value carries the handoff
+/// rule for free: "a church goes live only on its own WhatsApp. Nobody gets a
+/// login until its number is connected and its messages are approved." Adding
+/// it as a fourth state rather than an `onboardingCompletedAt` timestamp keeps
+/// one column answering "may anyone sign in here", instead of two that can
+/// disagree.
+///
+/// The owner screens name three of these: ONBOARDING, ACTIVE ("live") and
+/// SUSPENDED ("paused"). CLOSED has no owner screen and O1 does not list it.
 enum ChurchStatus {
+  ONBOARDING
   ACTIVE
   SUSPENDED
   CLOSED
+}
+
+/// The five steps between "a church exists" and "its Secretary can sign in",
+/// in order. Each gates the next. The wording each step shows is the
+/// frontend's; only its identity and its state belong in the database.
+enum OnboardingStepId {
+  NUMBER_CONNECTED
+  MESSAGES_APPROVED
+  PAYMENT_CARD
+  TEST_MESSAGE
+  SECRETARY_LOGIN
+}
+
+/// TODO is not started and not reachable yet, NOW is the step being worked on,
+/// BLOCKED is a step that needs somebody to act, DONE is finished. Exactly one
+/// step per church is NOW or BLOCKED while the church is onboarding.
+enum OnboardingStepState {
+  TODO
+  NOW
+  BLOCKED
+  DONE
 }
 
 /// One independent church. Several share this application and this database,
@@ -64,6 +97,11 @@ model Church {
   name String
   slug String @unique
 
+  /// The default stays ACTIVE for the rows that predate the owner's form, which
+  /// were provisioned directly and were live from the moment they existed. A
+  /// church created through `POST /api/owner/churches` sets ONBOARDING
+  /// explicitly rather than leaning on a default, because which state a new
+  /// church starts in is a decision and not a fallback.
   status ChurchStatus @default(ACTIVE)
 
   /// Identity belongs to the church that owns it. None of this is ever a
@@ -72,6 +110,59 @@ model Church {
   logoFileId String?
   /// A named palette, not editable colours: "crest" or "default".
   accentSet  String  @default("default")
+
+  // -------------------------------------------------------------------------
+  // What the owner's "Add a church" form (O2) records.
+  //
+  // Every column below is nullable, and the reason is not laxity. Churches
+  // existed in this table before the form did — provisioned by hand, per Build
+  // Spec 17 — and they genuinely have no city, no WhatsApp number and no Meta
+  // contact on file. A NOT NULL with a backfilled empty string would record a
+  // blank as though somebody had answered, which is worse than recording
+  // nothing. The create schema in `OwnerChurchController` requires the ones the
+  // form requires; the database says only what is true of every row.
+  //
+  // These are platform metadata — who the church is and who to chase about its
+  // WhatsApp — and nothing here is member or financial data. DEC-15 is what
+  // makes them readable by an operator at all.
+  // -------------------------------------------------------------------------
+
+  /// How the church is referred to when the full name will not fit.
+  shortName      String?
+  /// One field, the way the form asks it: "Lagos, Lagos State".
+  cityState      String?
+  /// Free text, because a church writes its own: "8:00 AM and 10:30 AM".
+  sundayServices String?
+
+  /// The number messages are sent from, as entered. Not normalised here: the
+  /// form accepts any format and a church's own spelling of its number is what
+  /// the owner reads back when checking it against Meta.
+  whatsappNumber      String?
+  /// The name Meta shows on a message, which Meta must approve and which may
+  /// lag behind `name` after a rename.
+  whatsappDisplayName String?
+
+  /// Who at the church administers its Meta account. Reminders go here by
+  /// email, because the church's own WhatsApp cannot send yet.
+  metaAdminName  String?
+  metaAdminEmail String?
+  metaAdminPhone String?
+
+  /// The first Secretary, as invited — a name and a number, not an account.
+  /// No `User` is created here: the Secretary gets a setup link at step five
+  /// and creates their own, which is what DEC-14 settled.
+  secretaryName           String?
+  secretaryWhatsappNumber String?
+
+  /// Whether the church agreed to AI help. It only ever drafts and suggests.
+  aiHelpEnabled Boolean @default(false)
+
+  /// When onboarding began, and when it finished. `onboardingStartedAt` is
+  /// separate from `createdAt` because "how long has this church been waiting"
+  /// is a fact the owner acts on, and a row touched by a migration or an import
+  /// must not be able to reset it.
+  onboardingStartedAt DateTime?
+  liveSince           DateTime?
 
   /// Which parts of the product this church has. Whether this is church-editable
   /// configuration or a platform-set entitlement is undecided — Build Spec
@@ -115,8 +206,43 @@ model Church {
   memberImportRows       MemberImportRow[]
   notifications          Notification[]
   auditEvents            AuditEvent[]
+  onboardingSteps        ChurchOnboardingStep[]
 
   @@index([status])
+}
+
+/// One church's progress through the five onboarding steps.
+///
+/// A table rather than something derived on read. The states are facts about
+/// what has actually happened — a number connected, a card added, a test
+/// message delivered — and a presenter that computed them would be inventing
+/// an answer the server does not have. Five rows are written with the church
+/// and then only ever updated.
+///
+/// This is the one church-owned model with no `churchId`-scoped reader: it is
+/// read by the platform operator, never by a church user, and it holds no
+/// member or financial data (DEC-15). It still carries its church and still
+/// cascades with it, because every church-owned row carries its church.
+model ChurchOnboardingStep {
+  id       String @id @default(cuid())
+  churchId String
+  church   Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  step  OnboardingStepId
+  state OnboardingStepState @default(TODO)
+
+  /// When the step stalled, so "waiting 4 days" is read from a record rather
+  /// than guessed from when the church started. Null unless `state` is
+  /// BLOCKED.
+  blockedSince DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// A church has each step exactly once. The order the steps are shown in is
+  /// the enum's order, which is fixed, so no sort column is stored.
+  @@unique([churchId, step])
+  @@index([churchId])
 }
 
 // ---------------------------------------------------------------------------

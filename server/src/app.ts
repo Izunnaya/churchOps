@@ -8,6 +8,7 @@ import { refusePreflightFromUnknownOrigin } from "./middleware/refusePreflightFr
 import { authRouter } from "./routes/AuthRoute";
 import { incomeCategoriesRouter } from "./routes/IncomeCategoryRoute";
 import { offeringsRouter } from "./routes/OfferingRoute";
+import { ownerChurchesRouter } from "./routes/OwnerChurchRoute";
 import { platformAuthRouter } from "./routes/PlatformAuthRoute";
 
 /*
@@ -108,6 +109,7 @@ app.use("/api/income-categories", incomeCategoriesRouter);
   table (DEC-14/19), and none of the church routers' middleware runs here.
 */
 app.use("/api/owner/auth", platformAuthRouter);
+app.use("/api/owner/churches", ownerChurchesRouter);
 
 /*
   Last, and in this order. notFoundHandler turns an unmatched route into the

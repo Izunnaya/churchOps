@@ -222,6 +222,7 @@ describe("the environment a test run gets", () => {
       "incomeCategoryDuplicateNames.test.ts",
       "offeringsChurchIsolation.test.ts",
       "ownerAuth.test.ts",
+      "ownerChurches.test.ts",
     ]);
   });
 });
