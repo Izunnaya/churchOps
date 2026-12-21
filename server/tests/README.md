@@ -13,7 +13,7 @@ This table is the mapping that naming would have given you.
 | `routes/OfferingRoute.ts` | `offeringsChurchIsolation` (52), `offeringScopingAndRefusals` (28), `mountedRoutes` (22), `offeringActorNames` (8) |
 | `routes/IncomeCategoryRoute.ts` | `incomeCategoryDuplicateNames` (7), and the category cases in `offeringsChurchIsolation` |
 | `routes/PlatformAuthRoute.ts` | `ownerAuth` (24) |
-| `routes/OwnerChurchRoute.ts` | `ownerChurches` (35) |
+| `routes/OwnerChurchRoute.ts` | `ownerChurches` (31) |
 | `routes/AuthRoute.ts` | `loginThrottle` (2) covers `/login`'s throttle only. **The rest of this router has no suite** — though `/refresh` and `/logout` now have an owner-side equivalent in `ownerAuth` that the church side could be held to. |
 | `app.ts` health route | `health` (4) |
 
@@ -42,13 +42,16 @@ Writing it out is the point — these were not obvious from the file names.
   test the endpoints; nothing tests that the console is actually gated, because the guard is
   frontend code. `frontend/` has no case for it either — it was verified in a browser. Worth a
   case when the owner screens stop running on data held in the browser.
-- **Nothing advances an onboarding step.** `ownerChurches` proves the five steps are written
-  with the first one under way, which is all that is true of a church created a second ago.
-  There is no endpoint that moves a step, so there is nothing to test — and O1's progress bar
-  will sit on step 1 for every church until there is.
+- **The five-step tracker is gone and nothing replaced it** (DEC-28, 21 Dec). Four of its five
+  steps were per-church-number steps. The canvas's O1 now computes "needs attention" from
+  whether the Secretary's login was sent and whether she has signed in — neither of which the
+  server records, so neither is tested, because there is nothing there to test.
+- **`ownerChurches` pins `ChurchStatus.ONBOARDING` as the created state**, which is the
+  conservative answer and not a settled one. The canvas shows every church as live from
+  creation. That case exists so flipping it has to be deliberate.
 - **`GET /api/owner/whatsapp/*` and `/notifications` do not exist.** O5 and O7 still read the
-  browser store. Those four endpoints would be serving figures from Meta, which this platform
-  is not connected to, so they were left out rather than stubbed with zeroes.
+  browser store. Those endpoints would be serving figures from WhatsApp, which this platform is
+  not connected to, so they were left out rather than stubbed with zeroes.
 
 ## Running them
 

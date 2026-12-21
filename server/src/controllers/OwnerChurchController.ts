@@ -1,12 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import {
-  ChurchStatus,
-  OnboardingStepId,
-  OnboardingStepState,
-  UserStatus,
-} from "../generated/prisma/enums";
+import { ChurchStatus, UserStatus } from "../generated/prisma/enums";
 import { isUniqueViolation, notFound } from "../lib/errors";
 import { param } from "../lib/http";
 
@@ -27,22 +22,35 @@ import { param } from "../lib/http";
 
   DEC-15, decided 15 December and confirmed 16 December: platform metadata
   only, never member or financial data, and no break-glass. So this returns who
-  a church is, how to reach whoever administers its WhatsApp, and how far
-  through onboarding it has got. The two user figures are counts and nothing
-  else — never a name, an email or a role — because "how many accounts does
-  this church have" is a fact about the church, and the moment it became a list
-  of people it would be the thing DEC-15 refuses.
+  a church is, where it is, who its first Secretary is and when it was set up.
+  The two user figures are counts and nothing else — never a name, an email or a
+  role — because "how many accounts does this church have" is a fact about the
+  church, and the moment it became a list of people it would be the thing DEC-15
+  refuses.
 
   There is deliberately no offering, report, member or attendance read here,
   and adding one is a decision for Michael and not a convenience.
 
   --- what is missing, and honestly so ---
 
-  The owner screens also show message counts, delivery rates, Meta template
-  approvals and card expiry. All four come from Meta, which this platform is
-  not yet connected to. They are absent from this response rather than
-  defaulted to zero: a delivery rate of 0% is a claim, and "we have not been
-  told" is the truth.
+  The owner screens also show message counts and delivery rates. Both come from
+  WhatsApp, which this platform is not connected to. They are absent from this
+  response rather than defaulted to zero: a delivery rate of 0% is a claim, and
+  "we have not been told" is the truth.
+
+  So are the three fields the canvas's own O1 is now computed from — when the
+  Secretary's login was sent, whether she has signed in, and the daily send
+  limit with the time it was reached. None of the three is recorded anywhere
+  yet (DEC-28), and inventing a column for them here would be guessing at a
+  screen nobody has built.
+
+  --- what DEC-28 took out ---
+
+  A church WhatsApp number, a display name for Meta to approve, a Meta admin
+  contact and a five-step onboarding tracker were all here for one commit.
+  Michael settled the one-number world on 21 December: every church sends from
+  the one Church Operations number, so none of the four described anything that
+  exists. Four of the tracker's five steps were per-church-number steps.
 
   DEC-13 — who may create a church, and through what interface — is recorded as
   open in Build Spec section 17. This endpoint answers it in one direction only
@@ -58,9 +66,14 @@ import { param } from "../lib/http";
 /*
   "Phone fields have a country prefix (default NG +234) and accept any format"
   — the owner journey spec. So this checks that a number is plausibly a number
-  and nothing more: no normalising, no reformatting. The owner types what Meta
-  shows them, and reads it back to check the two match. A field that silently
-  rewrote +234 802 123 4567 into one form would break exactly that comparison.
+  and nothing more: no normalising, no reformatting. The owner copies it off the
+  church's onboarding form and the Secretary reads it back to check it is hers,
+  and a field that silently rewrote +234 802 123 4567 into one form would break
+  exactly that comparison.
+
+  One field uses this now: the Secretary's WhatsApp number, which is where her
+  login is sent. It is required, so it needs no empty-string handling — but the
+  next optional phone to arrive will, and `optionalText` below says why.
 */
 const phoneNumber = z
   .string()
@@ -69,31 +82,20 @@ const phoneNumber = z
   .max(32, "That is longer than a phone number")
   .regex(/^[+()\d][\d\s().+-]*$/, "Use digits, spaces and + ( ) - only");
 
-/*
-  The same field when O2 marks it optional.
-
-  An untouched optional input submits "", not nothing, and `phoneNumber` alone
-  rejects "" on its minimum length — so the form's own empty Meta-admin phone
-  came back 400 "Enter the full number, including the country code" against a
-  field the owner was never asked to fill. The empty string is turned into
-  `null` BEFORE the shape is checked, the way `optionalText` does it below, so
-  "nobody answered" and "answered badly" stay different answers.
-*/
-const optionalPhone = () =>
-  z
-    .string()
-    .trim()
-    .transform((value) => (value.length === 0 ? null : value))
-    .nullish()
-    .transform((value) => value ?? null)
-    .pipe(phoneNumber.nullable());
-
 const requiredText = (max: number, message: string) =>
   z.string().trim().min(1, message).max(max, "That is longer than this field allows");
 
-/// Optional text that treats "" as "not given". The form submits empty strings
-/// for the fields it marks optional, and storing "" would record a blank as an
-/// answer; `null` records that nobody said.
+/*
+  Optional text that treats "" as "not given".
+
+  An untouched optional input submits "", not nothing. Storing it would record a
+  blank as though somebody had answered; `null` records that nobody did. The
+  empty string is turned into `null` BEFORE any shape is checked, which is the
+  part that matters: the optional Meta-admin phone skipped this step and
+  answered 400 "Enter the full number, including the country code" against a
+  field the owner was never asked to fill. Any optional field added here needs
+  this order, not just this helper.
+*/
 const optionalText = (max: number) =>
   z
     .string()
@@ -103,25 +105,24 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((value) => value ?? null);
 
-/// One exported schema per request type, at the top of the controller that
-/// uses it (BLUEPRINT section 3). The required fields here are the ones O2
-/// marks required; the columns behind them are nullable because churches
-/// provisioned before this form existed have no answer to any of them.
+/*
+  One exported schema per request type, at the top of the controller that uses it
+  (BLUEPRINT section 3).
+
+  The four sections the canvas's O2 has, and only those: the church, its Sunday
+  services, its first Secretary, and whether it agreed to AI help. A church
+  WhatsApp number and a Meta admin contact were here for one commit and went with
+  DEC-28.
+
+  The required fields are the ones O2 marks required. The columns behind them are
+  nullable because churches provisioned before this form existed have no answer
+  to any of them.
+*/
 export const createChurchSchema = z.object({
   name: requiredText(120, "Give the church its name"),
   shortName: optionalText(60),
   cityState: requiredText(120, "Say where the church is"),
   sundayServices: optionalText(200),
-
-  whatsappNumber: phoneNumber,
-  /// O2 fills this from the church name until it is edited, and warns when the
-  /// two differ because Meta may reject it. The warning is the form's; the
-  /// server stores whichever name the owner settled on.
-  whatsappDisplayName: requiredText(120, "Say what name WhatsApp should show"),
-
-  metaAdminName: requiredText(120, "Name whoever administers the church's Meta account"),
-  metaAdminEmail: z.email("Enter a valid email address").max(254),
-  metaAdminPhone: optionalPhone(),
 
   secretaryName: requiredText(120, "Name the church's first Secretary"),
   secretaryWhatsappNumber: phoneNumber,
@@ -146,33 +147,6 @@ const STATUS_WORDS = {
   [ChurchStatus.CLOSED]: "closed",
 } as const;
 
-/// The step ids the screens already use. The enum is the database's spelling
-/// and this is the product's; neither should have to change for the other.
-const STEP_WORDS = {
-  [OnboardingStepId.NUMBER_CONNECTED]: "number-connected",
-  [OnboardingStepId.MESSAGES_APPROVED]: "messages-approved",
-  [OnboardingStepId.PAYMENT_CARD]: "payment-card",
-  [OnboardingStepId.TEST_MESSAGE]: "test-message",
-  [OnboardingStepId.SECRETARY_LOGIN]: "secretary-login",
-} as const;
-
-const STEP_STATE_WORDS = {
-  [OnboardingStepState.TODO]: "todo",
-  [OnboardingStepState.NOW]: "now",
-  [OnboardingStepState.BLOCKED]: "block",
-  [OnboardingStepState.DONE]: "done",
-} as const;
-
-/// Fixed, and the order the five steps are always shown in. Each gates the
-/// next, so this is also the order they are created and advanced in.
-const STEP_ORDER = [
-  OnboardingStepId.NUMBER_CONNECTED,
-  OnboardingStepId.MESSAGES_APPROVED,
-  OnboardingStepId.PAYMENT_CARD,
-  OnboardingStepId.TEST_MESSAGE,
-  OnboardingStepId.SECRETARY_LOGIN,
-] as const;
-
 type ChurchRow = Awaited<ReturnType<typeof readChurches>>[number];
 
 function presentChurch(church: ChurchRow) {
@@ -186,31 +160,14 @@ function presentChurch(church: ChurchRow) {
     status: STATUS_WORDS[church.status],
     aiHelp: church.aiHelpEnabled,
 
-    whatsapp: {
-      number: church.whatsappNumber,
-      displayName: church.whatsappDisplayName,
-    },
-    metaAdminContact: {
-      fullName: church.metaAdminName,
-      email: church.metaAdminEmail,
-      phone: church.metaAdminPhone,
-    },
     /// A name and a number, not an account. No `User` exists for this person
-    /// until they follow their own setup link at step five (DEC-14).
+    /// until she follows the login sent to that number (DEC-14). Whether it has
+    /// been sent, and whether she has signed in, are what the owner's "needs
+    /// attention" is now computed from and are not recorded yet (DEC-28).
     secretary: {
       fullName: church.secretaryName,
       whatsappNumber: church.secretaryWhatsappNumber,
     },
-
-    /// Always five, always in order, whatever order the rows came back in.
-    steps: STEP_ORDER.map((id) => {
-      const row = church.onboardingSteps.find((step) => step.step === id);
-      return {
-        id: STEP_WORDS[id],
-        state: row ? STEP_STATE_WORDS[row.state] : STEP_STATE_WORDS[OnboardingStepState.TODO],
-        blockedSince: row?.blockedSince?.toISOString() ?? null,
-      };
-    }),
 
     startedAt: (church.onboardingStartedAt ?? church.createdAt).toISOString(),
     liveSince: church.liveSince?.toISOString() ?? null,
@@ -236,7 +193,6 @@ function readChurches(where: { id?: string; status?: { not: ChurchStatus } }) {
     where,
     orderBy: [{ name: "asc" }],
     include: {
-      onboardingSteps: true,
       users: { select: { status: true } },
     },
   });
@@ -249,10 +205,11 @@ function readChurches(where: { id?: string; status?: { not: ChurchStatus } }) {
 /*
   Every church except the closed ones.
 
-  O1 sorts and groups these itself — onboarding by how long each has waited,
-  then live churches with a problem — because "longest waiting" is computed
-  from the step that stalled and the screen already does that arithmetic. The
-  server sorts by name so the order is stable rather than arbitrary.
+  O1 sorts and groups these itself, so the server sorts by name only — a stable
+  order rather than an arbitrary one. How the screen groups them is in flux:
+  "longest waiting" used to be measured from the onboarding step that stalled,
+  and DEC-28 removed the steps. What replaces it is the Secretary not having
+  signed in, which nothing records yet.
 
   CLOSED churches are left out: O1 has no section for one, and a list is not
   the place to introduce a state the screen cannot render. `show` still returns
@@ -278,15 +235,15 @@ export async function show(req: Request, res: Response) {
 /*
   Create a church.
 
-  The church and its five steps are written in one transaction. A church
-  without its steps would render as an empty progress bar on O1 and read as
-  "nothing has happened", which is indistinguishable from a church that has
-  genuinely stalled — the one thing that screen exists to tell apart.
+  One row, and nothing else is created. No `User`, no `Member`, no roles: the
+  Secretary named on the form is a contact until she follows the login sent to
+  her number, which is what DEC-14 settled. Writing an account here would be
+  deciding account identity silently, with a password nobody chose.
 
-  Nothing else is created. No `User`, no `Member`, no roles: the Secretary
-  named on the form is a contact until they follow their own setup link, which
-  is what DEC-14 settled. Writing an account here would be deciding account
-  identity silently.
+  It was a transaction of six writes until DEC-28 — the church and its five
+  onboarding steps. With the tracker gone there is one write, and the
+  transaction with it: `prisma.$transaction` around a single `create` buys
+  nothing, and leaving it would suggest something else in here needed it.
 */
 export async function create(req: Request, res: Response) {
   const input = req.body as z.infer<typeof createChurchSchema>;
@@ -319,48 +276,36 @@ async function createWithFreeSlug(
     const slug = await nextFreeSlug(base);
 
     try {
-      return await prisma.$transaction(async (tx) => {
-        const created = await tx.church.create({
-          data: {
-            name: input.name,
-            slug,
-            // Explicit, not the column default: a church created here is not
-            // live, and nobody may sign in to it until its WhatsApp is
-            // connected and its messages are approved.
-            status: ChurchStatus.ONBOARDING,
-            shortName: input.shortName,
-            cityState: input.cityState,
-            sundayServices: input.sundayServices,
-            whatsappNumber: input.whatsappNumber,
-            whatsappDisplayName: input.whatsappDisplayName,
-            metaAdminName: input.metaAdminName,
-            metaAdminEmail: input.metaAdminEmail,
-            metaAdminPhone: input.metaAdminPhone,
-            secretaryName: input.secretaryName,
-            secretaryWhatsappNumber: input.secretaryWhatsappNumber,
-            aiHelpEnabled: input.aiHelpEnabled,
-            onboardingStartedAt: startedAt,
-            // Nothing is enabled until somebody decides what this church has.
-            // DEC-17 — configuration or entitlement — is open.
-            enabledModules: [],
-            onboardingSteps: {
-              create: STEP_ORDER.map((step, index) => ({
-                step,
-                // The first step is the one being worked on and the rest are
-                // not reachable yet. Both are true of a church created a
-                // second ago, which is why they can be written here: nothing
-                // about them is a guess at progress.
-                state: index === 0 ? OnboardingStepState.NOW : OnboardingStepState.TODO,
-              })),
-            },
-          },
-          include: {
-            onboardingSteps: true,
-            users: { select: { status: true } },
-          },
-        });
+      return await prisma.church.create({
+        data: {
+          name: input.name,
+          slug,
+          /*
+            Explicit, not the column default. Nothing yet sends the Secretary
+            her login, so a church created here has nobody who can sign in, and
+            ACTIVE — the one status `scopeToChurch` admits a session to — would
+            claim otherwise.
 
-        return created;
+            Whether a church should instead be live from creation is open
+            (DEC-28): the canvas shows every church as live, with the owner's
+            "needs attention" meaning the Secretary has not signed in rather
+            than the church not being live.
+          */
+          status: ChurchStatus.ONBOARDING,
+          shortName: input.shortName,
+          cityState: input.cityState,
+          sundayServices: input.sundayServices,
+          secretaryName: input.secretaryName,
+          secretaryWhatsappNumber: input.secretaryWhatsappNumber,
+          aiHelpEnabled: input.aiHelpEnabled,
+          onboardingStartedAt: startedAt,
+          // Nothing is enabled until somebody decides what this church has.
+          // DEC-17 — configuration or entitlement — is open.
+          enabledModules: [],
+        },
+        include: {
+          users: { select: { status: true } },
+        },
       });
     } catch (error) {
       if (!isUniqueViolation(error, "slug")) throw error;

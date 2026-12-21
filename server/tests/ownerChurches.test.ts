@@ -4,12 +4,7 @@ import app from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken } from "../src/lib/auth";
 import { signOwnerAccessToken } from "../src/lib/ownerAuth";
-import {
-  ChurchStatus,
-  OnboardingStepState,
-  Role,
-  UserStatus,
-} from "../src/generated/prisma/enums";
+import { ChurchStatus, Role, UserStatus } from "../src/generated/prisma/enums";
 
 /*
   The platform owner's churches: GET, POST and GET /:id under
@@ -71,10 +66,6 @@ const VALID_FORM = {
   shortName: "Chapel of Grace",
   cityState: "Enugu, Enugu State",
   sundayServices: "7:30 AM and 10:00 AM",
-  whatsappNumber: "+234 802 000 1122",
-  whatsappDisplayName: "Chapel of Grace Assembly",
-  metaAdminName: "Ngozi Anyanwu",
-  metaAdminEmail: `${PREFIX}-meta-admin@example.com`,
   secretaryName: "Ifeoma Balogun",
   secretaryWhatsappNumber: "+234 803 000 3344",
   aiHelpEnabled: true,
@@ -92,9 +83,16 @@ function unsafeDatabaseTarget(): string | null {
 }
 
 /*
-  Every row this suite could have written, in dependency order. Churches
-  created by POST get cuid ids rather than prefixed ones, so they are found by
-  the one field the suite controls — the Meta admin email — rather than by id.
+  Every row this suite could have written, in dependency order.
+
+  Churches created by POST get cuid ids rather than prefixed ones, so they are
+  found by a field this suite controls instead. `secretaryName` is that field:
+  every case below spreads VALID_FORM, and the ones that override something
+  override `name`, `shortName`, `sundayServices` or the Secretary's number —
+  never her name.
+
+  **A case that overrides `secretaryName` leaves its church behind.** If you add
+  one, give it a cleanup of its own or widen this.
 */
 async function emptyFixtures() {
   const churchIds = (
@@ -102,7 +100,7 @@ async function emptyFixtures() {
       where: {
         OR: [
           { id: { startsWith: PREFIX } },
-          { metaAdminEmail: VALID_FORM.metaAdminEmail },
+          { secretaryName: VALID_FORM.secretaryName },
         ],
       },
       select: { id: true },
@@ -136,10 +134,6 @@ async function buildLiveChurch() {
       name: "Living Word Cathedral",
       status: ChurchStatus.ACTIVE,
       cityState: "Ibadan, Oyo State",
-      whatsappNumber: "+234 805 111 2222",
-      whatsappDisplayName: "Living Word Cathedral",
-      metaAdminName: "Tunde Bakare",
-      metaAdminEmail: `${PREFIX}-live-admin@example.com`,
       secretaryName: "Amaka Nwosu",
       secretaryWhatsappNumber: "+234 806 111 3333",
       liveSince: new Date("2026-11-02T09:00:00.000Z"),
@@ -370,17 +364,14 @@ withDatabase("what an operator is shown about a church (DEC-15)", () => {
     "cityState",
     "id",
     "liveSince",
-    "metaAdminContact",
     "name",
     "secretary",
     "shortName",
     "slug",
     "startedAt",
     "status",
-    "steps",
     "sundayServices",
     "userCount",
-    "whatsapp",
   ];
 
   it("sends exactly these fields and no others", async () => {
@@ -490,8 +481,7 @@ withDatabase("POST /api/owner/churches", () => {
   /// Re-read from the database rather than from the response. The reason this
   /// endpoint exists is that the form used to write to localStorage, so a case
   /// that trusted the response body would be the original bug one layer down.
-  const storedChurch = (id: string) =>
-    prisma.church.findUnique({ where: { id }, include: { onboardingSteps: true } });
+  const storedChurch = (id: string) => prisma.church.findUnique({ where: { id } });
 
   it("creates the church and answers 201 with it", async () => {
     const response = await request(app)
@@ -505,9 +495,10 @@ withDatabase("POST /api/owner/churches", () => {
     expect(stored).not.toBeNull();
     expect(stored!.name).toBe(VALID_FORM.name);
     expect(stored!.cityState).toBe(VALID_FORM.cityState);
-    expect(stored!.whatsappNumber).toBe(VALID_FORM.whatsappNumber);
-    expect(stored!.metaAdminEmail).toBe(VALID_FORM.metaAdminEmail);
+    expect(stored!.shortName).toBe(VALID_FORM.shortName);
+    expect(stored!.sundayServices).toBe(VALID_FORM.sundayServices);
     expect(stored!.secretaryName).toBe(VALID_FORM.secretaryName);
+    expect(stored!.secretaryWhatsappNumber).toBe(VALID_FORM.secretaryWhatsappNumber);
     expect(stored!.aiHelpEnabled).toBe(true);
   });
 
@@ -520,47 +511,20 @@ withDatabase("POST /api/owner/churches", () => {
     const stored = await storedChurch(response.body.data.id);
 
     /*
-      The column, not the word. `scopeToChurch` admits a session only to a
-      church whose status is exactly ACTIVE, so this one value is what stops
-      anybody signing in to a church whose WhatsApp is not connected yet — "a
-      church goes live only on its own WhatsApp".
+      The column, not the word. `scopeToChurch` admits a session only to a church
+      whose status is exactly ACTIVE, so this one value decides whether anybody
+      may sign in. Nothing yet sends the Secretary her login, so a church created
+      here genuinely has nobody who can — and ACTIVE would claim it was live.
+
+      Whether a church should instead be live from creation is open (DEC-28): the
+      canvas shows every church as live, with "needs attention" meaning the
+      Secretary has not signed in. This case pins today's answer so that changing
+      it has to be deliberate rather than incidental.
     */
     expect(stored!.status).toBe(ChurchStatus.ONBOARDING);
     expect(response.body.data.status).toBe("onboarding");
     expect(stored!.liveSince).toBeNull();
     expect(stored!.onboardingStartedAt).not.toBeNull();
-  });
-
-  it("writes the five onboarding steps with the first one under way", async () => {
-    const response = await request(app)
-      .post("/api/owner/churches")
-      .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, name: "Rock of Ages Fellowship" });
-
-    const stored = await storedChurch(response.body.data.id);
-    expect(stored!.onboardingSteps).toHaveLength(5);
-
-    /*
-      Both of these are true of a church created a second ago, which is why
-      they may be written at all: the first step is the one being worked on and
-      nothing else is reachable. Nothing here guesses at progress — no step is
-      DONE, and no step is BLOCKED.
-    */
-    const states = stored!.onboardingSteps.map((step) => step.state);
-    expect(states.filter((state) => state === OnboardingStepState.NOW)).toHaveLength(1);
-    expect(states.filter((state) => state === OnboardingStepState.TODO)).toHaveLength(4);
-    expect(states).not.toContain(OnboardingStepState.DONE);
-    expect(states).not.toContain(OnboardingStepState.BLOCKED);
-
-    expect(response.body.data.steps.map((step: { id: string }) => step.id)).toEqual([
-      "number-connected",
-      "messages-approved",
-      "payment-card",
-      "test-message",
-      "secretary-login",
-    ]);
-    expect(response.body.data.steps[0].state).toBe("now");
-    expect(response.body.data.steps[1].state).toBe("todo");
   });
 
   it("creates no account for the Secretary it was given", async () => {
@@ -629,52 +593,42 @@ withDatabase("POST /api/owner/churches", () => {
     expect(response.status).toBe(400);
     // Field-level messages, so the form has something to render against each
     // input rather than one sentence at the top.
+    // The four O2 marks required, and nothing else. Three fields left this list
+    // with DEC-28: the church's own number, the name Meta showed on it, and the
+    // Meta admin who approved it.
     expect(Object.keys(response.body.error.details.fields).sort()).toEqual([
       "cityState",
-      "metaAdminEmail",
-      "metaAdminName",
       "name",
       "secretaryName",
       "secretaryWhatsappNumber",
-      "whatsappDisplayName",
-      "whatsappNumber",
     ]);
-  });
-
-  it("refuses an email that is not one", async () => {
-    const response = await request(app)
-      .post("/api/owner/churches")
-      .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, metaAdminEmail: "not-an-address" });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error.details.fields.metaAdminEmail).toBeDefined();
   });
 
   it("refuses a WhatsApp number that is not a number", async () => {
     const response = await request(app)
       .post("/api/owner/churches")
       .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, whatsappNumber: "ask the pastor" });
+      .send({ ...VALID_FORM, secretaryWhatsappNumber: "ask the pastor" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.details.fields.whatsappNumber).toBeDefined();
+    expect(response.body.error.details.fields.secretaryWhatsappNumber).toBeDefined();
   });
 
   it("keeps a number in the format it was typed in", async () => {
     /*
-      "Phone fields accept any format" — the owner journey spec. The owner
-      reads this back against what Meta shows them, so a field that quietly
-      normalised it would break the one comparison it exists for.
+      "Phone fields accept any format" — the owner journey spec. The owner copies
+      it off the church's onboarding form and the Secretary reads it back to
+      check it is hers, so a field that quietly normalised it would break the one
+      comparison it exists for. It is also where her login gets sent.
     */
     const typed = "+234 (0) 802-000-9999";
     const response = await request(app)
       .post("/api/owner/churches")
       .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, name: "Faith Clinic Mission", whatsappNumber: typed });
+      .send({ ...VALID_FORM, name: "Faith Clinic Mission", secretaryWhatsappNumber: typed });
 
-    expect(response.body.data.whatsapp.number).toBe(typed);
-    expect((await storedChurch(response.body.data.id))!.whatsappNumber).toBe(typed);
+    expect(response.body.data.secretary.whatsappNumber).toBe(typed);
+    expect((await storedChurch(response.body.data.id))!.secretaryWhatsappNumber).toBe(typed);
   });
 
   it("records an omitted optional field as nothing, not as an empty answer", async () => {
@@ -697,39 +651,6 @@ withDatabase("POST /api/owner/churches", () => {
     expect(response.body.data.shortName).toBeNull();
   });
 
-  it("accepts the empty optional phone the form actually submits", async () => {
-    /*
-      A regression, and it reached a browser. An untouched optional input
-      submits "", not nothing, and the phone field rejected "" on its minimum
-      length — so a form with the Meta admin's own phone left blank, which is
-      how O2 marks it, came back 400 against a field nobody was asked to fill.
-
-      The case above this one covers the optional TEXT fields and passed
-      throughout. The phone took a different path and nothing tested it, which
-      is the whole reason to send the exact shape the form sends.
-    */
-    const response = await request(app)
-      .post("/api/owner/churches")
-      .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, name: "Light of Nations Chapel", metaAdminPhone: "" });
-
-    expect(response.status).toBe(201);
-    expect(response.body.data.metaAdminContact.phone).toBeNull();
-    expect((await storedChurch(response.body.data.id))!.metaAdminPhone).toBeNull();
-  });
-
-  it("still refuses an optional phone that was filled in badly", async () => {
-    // "Nobody answered" and "answered badly" stay different answers. Treating
-    // "" as absent must not turn the field into one that accepts anything.
-    const response = await request(app)
-      .post("/api/owner/churches")
-      .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, name: "Shepherd's Gate", metaAdminPhone: "call the office" });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error.details.fields.metaAdminPhone).toBeDefined();
-  });
-
   it("enables no modules, because what this church has is not decided here", async () => {
     // DEC-17 — whether modules are church-editable configuration or a
     // platform-set entitlement — is open, and a create that quietly turned
@@ -745,11 +666,19 @@ withDatabase("POST /api/owner/churches", () => {
   it("leaves no half-written church behind when the form is refused", async () => {
     const before = await prisma.church.count();
 
-    await request(app)
+    const response = await request(app)
       .post("/api/owner/churches")
       .set(bearer(operatorToken))
-      .send({ ...VALID_FORM, metaAdminEmail: "not-an-address" });
+      .send({ ...VALID_FORM, secretaryWhatsappNumber: "ask the pastor" });
 
+    /*
+      The 400 is asserted, not assumed. This case used to provoke its refusal
+      with a bad `metaAdminEmail`, and DEC-28 removed that field — zod strips a
+      key it does not know, so the request would have become VALID and this
+      would have gone on passing while creating a church on every run. A count
+      that has not moved proves nothing unless the request was actually refused.
+    */
+    expect(response.status).toBe(400);
     expect(await prisma.church.count()).toBe(before);
   });
 });

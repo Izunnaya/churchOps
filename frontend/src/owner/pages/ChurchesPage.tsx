@@ -61,12 +61,25 @@ const BLOCKED_SHORT: Record<OnboardingStepId, string> = {
   "secretary-login": "ready to send the Secretary login",
 };
 
-/// Desktop: "Onboarding step 3 of 5 · no payment card on Meta · last
-/// reminder Tue 1 Dec". Mobile drops the "Onboarding" word and the
-/// reminder fragment — there isn't room, and the chip already says
-/// how long it's been waiting.
+/*
+  What an onboarding row says under the church's name.
+
+  Desktop used to read "Onboarding step 3 of 5 · no payment card on Meta · last
+  reminder Tue 1 Dec". DEC-28 took the tracker away — four of its five steps
+  were per-church-number steps — so a church from the server has no steps and
+  there is no step to name.
+
+  The fallback is not a shorter version of the old line, it is the only true
+  thing left to say: the church was set up and its Secretary has not started.
+  The canvas's own replacement reads "Live since Thu 3 Dec · Secretary hasn't
+  signed in · login sent Thu 3 Dec", and the server records neither whether
+  that login was sent nor whether she signed in. Writing that sentence without
+  those two fields would be asserting both.
+*/
 const onboardingSubtitle = (church: Church, variant: "desktop" | "mobile"): string => {
   const { currentNumber, total, blockedStep } = stepProgress(church);
+  if (total === 0) return "Set up · the Secretary has not signed in yet";
+
   const stepLabel = variant === "desktop" ? `Onboarding step ${currentNumber} of ${total}` : `Step ${currentNumber} of ${total}`;
   const parts = [stepLabel];
   if (blockedStep) parts.push(BLOCKED_SHORT[blockedStep.id]);
@@ -148,7 +161,14 @@ const AttentionRow = ({
                 : "Live · messages stop if the card on Meta runs out"}
             </span>
           </p>
-          {onboarding ? <ProgressBar steps={church.steps} className="mt-2.5 w-40 sm:w-45" /> : null}
+          {/*
+            Only when there are steps to show. A bar with nothing in it reads as
+            "no progress", which is a claim about a tracker that no longer
+            exists (DEC-28) rather than the absence of one.
+          */}
+          {onboarding && church.steps.length > 0 ? (
+            <ProgressBar steps={church.steps} className="mt-2.5 w-40 sm:w-45" />
+          ) : null}
           <div className="mt-2.5 sm:hidden">
             <Chip tone={chip.tone} label={chip.label} />
           </div>

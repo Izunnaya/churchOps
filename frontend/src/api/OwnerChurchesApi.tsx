@@ -8,31 +8,35 @@
 
   --- the mapping, and what it is honest about ---
 
-  The server knows who a church is, how to reach whoever administers its
-  WhatsApp, and how far through onboarding it has got. It does not know how
-  many messages the church sent, how many arrived, whether Meta has approved
-  its templates, or when its card expires. All four come from Meta, which this
-  platform is not connected to, and the server leaves them out of the response
-  rather than sending zeroes.
+  The server knows who a church is, where it is, who its first Secretary is and
+  when it was set up. It does not know how many messages the church sent or how
+  many arrived; both come from WhatsApp, which this platform is not connected
+  to, and the server leaves them out rather than sending zeroes.
 
-  `toChurch` below still has to produce the shape the screens render, so it
-  fills those fields with emptiness — and every one of them is commented with
-  why that emptiness is TRUE rather than convenient. A church created a minute
-  ago really has sent no messages and really has no reminder history. What
-  would not be true is a delivery rate, which is why the screens show nothing
-  at all rather than 0% when nothing has been sent (`store.ts` returns null
-  from `deliveredPercent` for exactly this case).
+  `toChurch` below still has to produce the shape the prototype screens render,
+  so it fills what the server does not send with emptiness. Each one is
+  commented with why that emptiness is TRUE rather than convenient, and there
+  are two different reasons:
 
-  When a church turns out to have message history the server cannot account
-  for, that is the moment to stop mapping and give these screens their own
-  types — not the moment to invent a number here.
+  - **Gone.** A church WhatsApp number, a name for Meta to approve, a Meta admin
+    contact and a five-step tracker are empty because DEC-28 (21 December)
+    settled that every church sends from the one Church Operations number. None
+    of them describes anything that exists, so empty is the fact.
+  - **Not known.** Message counts are zero because a church the server created
+    has sent nothing. A delivery RATE is the one thing never filled in, because
+    0% is a claim — `store.ts` returns null from `deliveredPercent` when nothing
+    has been sent, which is "we have not been told".
+
+  The screens still reading the gone fields are the ones DEC-28 leaves to be
+  redrawn — church detail, WhatsApp health, the parked connect screen. They are
+  not updated here, because the canvas has moved and this file is not the place
+  to guess at what it moved to.
 */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
-import { stepCopy } from "@/owner/fixtures";
 import { replaceChurches, usernameFor } from "@/owner/store";
-import type { Church, ChurchStatus, OnboardingStepId, StepState } from "@/owner/types";
+import type { Church, ChurchStatus } from "@/owner/types";
 import type { Envelope } from "@/types";
 
 export const OWNER_CHURCHES_PATH = "/api/owner/churches";
@@ -49,10 +53,7 @@ export type OwnerChurchFromServer = {
   sundayServices: string | null;
   status: ChurchStatus;
   aiHelp: boolean;
-  whatsapp: { number: string | null; displayName: string | null };
-  metaAdminContact: { fullName: string | null; email: string | null; phone: string | null };
   secretary: { fullName: string | null; whatsappNumber: string | null };
-  steps: { id: OnboardingStepId; state: StepState; blockedSince: string | null }[];
   startedAt: string;
   liveSince: string | null;
   userCount: number;
@@ -67,11 +68,6 @@ export type CreateChurchRequest = {
   shortName?: string;
   cityState: string;
   sundayServices?: string;
-  whatsappNumber: string;
-  whatsappDisplayName: string;
-  metaAdminName: string;
-  metaAdminEmail: string;
-  metaAdminPhone?: string;
   secretaryName: string;
   secretaryWhatsappNumber: string;
   aiHelpEnabled: boolean;
@@ -83,16 +79,8 @@ export const ownerChurchKeys = {
   detail: (id: string) => [...ownerChurchKeys.all, "detail", id] as const,
 };
 
-/*
-  The server's church, in the shape the screens render.
-
-  Note where the emptiness comes from. `reminders` is empty because nothing has
-  ever sent one — there is no endpoint that does, and Phase 3 is parked.
-  `cardExpiresAt` is absent because Meta is the only thing that knows it. The
-  three message counts are zero because a church the server created has sent
-  nothing, and `store.ts` turns "nothing sent" into no delivery figure at all
-  rather than into 0%.
-*/
+/// The server's church, in the shape the prototype screens still render. See
+/// the two kinds of emptiness in this file's header.
 function toChurch(church: OwnerChurchFromServer): Church {
   const fullName = church.secretary.fullName ?? "";
 
@@ -107,19 +95,13 @@ function toChurch(church: OwnerChurchFromServer): Church {
     status: church.status,
     aiHelp: church.aiHelp,
 
-    whatsapp: {
-      number: church.whatsapp.number ?? "",
-      displayName: church.whatsapp.displayName ?? church.name,
-      // Meta's, not ours. 0 of 0 is not "none approved" — it is the absence of
-      // an answer, and no screen in this slice reads either figure.
-      templatesApproved: 0,
-      templatesTotal: 0,
-    },
-    metaAdminContact: {
-      fullName: church.metaAdminContact.fullName ?? "",
-      email: church.metaAdminContact.email ?? "",
-      phone: church.metaAdminContact.phone ?? "",
-    },
+    // GONE, per DEC-28. There is no church WhatsApp number, so there is no
+    // display name for Meta to approve and no template count against it; and
+    // the Meta admin contact existed only to approve that number once. Empty is
+    // the fact, not a placeholder. The screens still reading these are the ones
+    // the canvas has redrawn and this commit does not touch.
+    whatsapp: { number: "", displayName: church.name, templatesApproved: 0, templatesTotal: 0 },
+    metaAdminContact: { fullName: "", email: "", phone: "" },
     secretary: {
       fullName,
       whatsappNumber: church.secretary.whatsappNumber ?? "",
@@ -129,20 +111,13 @@ function toChurch(church: OwnerChurchFromServer): Church {
       username: fullName ? usernameFor(fullName) : "",
     },
 
-    /// The server sends each step's identity and state; the wording is the
-    /// product's and lives with the other copy. Reusing `stepCopy` keeps one
-    /// spelling of each step rather than a second copy that can drift.
-    steps: church.steps.map((step) => {
-      const copy = stepCopy(step.id);
-      return {
-        ...copy,
-        state: step.state,
-        ...(step.blockedSince ? { blockedSince: step.blockedSince } : {}),
-      };
-    }),
+    // GONE, per DEC-28. Four of the five steps were per-church-number steps,
+    // so there is no tracker to report. Anything rendering a progress bar has
+    // to handle an empty list rather than divide by five — see `stepProgress`.
+    steps: [],
 
     // Nothing has sent a reminder, because nothing can: there is no endpoint
-    // for one, and the screens that sent them are parked.
+    // for one, and the screen that sent them is parked.
     reminders: [],
 
     startedAt: church.startedAt,

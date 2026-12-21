@@ -11,10 +11,21 @@
   church-facing screen.
 */
 
-/// The five steps between "a church exists" and "its Secretary can sign in".
-/// The order is fixed and each one gates the next: the handoff is explicit
-/// that "a church goes live only on its own WhatsApp. Nobody gets a login
-/// until its number is connected and its messages are approved."
+/*
+  RESIDUE. Nothing the server sends fills any of this in (DEC-28, 21 December).
+
+  These five steps were the gate between "a church exists" and "its Secretary
+  can sign in", back when each church sent from its own WhatsApp number: connect
+  the number, get Meta's approvals, add a card on Meta, send a test from it, then
+  send the login. Every church now sends from the one Church Operations number,
+  so four of the five describe nothing, and the server has no tracker to report.
+  `api/OwnerChurchesApi.tsx` maps `steps` to an empty list.
+
+  They stay in this file only because the screens that still read them — church
+  detail, WhatsApp health, the parked connect screen — are the ones the canvas
+  has redrawn and nothing has rebuilt yet. **Do not build anything new on them.**
+  The same goes for `whatsapp` and `metaAdminContact` on `Church` below.
+*/
 export const ONBOARDING_STEPS = [
   "number-connected",
   "messages-approved",
@@ -134,6 +145,8 @@ export type Church = {
   /// Whether the church agreed to AI help on its onboarding form. It only
   /// ever drafts and suggests; it never produces a total and never approves.
   aiHelp: boolean;
+  /// Both residue, both empty from the server. See the note above
+  /// ONBOARDING_STEPS.
   whatsapp: WhatsAppNumber;
   metaAdminContact: MetaAdminContact;
   secretary: SecretaryInvite;

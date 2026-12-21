@@ -1,21 +1,27 @@
 /*
   O2 — Add a church.
 
-  Six sections, in the order the owner meets them on the church's onboarding
-  form. The WhatsApp display name auto-fills from the church name and keeps
-  following it until the owner types into it directly — the moment they do,
-  the two can disagree, and Meta is the one who decides whether that's a
-  problem, so the screen only warns rather than refusing to submit.
+  Four sections, in the order the owner meets them on the church's onboarding
+  form: the church, its Sunday services, its first Secretary, and whether it
+  agreed to AI help.
 
-  Creating a church completes nothing. The five steps on the right are
-  always the same five, in the state they're always in before anything has
-  happened — Meta's approvals and the church's payment card happen outside
-  this app, and no form answer can make any of them true.
+  **It was six until DEC-28 (21 December).** A "Church WhatsApp" section asked
+  for the church's own number and the name Meta would show on it, and a "Meta
+  admin contact" section asked for whoever could approve that number. Every
+  church now sends from the one Church Operations number, so both sections
+  described a thing that does not exist, and both are gone — along with the
+  five-step rail that used to stand beside this form, four of whose steps were
+  steps of connecting a church's own number.
+
+  Read from the design canvas, not from `design/screens/owner/`: that export is
+  the 4 December version of this screen and still shows all six sections, as
+  does Phase 2 of the implementation plan. The canvas is the source of truth
+  (CLAUDE.md), and the copy below is its, including the two-item rail.
 */
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import BackLink from "@/owner/components/BackLink";
 import Field, { inputClassName } from "@/owner/components/Field";
 import LogoUpload from "@/owner/components/LogoUpload";
@@ -32,11 +38,6 @@ type Draft = {
   cityState: string;
   logoName: string;
   sundayServices: string;
-  whatsappNumber: string;
-  whatsappDisplayName: string;
-  metaAdminContactName: string;
-  metaAdminContactEmail: string;
-  metaAdminContactPhone: string;
   secretaryFullName: string;
   secretaryWhatsappNumber: string;
 };
@@ -47,25 +48,16 @@ const EMPTY: Draft = {
   cityState: "",
   logoName: "",
   sundayServices: "",
-  whatsappNumber: "",
-  whatsappDisplayName: "",
-  metaAdminContactName: "",
-  metaAdminContactEmail: "",
-  metaAdminContactPhone: "",
   secretaryFullName: "",
   secretaryWhatsappNumber: "",
 };
 
 /// What must be filled in before a church can exist. The optional ones — the
-/// logo, the short name, Sunday services, the Meta contact's own phone — are
-/// the ones a Secretary can supply or correct later.
+/// logo, the short name, Sunday services — are the ones a Secretary can supply
+/// or correct later. The server's `createChurchSchema` requires the same four.
 const REQUIRED: (keyof Draft)[] = [
   "name",
   "cityState",
-  "whatsappNumber",
-  "whatsappDisplayName",
-  "metaAdminContactName",
-  "metaAdminContactEmail",
   "secretaryFullName",
   "secretaryWhatsappNumber",
 ];
@@ -89,12 +81,26 @@ const servicesSummary = (services: { name: string; time: string }[]): string =>
     })
     .join(" · ");
 
+/*
+  The rail beside the form, from the canvas. Two items, where it used to be
+  five: there is no number to connect, nothing for Meta to approve, and no card
+  for the church to add, so the Secretary's login is the first thing that
+  happens rather than the last.
+
+  Neither of these is wired. Nothing sends a Secretary a login and nothing
+  records that it was sent, which is why this rail is a statement of what
+  happens next and the screens do not yet claim either has.
+*/
 const AFTER_CREATE = [
-  { title: "Connect WhatsApp", detail: "The Meta admin contact uses Meta's connect button." },
-  { title: "Approvals", detail: "Meta checks the name and the message wording." },
-  { title: "Payment card", detail: "The church adds a card on Meta." },
-  { title: "Test message", detail: "Sent to you from the church's number." },
-  { title: "Secretary login", detail: "Sent automatically, then they add everyone else." },
+  {
+    title: "Secretary login",
+    detail: "Sent on WhatsApp from Church Operations. They add everyone else.",
+  },
+  {
+    title: "Alerts",
+    detail:
+      "In-app and email work from day one. Members turn on WhatsApp alerts on their own profile.",
+  },
 ];
 
 const Section = ({
@@ -118,7 +124,6 @@ const AddChurchPage = () => {
   const navigate = useNavigate();
   const { createChurch, isCreating } = useCreateChurch();
   const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [displayNameTouched, setDisplayNameTouched] = useState(false);
   const [aiHelp, setAiHelp] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
@@ -146,26 +151,9 @@ const AddChurchPage = () => {
   const set = (key: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setDraft((current) => ({ ...current, [key]: event.target.value }));
 
-  const setName = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
-    setDraft((current) => ({
-      ...current,
-      name: value,
-      whatsappDisplayName: displayNameTouched ? current.whatsappDisplayName : value,
-    }));
-  };
-
-  const setDisplayName = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setDisplayNameTouched(true);
-    setDraft((current) => ({ ...current, whatsappDisplayName: event.target.value }));
-  };
-
   const missing = REQUIRED.filter((key) => draft[key].trim().length === 0);
   const errorFor = (key: keyof Draft): string | undefined =>
     showErrors && draft[key].trim().length === 0 ? "This is needed to set the church up" : undefined;
-
-  const nameMismatch =
-    draft.whatsappDisplayName.trim().length > 0 && draft.whatsappDisplayName.trim() !== draft.name.trim();
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -190,11 +178,6 @@ const AddChurchPage = () => {
         shortName: draft.shortName.trim(),
         cityState: draft.cityState.trim(),
         sundayServices: servicesSummary(services),
-        whatsappNumber: draft.whatsappNumber.trim(),
-        whatsappDisplayName: draft.whatsappDisplayName.trim(),
-        metaAdminName: draft.metaAdminContactName.trim(),
-        metaAdminEmail: draft.metaAdminContactEmail.trim(),
-        metaAdminPhone: draft.metaAdminContactPhone.trim(),
         secretaryName: draft.secretaryFullName.trim(),
         secretaryWhatsappNumber: draft.secretaryWhatsappNumber.trim(),
         aiHelpEnabled: aiHelp,
@@ -247,7 +230,7 @@ const AddChurchPage = () => {
             <Field
               label="Church name"
               value={draft.name}
-              onChange={setName}
+              onChange={set("name")}
               error={errorFor("name")}
               required
             />
@@ -323,96 +306,9 @@ const AddChurchPage = () => {
             </div>
           </Section>
 
-          <Section title="Church WhatsApp" description="Every message the church sends comes from this number">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="WhatsApp Business number"
-                prefix="NG +234"
-                value={draft.whatsappNumber}
-                onChange={set("whatsappNumber")}
-                error={errorFor("whatsappNumber")}
-                inputMode="tel"
-                placeholder="806 902 3315"
-                hint="Paste it any way. We tidy the format."
-                required
-              />
-              <Field
-                label="Name shown on WhatsApp"
-                value={draft.whatsappDisplayName}
-                onChange={setDisplayName}
-                error={errorFor("whatsappDisplayName")}
-                required
-                hint={
-                  nameMismatch ? (
-                    <span className="text-owner-state-act-ink">
-                      Different from the church name. Meta may reject it.
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1.5">
-                      <Check aria-hidden size={15} strokeWidth={2.4} className="flex-none text-owner-state-done-ink" />
-                      Copied from the church name. Meta checks they match.
-                    </span>
-                  )
-                }
-              />
-            </div>
-          </Section>
-
-          <Section
-            title="Meta admin contact"
-            description="The church's WhatsApp number lives inside a Meta business account. Someone who is already an admin on that account has to approve us to send from it, once."
-          >
-            <div className="flex flex-col gap-3.5 rounded-owner-control bg-owner-sidebar p-4">
-              <div>
-                <div className="text-owner-ink text-secondary font-semibold">What the admin does</div>
-                <p className="mt-0.5 text-owner-ink-3 text-secondary">
-                  Signs in on Meta&rsquo;s own website and approves us to send messages from the
-                  church&rsquo;s number. A few minutes, once.
-                </p>
-              </div>
-              <div>
-                <div className="text-owner-ink text-secondary font-semibold">What we get</div>
-                <p className="mt-0.5 text-owner-ink-3 text-secondary">
-                  Permission to send from that number, nothing more. They stay the admin, and we never
-                  see their password.
-                </p>
-              </div>
-            </div>
-            <Field
-              label="Admin's full name"
-              value={draft.metaAdminContactName}
-              onChange={set("metaAdminContactName")}
-              error={errorFor("metaAdminContactName")}
-              hint="Someone who already has admin on the church's Meta business account."
-              placeholder="e.g. Pastor Uche Obi"
-              required
-            />
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="Email"
-                type="email"
-                value={draft.metaAdminContactEmail}
-                onChange={set("metaAdminContactEmail")}
-                error={errorFor("metaAdminContactEmail")}
-                hint="We email the setup steps and reminders here."
-                placeholder="name@church.org"
-                required
-              />
-              <Field
-                label="Own phone"
-                prefix="NG +234"
-                value={draft.metaAdminContactPhone}
-                onChange={set("metaAdminContactPhone")}
-                optional
-                inputMode="tel"
-                placeholder="803 225 6610"
-              />
-            </div>
-          </Section>
-
           <Section
             title="First Secretary"
-            description="Gets a login once the church's WhatsApp is live, then adds everyone else"
+            description="Gets a login on WhatsApp straight away, then adds everyone else"
           >
             <div className="grid gap-5 sm:grid-cols-2">
               <Field

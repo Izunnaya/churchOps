@@ -184,7 +184,17 @@ export const stepProgress = (church: Church): StepProgress => {
     total: church.steps.length,
     currentNumber: Math.min(done + 1, church.steps.length),
     blockedStep,
-    complete: done === church.steps.length,
+    /*
+      A church with no steps is not complete, it has no tracker.
+
+      `done === church.steps.length` was 0 === 0 for such a church and called it
+      finished, which is the worst of the two wrong answers: a church nobody has
+      done anything for would have read as one that was ready. Since DEC-28 that
+      is every church the server sends, because four of the five steps were
+      per-church-number steps and the tracker went with them. Callers check
+      `total` before showing "step N of M".
+    */
+    complete: church.steps.length > 0 && done === church.steps.length,
   };
 };
 

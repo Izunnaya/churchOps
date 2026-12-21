@@ -92,14 +92,14 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 387 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 383 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
 | The church column on the account models, and sign-in reading that church from the account and refusing a church that is not active | Any way to retire an account, which is disabling it rather than deleting it |
 | The design: every role's journey, mobile and desktop, on one canvas               | Approval and revision screens: the endpoints answer and nothing calls them  |
 | A fixed visual language: palette, type scale, status chips, touch metrics   | The single-account church path: "No approval needed" and the `RECORDED` status it ends in are decided and unbuilt |
-| Prisma schema, 30 models and 19 enums, covering every entity               | WhatsApp health and owner notifications: both screens read figures that would come from Meta, which nothing is connected to |
+| Prisma schema, 29 models and 17 enums, covering every entity               | WhatsApp health and owner notifications: both screens read figures that would come from WhatsApp, which nothing is connected to |
 | A frontend skeleton: Vite, React, the theme tokens, a PWA shell, the routing | The move from roles to positions: the docs now specify a permission per church, and the schema still carries `Role` and `UserRole` |
 | The Offering Entry screen: categories, note-by-note counting, server-owned totals, finalize | Offering History, the screen that lists offerings and links into entry |
 | Typed offering and income-category hooks, one module that owns the transport, and a sign-in screen gated on the server's own answer | Any proof that the offering hooks and their endpoints agree at run time |
@@ -107,7 +107,7 @@ That is what now keeps this off the internet.
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
 | An Express server with helmet, an origin allow-list, uncacheable responses and five mounted routers | Deployment, and the hosting decision it waits on                            |
 | The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The rest of the console on the server: church detail, WhatsApp health and notifications still read the browser store |
-| Three church endpoints for the operator — list, read one, create one — with the created church, its onboarding state and its five steps written in one transaction | Anything that advances an onboarding step, changes a church, or invites its Secretary: a created church sits on step one |
+| Three church endpoints for the operator — list, read one, create one | Anything that changes a church or invites its Secretary: the form creates one and nothing else acts on it |
 | The churches list and the Add a church form reading and writing the server: a church added in the console is a row in the database | Any way to edit a church, change its Secretary, or upload its logo — all three are still screens over a browser store |
 
 **The platform owner screens run on sample data only.** The owner screens —
@@ -145,17 +145,25 @@ account *counts*. Never a member, never a figure, never a record. The suite
 asserts the exact set of fields the response carries, because a leak is an
 extra key and only an exact comparison catches one.
 
-Four things the owner screens show still have no server behind them — message
-counts, delivery rates, Meta template approvals and card expiry. All four come
-from Meta, which this platform is not connected to, so they are absent from the
-response rather than defaulted to zero: a delivery rate of 0% is a claim, and
-"we have not been told" is the truth. **The churches list and the Add a church form now read and write that
-server.** A church added in the console is a row in the database, with its five
-steps, and it appears in the list because the list asked the server. The
-seeded sample churches are gone with it: WhatsApp health and the church
-detail screen now show the real churches, and the real churches have no
-message history, so those screens read as empty. That is the first time they
-have been honest.
+Message counts and delivery rates still have no server behind them. Both come
+from WhatsApp, which this platform is not connected to, so they are absent from
+the response rather than defaulted to zero: a delivery rate of 0% is a claim,
+and "we have not been told" is the truth. **The churches list and the Add a church form now read and write that
+server.** A church added in the console is a row in the database, and it appears
+in the list because the list asked the server. The seeded sample churches are
+gone with it: WhatsApp health and the church detail screen now show the real
+churches, and the real churches have no message history, so those screens read
+as empty. That is the first time they have been honest.
+
+**Every church sends from one number.** A per-church WhatsApp number, a display
+name for Meta to approve, a Meta admin contact to chase about it and a
+five-step onboarding tracker were all built, and all removed a few hours later
+when Michael settled it: the product has one Church Operations number and four
+of the tracker's five steps were steps of connecting a church's own. The Add a
+church form is four sections where it was six, and the rail beside it is two
+items where it was five. What replaces the tracker — whether the Secretary's
+login was sent, whether she has signed in — is designed and not yet built, so
+the screens say what is true instead of guessing at it.
 
 Everything else in the console is still a screen over the browser store —
 editing a church, changing its Secretary, uploading a logo, sending a reminder.
@@ -350,6 +358,14 @@ details — keep their other states in `design/source/`.
 `design/screens/owner/` holds **78 frames for 16 screens**: each at 390px and
 1280px, seven of them also at 1920px, every one in light and dark. The index
 references all 78, and a frame it does not reference is not a live screen.
+
+**That export lags the design canvas, and on at least two screens it is now
+wrong.** The canvas is the source of truth. Its Add a church has four sections
+and a two-item rail; the exported frame still has the six sections and five
+steps of 4 December. Its churches list has no onboarding state at all — every
+church is live, and "needs attention" means the Secretary has not signed in or
+the day's message limit was reached. Check a screen against the canvas before
+building it, not against the file in this folder.
 
 Six further screens sit in `design/screens/owner/parked/`. They were drawn for
 each church sending from its own WhatsApp number — connecting it, the Meta
