@@ -69,6 +69,25 @@ const phoneNumber = z
   .max(32, "That is longer than a phone number")
   .regex(/^[+()\d][\d\s().+-]*$/, "Use digits, spaces and + ( ) - only");
 
+/*
+  The same field when O2 marks it optional.
+
+  An untouched optional input submits "", not nothing, and `phoneNumber` alone
+  rejects "" on its minimum length — so the form's own empty Meta-admin phone
+  came back 400 "Enter the full number, including the country code" against a
+  field the owner was never asked to fill. The empty string is turned into
+  `null` BEFORE the shape is checked, the way `optionalText` does it below, so
+  "nobody answered" and "answered badly" stay different answers.
+*/
+const optionalPhone = () =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value.length === 0 ? null : value))
+    .nullish()
+    .transform((value) => value ?? null)
+    .pipe(phoneNumber.nullable());
+
 const requiredText = (max: number, message: string) =>
   z.string().trim().min(1, message).max(max, "That is longer than this field allows");
 
@@ -102,7 +121,7 @@ export const createChurchSchema = z.object({
 
   metaAdminName: requiredText(120, "Name whoever administers the church's Meta account"),
   metaAdminEmail: z.email("Enter a valid email address").max(254),
-  metaAdminPhone: phoneNumber.nullish().transform((value) => value ?? null),
+  metaAdminPhone: optionalPhone(),
 
   secretaryName: requiredText(120, "Name the church's first Secretary"),
   secretaryWhatsappNumber: phoneNumber,

@@ -92,7 +92,7 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 385 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 387 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
@@ -106,8 +106,9 @@ That is what now keeps this off the internet.
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
 | An Express server with helmet, an origin allow-list, uncacheable responses and five mounted routers | Deployment, and the hosting decision it waits on                            |
-| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The screens' own use of that backend: the three church endpoints answer, and the screens still read the local store |
+| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The rest of the console on the server: church detail, WhatsApp health and notifications still read the browser store |
 | Three church endpoints for the operator — list, read one, create one — with the created church, its onboarding state and its five steps written in one transaction | Anything that advances an onboarding step, changes a church, or invites its Secretary: a created church sits on step one |
+| The churches list and the Add a church form reading and writing the server: a church added in the console is a row in the database | Any way to edit a church, change its Secretary, or upload its logo — all three are still screens over a browser store |
 
 **The platform owner screens run on sample data only.** The owner screens —
 the church list, adding a church, connecting its WhatsApp, the church detail,
@@ -148,8 +149,18 @@ Four things the owner screens show still have no server behind them — message
 counts, delivery rates, Meta template approvals and card expiry. All four come
 from Meta, which this platform is not connected to, so they are absent from the
 response rather than defaulted to zero: a delivery rate of 0% is a claim, and
-"we have not been told" is the truth. The screens themselves still read the
-browser store; connecting them is the next slice.
+"we have not been told" is the truth. **The churches list and the Add a church form now read and write that
+server.** A church added in the console is a row in the database, with its five
+steps, and it appears in the list because the list asked the server. The
+seeded sample churches are gone with it: WhatsApp health and the church
+detail screen now show the real churches, and the real churches have no
+message history, so those screens read as empty. That is the first time they
+have been honest.
+
+Everything else in the console is still a screen over the browser store —
+editing a church, changing its Secretary, uploading a logo, sending a reminder.
+The two buttons on the churches list that send something now say so instead of
+writing a sent-email record into localStorage and showing it back.
 
 The written routes predate the move to multiple churches, so scoping every
 query and making every refusal identical came before mounting them rather than

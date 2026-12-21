@@ -13,7 +13,7 @@ This table is the mapping that naming would have given you.
 | `routes/OfferingRoute.ts` | `offeringsChurchIsolation` (52), `offeringScopingAndRefusals` (28), `mountedRoutes` (22), `offeringActorNames` (8) |
 | `routes/IncomeCategoryRoute.ts` | `incomeCategoryDuplicateNames` (7), and the category cases in `offeringsChurchIsolation` |
 | `routes/PlatformAuthRoute.ts` | `ownerAuth` (24) |
-| `routes/OwnerChurchRoute.ts` | `ownerChurches` (33) |
+| `routes/OwnerChurchRoute.ts` | `ownerChurches` (35) |
 | `routes/AuthRoute.ts` | `loginThrottle` (2) covers `/login`'s throttle only. **The rest of this router has no suite** — though `/refresh` and `/logout` now have an owner-side equivalent in `ownerAuth` that the church side could be held to. |
 | `app.ts` health route | `health` (4) |
 

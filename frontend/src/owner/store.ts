@@ -78,11 +78,78 @@ const update = (change: (state: OwnerState) => OwnerState): void => {
 export const useOwnerState = (): OwnerState =>
   useSyncExternalStore(subscribe, () => current, () => current);
 
-/// Back to the three seeded churches. The screens are for testing, and a
-/// tester needs a way back to a known state after breaking something.
-export const resetOwnerState = (): void => update(() => seedState());
+/*
+  The churches the server sent, replacing whatever this store held.
+
+  --- why the store is written to at all ---
+
+  O1 reads its churches from `api/OwnerChurchesApi.tsx` now. The console's
+  other screens — church detail, WhatsApp health, notifications — still read
+  this store, and a list of real churches beside screens that cannot find any
+  of them is a console of dead links. So the server's answer is pushed in here
+  and becomes the one set of churches every screen sees.
+
+  --- what that costs, stated rather than hidden ---
+
+  The seeded churches go, and with them every invented figure the console used
+  to show. WhatsApp health and notifications will look empty, because they
+  genuinely are: nothing has sent a message. That is the point, and it is the
+  first time those screens have told the truth.
+
+  Notifications naming a church that is no longer here are dropped with it. A
+  notification is a link to a record, and one pointing at nothing is worse
+  than one missing.
+
+  This is a staging post, not an architecture. Each screen moves to the server
+  as the endpoints behind it are written, and the last one to move takes this
+  function with it.
+*/
+export const replaceChurches = (churches: Church[]): void =>
+  update((state) => {
+    const known = new Set(churches.map((church) => church.id));
+    return {
+      ...state,
+      churches,
+      notifications: state.notifications.filter(
+        (notification) => !notification.churchId || known.has(notification.churchId),
+      ),
+    };
+  });
+
+/*
+  Back to a known state after breaking something, for the screens that are
+  still a prototype.
+
+  It no longer reseeds the churches. They come from the server now, and putting
+  three invented ones back underneath them would give the console two answers
+  to "which churches exist" — the list showing the real ones and every other
+  screen showing fixtures. What it resets is what no endpoint owns yet:
+  notifications, and the two platform-readiness flags.
+*/
+export const resetOwnerState = (): void =>
+  update((state) => {
+    const seeded = seedState();
+    const known = new Set(state.churches.map((church) => church.id));
+    return {
+      ...seeded,
+      churches: state.churches,
+      // Only the ones that point at a church still here, or at none.
+      notifications: seeded.notifications.filter(
+        (notification) => !notification.churchId || known.has(notification.churchId),
+      ),
+    };
+  });
 
 // --- reading: churches ------------------------------------------------------
+
+/*
+  Just the churches, for the four grouping helpers below.
+
+  They never read anything else off the state, and the screens that have moved
+  to the server hold a list rather than a whole store. Narrowing the parameter
+  is what lets those screens reuse this arithmetic instead of copying it.
+*/
+type ChurchList = Pick<OwnerState, "churches">;
 
 export const findChurch = (state: OwnerState, id: string | undefined): Church | undefined =>
   state.churches.find((church) => church.id === id);
@@ -187,18 +254,18 @@ export const churchHasLiveProblem = (church: Church): boolean =>
 /// Onboarding churches, longest waiting first, "so nobody goes quiet" — the
 /// church that has been stuck longest is the one most likely to have been
 /// forgotten.
-export const onboardingChurches = (state: OwnerState): Church[] =>
+export const onboardingChurches = (state: ChurchList): Church[] =>
   state.churches
     .filter((church) => church.status === "onboarding")
     .sort((a, b) => waitingDays(b) - waitingDays(a));
 
 /// Live churches with a current problem, for the top of "Needs attention".
-export const liveChurchesWithProblem = (state: OwnerState): Church[] =>
+export const liveChurchesWithProblem = (state: ChurchList): Church[] =>
   state.churches.filter(churchHasLiveProblem);
 
 /// Everything O1 puts under "Needs attention": every onboarding church, then
 /// every live church with a problem.
-export const needsAttentionChurches = (state: OwnerState): Church[] => [
+export const needsAttentionChurches = (state: ChurchList): Church[] => [
   ...onboardingChurches(state),
   ...liveChurchesWithProblem(state),
 ];
@@ -206,7 +273,7 @@ export const needsAttentionChurches = (state: OwnerState): Church[] => [
 /// Everything O1 puts under "Live": live churches with nothing currently
 /// wrong with them. A church with a problem is listed once, in "Needs
 /// attention", not twice.
-export const healthyLiveChurches = (state: OwnerState): Church[] =>
+export const healthyLiveChurches = (state: ChurchList): Church[] =>
   state.churches.filter((church) => church.status !== "onboarding" && !churchHasLiveProblem(church));
 
 export type Tone = "act" | "waiting" | "done" | "problem";
@@ -220,6 +287,9 @@ export const attentionChip = (church: Church): { tone: Tone; label: string } => 
     return { tone: "waiting", label: `Waiting ${days} ${days === 1 ? "day" : "days"}` };
   }
   if (church.status === "paused") return { tone: "waiting", label: "Paused" };
+  // Named rather than left to fall through to "Live", which is what a missing
+  // branch here used to produce.
+  if (church.status === "closed") return { tone: "waiting", label: "Closed" };
   if (churchHasLiveProblem(church)) {
     return { tone: "act", label: `Card expires ${formatCardExpiry(church)}` };
   }
@@ -230,6 +300,7 @@ export const attentionChip = (church: Church): { tone: Tone; label: string } => 
 /// of 5") and O4's ("Live" or "Paused").
 export const churchChip = (church: Church): { tone: Tone; label: string } => {
   if (church.status === "paused") return { tone: "waiting", label: "Paused" };
+  if (church.status === "closed") return { tone: "waiting", label: "Closed" };
   if (church.status === "live") return { tone: "done", label: "Live" };
   const { currentNumber, total } = stepProgress(church);
   return { tone: "waiting", label: `Waiting on church · step ${currentNumber} of ${total}` };
@@ -384,25 +455,6 @@ export const markAllNotificationsRead = (): void =>
 
 // --- writing: churches -------------------------------------------------------
 
-export type NewChurch = {
-  name: string;
-  shortName: string;
-  cityState: string;
-  sundayServices: string;
-  logoName?: string;
-  /// An object URL for the file the owner picked on O2. Session-only — the
-  /// prototype never uploads an image, the same reasoning logoName already
-  /// carries.
-  logoUrl?: string;
-  aiHelp: boolean;
-  whatsappNumber: string;
-  whatsappDisplayName: string;
-  metaAdminContactName: string;
-  metaAdminContactEmail: string;
-  metaAdminContactPhone: string;
-  secretaryFullName: string;
-  secretaryWhatsappNumber: string;
-};
 
 const HONORIFICS = new Set([
   "pastor",
@@ -455,70 +507,16 @@ export const usernameFor = (fullName: string): string => {
   return `${first[0]}.${last}`.toLowerCase();
 };
 
-const slugFor = (name: string): string =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
+/*
+  `addChurch` and the `slugFor` it used are gone. The form posts to
+  `POST /api/owner/churches` now, and the server derives the slug — two
+  derivations of the same handle, one of which the database has never seen, is
+  how a church ends up with a different id on screen from the one it has.
 
-export const addChurch = (input: NewChurch): string => {
-  const id = slugFor(input.name) || `church-${Date.now()}`;
-  // The seed's first church is the template for a new one: the same five
-  // steps, the same template count. It is always present, but the compiler
-  // cannot know that, and an empty seed should fail loudly rather than
-  // silently produce a church with no steps.
-  const seeded = seedState().churches[0];
-  if (!seeded) throw new Error("The owner seed has no church to build from");
-
-  update((state) => ({
-    ...state,
-    churches: [
-      ...state.churches,
-      {
-        id,
-        name: input.name,
-        shortName: input.shortName || input.name,
-        cityState: input.cityState,
-        logoName: input.logoName,
-        logoUrl: input.logoUrl,
-        sundayServices: input.sundayServices,
-        status: "onboarding",
-        aiHelp: input.aiHelp,
-        whatsapp: {
-          number: input.whatsappNumber,
-          displayName: input.whatsappDisplayName,
-          templatesApproved: 0,
-          templatesTotal: seeded.whatsapp.templatesTotal,
-        },
-        metaAdminContact: {
-          fullName: input.metaAdminContactName,
-          email: input.metaAdminContactEmail,
-          phone: input.metaAdminContactPhone,
-        },
-        secretary: {
-          fullName: input.secretaryFullName,
-          whatsappNumber: input.secretaryWhatsappNumber,
-          username: usernameFor(input.secretaryFullName),
-        },
-        // Every step still to do. Nothing is assumed done because a form was
-        // filled in — the whole point of the tracker is that Meta's approvals
-        // and the church's payment card happen outside this app.
-        steps: seeded.steps.map((step) => ({ ...step, state: "todo" as StepState, blockedSince: undefined })),
-        reminders: [],
-        startedAt: new Date().toISOString(),
-        userCount: 0,
-        activeUserCount: 0,
-        messagesSentThisMonth: 0,
-        messagesDeliveredThisMonth: 0,
-        messagesRetryingThisMonth: 0,
-        failedMessages: [],
-      },
-    ],
-  }));
-
-  return id;
-};
+  The local id it returned is why this had to go rather than stay as a
+  fallback: a church created here got an id no server row carried, and every
+  screen that linked to it linked to nothing.
+*/
 
 const mapChurch = (id: string, change: (church: Church) => Church) =>
   update((state) => ({

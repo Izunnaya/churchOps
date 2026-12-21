@@ -17,7 +17,13 @@
 */
 
 import foursquareCrest from "@/owner/assets/foursquare-crest.png";
-import type { FailedMessage, OnboardingStep, OwnerState, Reminder } from "@/owner/types";
+import type {
+  FailedMessage,
+  OnboardingStep,
+  OnboardingStepId,
+  OwnerState,
+  Reminder,
+} from "@/owner/types";
 
 /*
   The same five steps for every church. Worded twice: a step is described one
@@ -68,6 +74,19 @@ const steps = (): OnboardingStep[] => [
     state: "todo",
   },
 ];
+
+/*
+  One step's wording, without a state.
+
+  The server sends a step's identity and whether it is done; what the step is
+  CALLED is product copy and belongs here with the rest of it. Exported so the
+  mapping in `api/OwnerChurchesApi.tsx` reads from this one table rather than
+  carrying a second copy of five strings that can drift from these.
+*/
+export const stepCopy = (id: OnboardingStepId): Omit<OnboardingStep, "state"> => {
+  const { state: _state, ...copy } = steps().find((step) => step.id === id) ?? steps()[0];
+  return copy;
+};
 
 /// Marks the first `count` steps done and leaves the rest alone.
 const completed = (count: number, over: Partial<OnboardingStep>[] = []): OnboardingStep[] =>

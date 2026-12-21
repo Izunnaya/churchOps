@@ -697,6 +697,39 @@ withDatabase("POST /api/owner/churches", () => {
     expect(response.body.data.shortName).toBeNull();
   });
 
+  it("accepts the empty optional phone the form actually submits", async () => {
+    /*
+      A regression, and it reached a browser. An untouched optional input
+      submits "", not nothing, and the phone field rejected "" on its minimum
+      length — so a form with the Meta admin's own phone left blank, which is
+      how O2 marks it, came back 400 against a field nobody was asked to fill.
+
+      The case above this one covers the optional TEXT fields and passed
+      throughout. The phone took a different path and nothing tested it, which
+      is the whole reason to send the exact shape the form sends.
+    */
+    const response = await request(app)
+      .post("/api/owner/churches")
+      .set(bearer(operatorToken))
+      .send({ ...VALID_FORM, name: "Light of Nations Chapel", metaAdminPhone: "" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.metaAdminContact.phone).toBeNull();
+    expect((await storedChurch(response.body.data.id))!.metaAdminPhone).toBeNull();
+  });
+
+  it("still refuses an optional phone that was filled in badly", async () => {
+    // "Nobody answered" and "answered badly" stay different answers. Treating
+    // "" as absent must not turn the field into one that accepts anything.
+    const response = await request(app)
+      .post("/api/owner/churches")
+      .set(bearer(operatorToken))
+      .send({ ...VALID_FORM, name: "Shepherd's Gate", metaAdminPhone: "call the office" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details.fields.metaAdminPhone).toBeDefined();
+  });
+
   it("enables no modules, because what this church has is not decided here", async () => {
     // DEC-17 — whether modules are church-editable configuration or a
     // platform-set entitlement — is open, and a create that quietly turned

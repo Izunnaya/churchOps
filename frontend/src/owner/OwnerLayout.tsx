@@ -141,10 +141,13 @@ const OwnerLayout = () => {
         </div>
 
         {/*
-          Not in the design, and deliberately so. These screens run on
-          invented data in the browser, and anyone testing them needs a way
-          back to a known state after breaking something. It goes when a
-          real API does.
+          Not in the design, and deliberately so. The screens that still run on
+          invented data in the browser need a way back to a known state after
+          somebody testing them breaks one.
+
+          It no longer touches the churches — those come from the server, and
+          this button cannot put a church back that the server does not have.
+          It goes screen by screen, with the last one to move to the server.
         */}
         <button
           type="button"

@@ -30,12 +30,22 @@ import {
   needsAttentionChurches,
   ordinal,
   reminderEmailContent,
-  sendReminder,
   stepProgress,
-  useOwnerState,
 } from "@/owner/store";
+import { useOwnerChurches } from "@/api/OwnerChurchesApi";
 import { useWideLayout } from "@/owner/useWideLayout";
+import { toast } from "sonner";
 import type { Church, OnboardingStepId } from "@/owner/types";
+
+/*
+  Both buttons on this screen that send something are still unconnected.
+
+  They used to write a "reminder sent" row into localStorage and then show the
+  history of it, which read on screen as an email that had gone out. Nothing
+  sends one: there is no endpoint, and the screens that chased a church's Meta
+  admin are parked. Saying so is the only honest state until there is.
+*/
+const NOTHING_SENT = "Reminders are not connected yet, so nothing was sent.";
 
 const lastReminderLabel = (church: Church): string | null => {
   const last = church.reminders[church.reminders.length - 1];
@@ -218,9 +228,20 @@ const LiveRow = ({
             </>
           ) : null}
         </p>
+        {/*
+          The separator belongs to the number, not to the line. A church
+          provisioned before the form existed has no number on file, and a
+          hard-coded "·" left the row reading "5 users ·" with nothing after
+          it.
+        */}
         <p className="mt-0.5 hidden text-owner-ink-3 text-secondary sm:block">
-          {church.userCount} {church.userCount === 1 ? "user" : "users"} ·{" "}
-          <span className="owner-num">{church.whatsapp.number}</span>
+          {church.userCount} {church.userCount === 1 ? "user" : "users"}
+          {church.whatsapp.number ? (
+            <>
+              {" · "}
+              <span className="owner-num">{church.whatsapp.number}</span>
+            </>
+          ) : null}
         </p>
       </div>
       {deliveredPercent !== null ? (
@@ -288,14 +309,26 @@ const Section = ({
 );
 
 const ChurchesPage = () => {
-  const state = useOwnerState();
+  /*
+    From the server, not from the browser. This was the screen that made the
+    console look real while every church on it lived in localStorage.
+  */
+  const { churches, isLoading, isError } = useOwnerChurches();
   const [query, setQuery] = useState("");
   const [remindChurch, setRemindChurch] = useState<Church | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useWideLayout();
 
-  const attention = needsAttentionChurches(state);
-  const live = healthyLiveChurches(state);
+  /*
+    The grouping and the sums stay in `store.ts` — which church needs
+    attention, how long it has waited, which step it is on. Those are pure
+    functions over a church, and they are the same arithmetic whether the
+    church came from the server or from a fixture. Only where the churches
+    come from has changed.
+  */
+  const listState = useMemo(() => ({ churches }), [churches]);
+  const attention = needsAttentionChurches(listState);
+  const live = healthyLiveChurches(listState);
 
   const filteredAttention = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -308,7 +341,7 @@ const ChurchesPage = () => {
 
   const remindType = remindChurch?.status === "onboarding" ? "step" : "card-expiry";
 
-  const total = state.churches.length;
+  const total = churches.length;
   const attentionCount = attention.length;
 
   /// The panel always has something in it: whatever the owner picked, or
@@ -329,6 +362,21 @@ const ChurchesPage = () => {
     </label>
   );
 
+  if (isLoading) {
+    return <p className="text-owner-ink-3 text-body">Loading churches…</p>;
+  }
+
+  if (isError) {
+    return (
+      <div>
+        <h1 className="text-owner-ink owner-page-title">Churches</h1>
+        <p className="mt-2 text-owner-ink-2 text-body">
+          We could not load the churches just now. Check your connection and try again.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div>
       {/*
@@ -344,7 +392,15 @@ const ChurchesPage = () => {
             {attentionCount > 0 ? (
               <>
                 {" "}
-                · <span className="font-semibold text-owner-state-act-ink">{attentionCount} need attention</span>
+                ·{" "}
+                {/*
+                  "1 needs attention", not "1 need". The seeded list always had
+                  two or more, so the singular was unreachable until the
+                  churches started coming from a database that can hold one.
+                */}
+                <span className="font-semibold text-owner-state-act-ink">
+                  {attentionCount} {attentionCount === 1 ? "needs" : "need"} attention
+                </span>
               </>
             ) : null}
           </p>
@@ -439,8 +495,8 @@ const ChurchesPage = () => {
             confirmLabel="Send reminder"
             onCancel={() => setRemindChurch(null)}
             onConfirm={() => {
-              sendReminder(remindChurch.id, "step");
               setRemindChurch(null);
+              toast.error(NOTHING_SENT);
             }}
           />
         ) : (
@@ -451,8 +507,8 @@ const ChurchesPage = () => {
             confirmLabel="Send email"
             onCancel={() => setRemindChurch(null)}
             onConfirm={() => {
-              sendReminder(remindChurch.id, "card-expiry");
               setRemindChurch(null);
+              toast.error(NOTHING_SENT);
             }}
           />
         )

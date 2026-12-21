@@ -21,7 +21,10 @@ import Field, { inputClassName } from "@/owner/components/Field";
 import LogoUpload from "@/owner/components/LogoUpload";
 import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, SecondaryButton, LinkButton } from "@/owner/components/Buttons";
-import { addChurch, churchInitials, ordinal, usernameFor } from "@/owner/store";
+import { toast } from "sonner";
+import { getDisplayMessage } from "@/lib/api-client";
+import { useCreateChurch } from "@/api/OwnerChurchesApi";
+import { churchInitials, ordinal, usernameFor } from "@/owner/store";
 
 type Draft = {
   name: string;
@@ -113,6 +116,7 @@ const Section = ({
 
 const AddChurchPage = () => {
   const navigate = useNavigate();
+  const { createChurch, isCreating } = useCreateChurch();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [displayNameTouched, setDisplayNameTouched] = useState(false);
   const [aiHelp, setAiHelp] = useState(false);
@@ -163,23 +167,56 @@ const AddChurchPage = () => {
   const nameMismatch =
     draft.whatsappDisplayName.trim().length > 0 && draft.whatsappDisplayName.trim() !== draft.name.trim();
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (missing.length > 0) {
       setShowErrors(true);
       return;
     }
 
-    const id = addChurch({
-      ...draft,
-      sundayServices: servicesSummary(services),
-      shortName: draft.shortName.trim() || draft.name.trim(),
-      logoName: draft.logoName.trim() || undefined,
-      logoUrl: logoPreviewUrl ?? undefined,
-      metaAdminContactPhone: draft.metaAdminContactPhone || draft.whatsappNumber,
-      aiHelp,
-    });
-    navigate(`/owner/churches/${id}/connect`);
+    /*
+      The church is written on the server now. It used to be written into
+      localStorage, which is why a church added here never appeared in the
+      database — the form said "Create church" and created nothing.
+
+      `shortName` is sent only when the owner gave one. The local store used to
+      fall back to the full name here; the server records "nobody answered" as
+      nothing and the screens fall back when they render, so the fallback
+      belongs there and not in the stored row.
+    */
+    try {
+      await createChurch({
+        name: draft.name.trim(),
+        shortName: draft.shortName.trim(),
+        cityState: draft.cityState.trim(),
+        sundayServices: servicesSummary(services),
+        whatsappNumber: draft.whatsappNumber.trim(),
+        whatsappDisplayName: draft.whatsappDisplayName.trim(),
+        metaAdminName: draft.metaAdminContactName.trim(),
+        metaAdminEmail: draft.metaAdminContactEmail.trim(),
+        metaAdminPhone: draft.metaAdminContactPhone.trim(),
+        secretaryName: draft.secretaryFullName.trim(),
+        secretaryWhatsappNumber: draft.secretaryWhatsappNumber.trim(),
+        aiHelpEnabled: aiHelp,
+      });
+    } catch (error) {
+      toast.error(
+        getDisplayMessage(error, "We could not create the church just now. Try again."),
+      );
+      return;
+    }
+
+    /*
+      To the list, not to the tracker.
+
+      O2's spec says Create church opens O3, and O3 is parked: every church now
+      sends from the one Church Operations number, so there is nothing to
+      connect, and that screen still reads its church out of the browser.
+      Sending a church that exists on the server to a screen that cannot see it
+      would be worse than landing one screen earlier. The new church is at the
+      top of "Needs attention".
+    */
+    navigate("/owner");
   };
 
   return (
@@ -232,6 +269,13 @@ const AddChurchPage = () => {
                 required
               />
             </div>
+            {/*
+              The preview is local and stays local: there is no upload
+              endpoint and `Church.logoFileId` is still null for every row.
+              Choosing a file shows what the mark will look like and saves
+              nothing, which is the one thing about this form that is still
+              what it was.
+            */}
             <LogoUpload
               initials={churchInitials(draft.name || draft.shortName || "?")}
               previewUrl={logoPreviewUrl}
@@ -428,7 +472,14 @@ const AddChurchPage = () => {
           {/* Cancel is a muted text link beside the one primary button, not
               a second button competing with it. */}
           <div className="mt-12 flex items-center gap-2.5 border-t border-owner-line pt-6">
-            <PrimaryButton type="submit">Create church</PrimaryButton>
+            {/*
+              Disabled while the request is in flight. A double submit on a
+              slow connection is two churches, and the second is a duplicate
+              nobody asked for — the server gives it its own slug and keeps it.
+            */}
+            <PrimaryButton type="submit" disabled={isCreating}>
+              {isCreating ? "Creating…" : "Create church"}
+            </PrimaryButton>
             <LinkButton type="button" className="ml-2 text-owner-ink-3" onClick={() => navigate("/owner")}>
               Cancel
             </LinkButton>

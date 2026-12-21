@@ -34,6 +34,15 @@ export const AUTH_PATH = "/api/auth";
   so the two sessions below are kept apart in this file as well.
 */
 export const OWNER_AUTH_PATH = "/api/owner/auth";
+/*
+  Everything the operator reaches, sign-in included. `surfaceFor` keys on this
+  rather than on OWNER_AUTH_PATH, so an operator endpoint added later is on the
+  operator's surface by virtue of its path instead of by somebody remembering
+  to widen a condition — which is exactly what went wrong when
+  `/api/owner/churches` was mounted and every request to it went out carrying
+  the church surface's (absent) token and came back 401.
+*/
+export const OWNER_PATH = "/api/owner";
 export const OFFERINGS_PATH = "/api/offerings";
 export const INCOME_CATEGORIES_PATH = "/api/income-categories";
 
@@ -110,7 +119,7 @@ type Surface = "church" | "owner";
 const tokens: Record<Surface, string | null> = { church: null, owner: null };
 
 function surfaceFor(path: string): Surface {
-  return path.startsWith(OWNER_AUTH_PATH) ? "owner" : "church";
+  return path.startsWith(OWNER_PATH) ? "owner" : "church";
 }
 
 export function setAccessToken(token: string | null) {

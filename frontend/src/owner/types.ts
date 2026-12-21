@@ -47,7 +47,11 @@ export type OnboardingStep = {
   blockedSince?: string;
 };
 
-export type ChurchStatus = "onboarding" | "live" | "paused";
+/// The four the server can send. "closed" has no owner screen of its own —
+/// O1 does not list one and the server leaves it out of the list — but a
+/// church read by id can be closed, so the screens have to be able to name it
+/// rather than fall through to "Live".
+export type ChurchStatus = "onboarding" | "live" | "paused" | "closed";
 
 /// A reminder the owner sent while a church was stuck, or about an expiring
 /// card. O3 shows the history as "last reminder, and a count"; O3a is what
