@@ -13,6 +13,19 @@ are the new ones. Read the five canvas notes dated 16 and 17 Dec in
 `design/source/canvas-notes.md` before starting anything: they carry decisions
 this plan's older sections predate.
 
+**What changed on 21 December (DEC-28).** The one-number world is final: the per-church
+WhatsApp number is not coming back, and nor is the Meta admin contact who existed to approve
+one. That resolves a conflict this plan carried from 17 December, where Phase 3 was parked
+because "there is no church number to connect, no Meta admin to chase" while Phase 2 still
+said the Add a church screen was "unchanged" and still collected both. **Phase 2 was wrong and
+is corrected below.** Also gone: the five-step onboarding tracker, four of whose steps were
+steps of connecting a church's own number, and with it the `ChurchOnboardingStep` table.
+
+**The export in `design/screens/owner/` lags the canvas, and on two screens it is now wrong.**
+`add-a-church-desktop.html` still shows six sections and a five-step rail. The canvas's O1 has
+no onboarding state at all. Check a screen against the canvas before building it — see the
+source-of-truth order below, which has changed for this reason.
+
 ## What this is
 
 The owner screens O1–O7 already exist in `frontend/src/owner/`. They were built on 4–5 Dec
@@ -26,12 +39,23 @@ design, one screen at a time, starting with the foundations every screen shares.
 
 ## Source of truth, in order
 
-1. `design/Owner journey spec.md` — what each screen does, what each button does, what data
-   it needs. **Behaviour comes from here.**
-2. `design/screens/owner/*.html` — the frames. **Copy, colour, size and spacing come from
-   here.** Open `design/index.html` through a local web server and click through. That index
+**Changed 21 December.** The local export used to sit at the top of this list for copy and
+layout. It is an export, it lags, and following it is how O2 came to be built with two
+sections that describe nothing. The canvas now wins, as CLAUDE.md already said it did.
+
+1. **The design canvas**, "Church Ops: all journeys" —
+   `https://claude.ai/artifact/4soh9iuNonDTZCZuR8wsid`. Read its artboards with the Artifact
+   tool: `list` with `scope: "files"`, then `read` a `project/*.dc.html`. **Where it and the
+   export disagree, it wins, and it is read-only to us** — fix the app to match it, not the
+   other way round.
+2. `design/Owner journey spec.md` — what each screen does, what each button does, what data
+   it needs. Behaviour comes from here **where the canvas has not changed it**. It is dated
+   4 December and predates both the one-number decision and the import flow.
+3. `design/screens/owner/*.html` — the frames, as a convenience for tokens, spacing and
+   sizes. Open `design/index.html` through a local web server and click through. That index
    references all 78 live frames; **a frame it does not reference is not a live screen**, and
-   `design/screens/owner/parked/` is excluded from it deliberately.
+   `design/screens/owner/parked/` is excluded from it deliberately. **Do not take copy or
+   section structure from here without checking the canvas.**
 3. `design/source/canvas-notes.md` — the canvas's own notes, including the three written on
    16 and 17 Dec that settle the import flow, the Secretary's form and the message wording.
    Where these and the 4 Dec journey spec disagree, **these are newer and win.**
@@ -278,20 +302,56 @@ and the mobile tab bar is a stacked 64px bar with a top indicator on the active 
 # Phase 1 — O1 Churches
 
 Route `/owner`. File `frontend/src/owner/pages/ChurchesPage.tsx`.
-Frames: `O1-churches-{desktop,mobile}[-dark].html`. Spec: "O1 Churches".
+Canvas artboard: `project/Main.dc.html`. Frames:
+`o1-churches-{desktop,mobile,wide}[-dark].html` (the names below said `O1-churches-*`; they
+were renamed in the 17 Dec export and this section was not updated with them).
 
-## 1.1 Behaviour (from the spec — already built, verify it still holds)
+**Corrected 21 December, and NOT yet built.** 1.1 and 1.2 below are the 14 December screen.
+The canvas has moved further than DEC-28 alone required, and the rest of this phase — the
+layout notes in 1.3 — still stands.
+
+## 1.1 Behaviour
+
+**What the canvas shows now.** There is **no onboarding status at all**: every church is Live,
+and the church's row says how long it has been waiting for its Secretary rather than which
+onboarding step it is on.
 
 - A search box, then two groups: **Needs attention**, then **Live**.
-- Needs attention holds two different things side by side: churches still onboarding (longest
-  waiting first, with step, progress bar, last reminder and a grey "Waiting N days" chip) and
-  live churches with a problem (for now an expiring Meta card, as an amber chip).
-- Row actions: **Remind** opens O3a, **Email contact** opens O5c. The row itself opens **O3**
-  for an onboarding church and **O4** for a live church.
-- Live rows show user count, WhatsApp number and this month's delivery rate.
+- Needs attention holds two kinds of thing:
+  - a church whose Secretary has not signed in — "Live since Thu 3 Dec · Secretary hasn't
+    signed in · login sent Thu 3 Dec", a grey **Waiting N days** chip, action **Resend login**;
+  - a church that hit the day's send limit — "Live · reached today's WhatsApp limit of 200 at
+    8:30 AM · the rest went in-app and by email", an amber **Limit reached** chip, action
+    **Raise limit**.
+- Live rows show the user count, how many of them get WhatsApp alerts, and the delivery rate.
 - **Add church** opens O2.
 
-## 1.2 Exact copy (desktop frame)
+**Three fields the server does not have, which is why this is unbuilt:**
+`secretaryLoginSentAt`, `secretarySignedInAt`, and whatever records the daily send limit with
+the time it was reached. Writing those sentences without them asserts both halves. Until they
+exist the row says "Set up · the Secretary has not signed in yet", which is the only true
+thing left, and the progress bar is not rendered at all.
+
+**The same question decides `ChurchStatus`.** The canvas implies a church is live from the
+moment it is created. The server starts one at `ONBOARDING`, because `ACTIVE` is the one status
+a session is admitted to and nothing yet sends a Secretary a login — a church created today
+genuinely has nobody who can sign in. Open under DEC-28; settle it in the same slice as those
+three fields, not before.
+
+## 1.1a Superseded behaviour (the 14 December screen, for the record)
+
+- Needs attention held churches still onboarding (longest waiting first, with step, progress
+  bar, last reminder and a grey "Waiting N days" chip) and live churches with an expiring Meta
+  card as an amber chip.
+- Row actions: **Remind** opened O3a, **Email contact** opened O5c. The row opened **O3** for
+  an onboarding church and **O4** for a live church.
+- Live rows showed user count, the church's own WhatsApp number and this month's delivery rate.
+
+None of that survives: O3 and O3a are parked, there is no Meta card and no per-church number,
+and the five-step tracker is gone. Both row actions are on screen and unconnected; they say so
+rather than writing a sent-email record into the browser.
+
+## 1.2 Exact copy (from the canvas, 21 December)
 
 ```
 Churches
@@ -300,15 +360,20 @@ Churches
 
 NEEDS ATTENTION  2
 GA   Grace Assembly, Enugu
-     Onboarding step 3 of 5 · no payment card on Meta · last reminder Tue 1 Dec
-     [5-segment bar]                    ⏱ Waiting 4 days    [Remind]  ›
+     Live since Thu 3 Dec · Secretary hasn't signed in · login sent Thu 3 Dec
+                                        ⏱ Waiting 4 days    [Resend login]  ›
 CG   Christ the Good Shepherd Evangelical Fellowship, Ibadan
-     Live · messages stop if the card on Meta runs out
-                                        ▣ Card expires 31 Dec  [Email contact]  ›
+     Live · reached today's WhatsApp limit of 200 at 8:30 AM · the rest went
+     in-app and by email
+                                        ▣ Limit reached      [Raise limit]   ›
 LIVE  1
 FT   Foursquare TBC, Lagos              98%
-     14 users · +234 809 114 2200       delivered     ✓ Live   ›
+     14 users · 9 get WhatsApp alerts   delivered     ✓ Live   ›
 ```
+
+Singular and plural both occur now that the list comes from a database that can hold one of
+something: "1 church", "1 **needs** attention", "1 user". The seeded list never had fewer than
+two, so the singular was unreachable and read wrong the first time it appeared.
 
 ## 1.3 Changes against the current page
 
@@ -347,20 +412,28 @@ colours, and the delivery figure sits right-aligned above the word "delivered".
 # Phase 2 — O2 Add a church
 
 Route `/owner/churches/new`. File `pages/AddChurchPage.tsx`.
-Frames: `add-a-church-{desktop,mobile}[-dark].html`. Spec: "O2 Add a church".
-Renamed on 17 Dec from `O2-add-a-church-*`. The screen itself is unchanged, except that its
-**Import onboarding form** link now opens Import a church (Phase 9).
+Canvas artboard: `project/D-O2-Add-church.dc.html`. Frames:
+`add-a-church-{desktop,mobile}[-dark].html` — **the exported frames are the 4 December form
+and are wrong**; read the artboard.
+
+**Corrected 21 December.** This section used to say the screen was unchanged. It was not: the
+canvas has four sections where the export has six, and a two-item rail where the export has
+five. Built to the canvas, and done.
 
 ## 2.1 Behaviour
 
-- Sections in order: **The church** (name, short name optional, city and state, logo optional)
-  · **Sunday services** (optional) · **Church WhatsApp** (number + name shown on WhatsApp) ·
-  **Meta admin contact** (name, email, own phone optional) · **First Secretary** (name,
-  WhatsApp number) · **AI help** (a checkbox).
-- The WhatsApp name **fills itself from the church name until it is edited**. If the two
-  differ, warn: "Meta may reject it".
-- Phone fields carry a country prefix, default **NG +234**, and accept any format.
-- **Create church** opens O3 for the new church.
+- Sections in order: **The church** (name, short name optional, city and state, logo
+  optional) · **Sunday services** (optional) · **First Secretary** (name, WhatsApp number) ·
+  **AI help** (a checkbox). **Four, not six.** Church WhatsApp and Meta admin contact are gone
+  with DEC-28, and with them the display name that auto-filled from the church name.
+- Phone fields carry a country prefix, default **NG +234**, and accept any format. The server
+  stores the number as typed and does not normalise it: the Secretary reads it back to check
+  it is hers, and that is the comparison the field exists for.
+- **Create church** posts to `POST /api/owner/churches` and returns to the churches list. The
+  spec said it opens O3; O3 is parked and still reads its church out of the browser, so
+  sending a church that exists on the server to a screen that cannot see it would be worse.
+- **The logo is not uploaded.** The preview is local and `Church.logoFileId` is null on every
+  row. There is no upload endpoint.
 - **"Import onboarding form" is not decided yet.** It appears in the frame as a link. Do not
   wire it to anything. Do not invent its behaviour.
 
@@ -373,32 +446,30 @@ Section intros, in order:
 - Logo — "PNG or JPG, 256 px or larger. Until then, the initials are used." · button
   "Choose file"
 - Sunday services — "Optional. The Secretary can change these later." · "+ Add service"
-- Church WhatsApp — "Every message the church sends comes from this number"
-- WhatsApp Business number — helper "Paste it any way. We tidy the format."
-- Name shown on WhatsApp — helper "Copied from the church name. Meta checks they match."
-- Meta admin contact — "Connects WhatsApp with you. Needs admin access to the church's Meta
-  business account." · Email helper "Setup instructions and reminders go here."
-- First Secretary — "Gets a login once the church's WhatsApp is live, then adds everyone else"
+- First Secretary — "Gets a login on WhatsApp straight away, then adds everyone else" (it read
+  "once the church's WhatsApp is live" until DEC-28; there is no church WhatsApp to go live)
 - AI help — checkbox label "The church agreed to AI help on its onboarding form", helper
   "Drafts and suggestions only, never totals or approvals. Leave unticked if the form says no
   or is blank."
 - Buttons: **Create church** (primary) · Cancel
 
-Right-hand "AFTER YOU CREATE IT" rail, numbered 1–5:
+Right-hand "AFTER YOU CREATE IT" rail, numbered 1–2 (it was five until DEC-28; the first four
+were steps of connecting a church's own number):
 
-1. **Connect WhatsApp** — "The Meta admin contact uses Meta's connect button."
-2. **Approvals** — "Meta checks the name and message wording."
-3. **Payment card** — "The church adds a card on Meta."
-4. **Test message** — "Sent to you from the church's number."
-5. **Secretary login** — "Sent automatically, then they add everyone else."
+1. **Secretary login** — "Sent on WhatsApp from Church Operations. They add everyone else."
+2. **Alerts** — "In-app and email work from day one. Members turn on WhatsApp alerts on their
+   own profile."
+
+Neither is wired. Nothing sends a Secretary a login and nothing records that one was sent, so
+the rail states what happens next and no screen claims either has happened.
 
 ## 2.3 Changes
 
 Restyle to the Phase 0 foundations: mono uppercase section headers, corrected field and
-button tokens, 16px inputs on `--field`. Read
-`design/screens/owner/add-a-church-desktop.html` for the exact field widths, section
-spacing and the rail's placement before writing the JSX, and check the mobile frame for where
-the rail goes on a narrow screen.
+button tokens, 16px inputs on `--field`. Take field widths, section spacing and the rail's
+placement from the canvas artboard, **not** from
+`design/screens/owner/add-a-church-desktop.html`, which is the 4 December six-section form.
+The mobile artboard shows where the rail goes on a narrow screen.
 
 The AI-help checkbox copy is load-bearing: it records what the church agreed to on its
 onboarding form. Do not reword it.

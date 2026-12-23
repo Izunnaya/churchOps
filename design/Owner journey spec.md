@@ -4,6 +4,12 @@
 
 The screens are mockups. Build them as real components and don't copy their inline styles. Copy, colours and spacing can be taken from the HTML.
 
+> **Partly superseded, read this first — 21 December 2026.** This spec is dated 4 December and describes a product where **each church sends from its own WhatsApp number**. It no longer does. Every church sends from the one Church Operations number (DEC-28), so everything below about a church's own number, the Meta admin contact who approved it, the setup reminders, the payment card on Meta and the five-step onboarding tracker describes something that does not exist.
+>
+> **Dead:** O3 and its dialogs (Connect church WhatsApp, Send reminder, Setup instructions, Change Meta admin contact) — their frames are in `screens/owner/parked/`. **Changed:** O2 has four sections, not six, and a two-item rail, not five; O1 has no onboarding state at all. **Still accurate:** the shared pieces, the collapsible and confirm-dialog patterns, O5b's reason-to-fix table, and the general shape of O4 and O7.
+>
+> The design canvas at https://claude.ai/artifact/4soh9iuNonDTZCZuR8wsid is the source of truth and is newer than both this file and the export in `screens/owner/`. `docs/OWNER-SCREENS-IMPLEMENTATION-PLAN.md` says which phases this affects.
+
 ---
 
 ## Shared pieces
