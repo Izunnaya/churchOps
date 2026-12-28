@@ -27,3 +27,9 @@ ownerChurchesRouter.post(
 );
 
 ownerChurchesRouter.get("/:id", controller.show);
+
+ownerChurchesRouter.patch(
+  "/:id",
+  validate({ body: controller.updateChurchSchema }),
+  controller.update,
+);

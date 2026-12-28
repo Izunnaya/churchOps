@@ -6,7 +6,7 @@ import { isUniqueViolation, notFound } from "../lib/errors";
 import { param } from "../lib/http";
 
 /*
-  The platform owner's churches: list, read one, create one.
+  The platform owner's churches: list, read one, create one, edit one's details.
 
   --- why this is not scoped ---
 
@@ -130,6 +130,74 @@ export const createChurchSchema = z.object({
   aiHelpEnabled: z.boolean().default(false),
 });
 
+/*
+  Optional text a PATCH can also CLEAR.
+
+  `optionalText` above cannot be reused here, and the difference is the whole
+  point of a PATCH: it folds undefined into `null`, so a field the caller never
+  mentioned would be emptied. Here `undefined` means "leave it alone" and
+  `null` means "the church has no short name", and the two have to stay apart
+  all the way to the `data` object below. "" still becomes `null`, for the same
+  reason it does on create — a cleared input is an answer of "none", not a
+  stored blank.
+*/
+const clearableText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, "That is longer than this field allows")
+    .transform((value) => (value.length === 0 ? null : value))
+    .nullable()
+    .optional();
+
+/*
+  Edit a church's details — the three fields the owner console's "Edit details"
+  dialog holds, and nothing else.
+
+  Every field is optional because the dialog may send only what changed, and a
+  body naming none of the three is refused: a PATCH that asks for nothing is a
+  mistake on the caller's side, and answering it 200 with an unchanged church
+  would report a save that saved nothing.
+
+  What is deliberately NOT here: `slug`, because it is identity and a rename
+  must not move a church out from under anything keyed on it; `status`, the
+  onboarding timestamps and `liveSince`, which are lifecycle rather than
+  details and whose owner screen is DEC-28's open question; `enabledModules`
+  (DEC-17); and the Secretary's name and number, which decide where a login is
+  sent and so are account identity, not a detail. Each of those needs its own
+  endpoint and its own decision.
+*/
+export const updateChurchSchema = z
+  .object({
+    name: requiredText(120, "Give the church its name").optional(),
+    shortName: clearableText(60),
+
+    /*
+      Present-or-absent, like `name`, and never `null`. `createChurchSchema`
+      makes `cityState` required, so letting a PATCH clear it would let an edit
+      put a church into a state the create form forbids — a church on the list
+      with no city, which O2 has no way to produce. `shortName` stays clearable
+      because O2 itself treats it as optional.
+    */
+    cityState: requiredText(120, "Say where the church is").optional(),
+  })
+  .refine(
+    (input) =>
+      input.name !== undefined ||
+      input.shortName !== undefined ||
+      input.cityState !== undefined,
+    /*
+      Reported against `name`, not against the object.
+
+      `validate` keys a field message on the issue's path, and an object-level
+      refine has none — it would arrive as a field called "body", which no form
+      has and nothing would highlight, so the only refusal this route can give
+      would render nowhere. `name` is the first field of the dialog and the one
+      a person looking for what to change looks at first.
+    */
+    { message: "Change something before saving", path: ["name"] },
+  );
+
 // ---------------------------------------------------------------------------
 // Presenting
 // ---------------------------------------------------------------------------
@@ -252,6 +320,62 @@ export async function create(req: Request, res: Response) {
   const church = await createWithFreeSlug(input, startedAt);
 
   res.status(201).json({ data: presentChurch(church) });
+}
+
+/*
+  Edit a church's details.
+
+  One row and three columns, so no transaction: `prisma.$transaction` around a
+  single `update` buys nothing and would suggest something else in here needed
+  it, exactly as the note on `create` says.
+
+  **The slug is not touched by a rename.** It is derived from the name on
+  create, so regenerating it here would look consistent — and it is the one
+  thing that must not happen. The slug is how a church is identified; moving it
+  under a correction to a spelling would move the church out from under
+  anything holding the old one. A church that wants a different handle needs a
+  deliberate change of identity, not a side effect of fixing a typo.
+*/
+export async function update(req: Request, res: Response) {
+  // Read first, so an id that names nothing answers with the one sentence
+  // `show` answers with. Letting Prisma's P2025 reach `errorHandler` instead
+  // would answer a missing church with a 500.
+  const [existing] = await readChurches({ id: param(req, "id") });
+  if (!existing) throw notFound();
+
+  const input = req.body as z.infer<typeof updateChurchSchema>;
+
+  /*
+    Spread per field rather than `data: input`.
+
+    Prisma would read `undefined` as "no change" either way, so this is not
+    about correctness today — it is about what the next edit can see. Written
+    out, the three columns this route may touch are the three columns on the
+    page, and a fourth cannot arrive by having been added to the schema. Spread
+    straight from the body, every key the schema grows is a column this route
+    silently starts writing, and `status` and the Secretary's number are two
+    keys away.
+
+    The `!== undefined` test is also where the clear lives: a key the caller
+    never sent leaves the column alone, and an explicit `null` empties it.
+  */
+  const church = await prisma.church.update({
+    where: { id: existing.id },
+    data: {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.shortName !== undefined ? { shortName: input.shortName } : {}),
+      ...(input.cityState !== undefined ? { cityState: input.cityState } : {}),
+    },
+    /// The same select as `readChurches`, written out because this is a write
+    /// and that helper is a `findMany`. It is the third copy of a DEC-15
+    /// boundary: if one of them ever widens past a status, widen none of them
+    /// — load no name, no email and no role here either.
+    include: {
+      users: { select: { status: true } },
+    },
+  });
+
+  res.json({ data: presentChurch(church) });
 }
 
 /*

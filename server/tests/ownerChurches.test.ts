@@ -4,7 +4,19 @@ import app from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken } from "../src/lib/auth";
 import { signOwnerAccessToken } from "../src/lib/ownerAuth";
-import { ChurchStatus, Role, UserStatus } from "../src/generated/prisma/enums";
+import {
+  createChurchSession,
+  createOperatorSession,
+  SESSION_ID_THAT_NAMES_NOTHING,
+  sessionStates,
+  signOperatorTokenWithSession,
+} from "./sessionFixtures";
+import {
+  ChurchStatus,
+  PlatformOperatorStatus,
+  Role,
+  UserStatus,
+} from "../src/generated/prisma/enums";
 
 /*
   The platform owner's churches: GET, POST and GET /:id under
@@ -57,6 +69,7 @@ const LIVE_CHURCH_ID = `${PREFIX}-live`;
 const CLOSED_CHURCH_ID = `${PREFIX}-closed`;
 
 let operatorToken: string;
+let operatorId: string;
 let databaseError: unknown = null;
 
 /// A well-formed church, as O2 submits one. Cases that test a single rule
@@ -115,7 +128,9 @@ async function emptyFixtures() {
     await prisma.church.deleteMany({ where: { id: { in: churchIds } } });
   }
 
-  await prisma.platformOperator.deleteMany({ where: { email: OPERATOR_EMAIL } });
+  /// By prefix, not by the one email, so a case that needs an operator of its
+  /// own (the disabled-operator case below) does not leave a row behind.
+  await prisma.platformOperator.deleteMany({ where: { email: { startsWith: PREFIX } } });
 }
 
 /*
@@ -188,7 +203,8 @@ beforeAll(async () => {
   const operator = await prisma.platformOperator.create({
     data: { email: OPERATOR_EMAIL, passwordHash: "not-a-usable-hash" },
   });
-  operatorToken = signOwnerAccessToken(operator.id);
+  operatorToken = await signOperatorTokenWithSession(operator.id);
+  operatorId = operator.id;
 
   await buildLiveChurch();
 
@@ -237,6 +253,13 @@ withDatabase("who may reach this surface at all", () => {
       "POST /api/owner/churches",
       () => request(app).post("/api/owner/churches").send(VALID_FORM),
     ],
+    [
+      "PATCH /api/owner/churches/:id",
+      () =>
+        request(app)
+          .patch(`/api/owner/churches/${LIVE_CHURCH_ID}`)
+          .send({ name: "Renamed By Somebody With No Token" }),
+    ],
   ];
 
   it.each(routes)("%s refuses a caller with no token", async (_label, send) => {
@@ -255,6 +278,10 @@ withDatabase("who may reach this surface at all", () => {
     */
     const churchUserToken = signAccessToken({
       sub: `${LIVE_CHURCH_ID}-user-active`,
+      /// A real `Session` row, so this token is everything a working church
+      /// token is and the only thing wrong with it here is the surface it
+      /// belongs to (CONVENTIONS section 6).
+      sessionId: await createChurchSession(`${LIVE_CHURCH_ID}-user-active`),
       churchId: LIVE_CHURCH_ID,
       roles: [Role.SECRETARY, Role.TREASURER, Role.PASTOR],
       departmentIds: [],
@@ -268,6 +295,10 @@ withDatabase("who may reach this surface at all", () => {
   it("refuses a church user's token and a missing one identically", async () => {
     const churchUserToken = signAccessToken({
       sub: `${LIVE_CHURCH_ID}-user-active`,
+      /// A real `Session` row, so this token is everything a working church
+      /// token is and the only thing wrong with it here is the surface it
+      /// belongs to (CONVENTIONS section 6).
+      sessionId: await createChurchSession(`${LIVE_CHURCH_ID}-user-active`),
       churchId: LIVE_CHURCH_ID,
       roles: [Role.SECRETARY],
       departmentIds: [],
@@ -680,5 +711,457 @@ withDatabase("POST /api/owner/churches", () => {
     */
     expect(response.status).toBe(400);
     expect(await prisma.church.count()).toBe(before);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+withDatabase("PATCH /api/owner/churches/:id", () => {
+  /*
+    The defect this endpoint exists to fix: "Edit details" updated the screen
+    and `localStorage` and issued no request at all, so an edit survived a
+    reload and looked permanently saved while the database never heard about
+    it. Every case below therefore re-reads the row, exactly as the POST cases
+    above do.
+
+    Each case edits its OWN church, created here with a prefixed id so
+    `emptyFixtures` takes it away again. Sharing one row across cases would
+    make a failure depend on which case ran first.
+  */
+
+  let editableCount = 0;
+
+  /// A live church with every column this route must NOT touch set to
+  /// something distinguishable, so "unchanged" is a real comparison rather
+  /// than null equalling null.
+  async function anEditableChurch() {
+    editableCount += 1;
+    const id = `${PREFIX}-patch-${editableCount}`;
+
+    return prisma.church.create({
+      data: {
+        id,
+        slug: id,
+        name: "Pillar of Faith Assembly",
+        shortName: "Pillar of Faith",
+        cityState: "Aba, Abia State",
+        sundayServices: "8:00 AM and 10:30 AM",
+        status: ChurchStatus.ACTIVE,
+        secretaryName: "Blessing Eze",
+        secretaryWhatsappNumber: "+234 805 222 4141",
+        aiHelpEnabled: true,
+        liveSince: new Date("2026-10-05T08:00:00.000Z"),
+        onboardingStartedAt: new Date("2026-09-20T08:00:00.000Z"),
+        enabledModules: ["offerings", "attendance"],
+        timezone: "Africa/Lagos",
+      },
+    });
+  }
+
+  const storedChurch = (id: string) => prisma.church.findUniqueOrThrow({ where: { id } });
+
+  const patch = (id: string, body: unknown) =>
+    request(app)
+      .patch(`/api/owner/churches/${id}`)
+      .set(bearer(operatorToken))
+      .send(body as object);
+
+  // -------------------------------------------------------------------------
+  // Who may reach it
+  // -------------------------------------------------------------------------
+
+  it("refuses a church user's own token and a missing one identically", async () => {
+    /*
+      The token below is genuine: correctly signed with the CHURCH secret,
+      unexpired, naming a real account in a real church. It belongs to the
+      other surface, and the refusal must not tell it that this surface is
+      there at all — so it has to match the refusal a request with no
+      credential gets, byte for byte.
+    */
+    const churchUserToken = signAccessToken({
+      sub: `${LIVE_CHURCH_ID}-user-active`,
+      /// A real `Session` row, so this token is everything a working church
+      /// token is and the only thing wrong with it here is the surface it
+      /// belongs to (CONVENTIONS section 6).
+      sessionId: await createChurchSession(`${LIVE_CHURCH_ID}-user-active`),
+      churchId: LIVE_CHURCH_ID,
+      roles: [Role.SECRETARY, Role.TREASURER, Role.PASTOR],
+      departmentIds: [],
+    });
+
+    const church = await anEditableChurch();
+    const body = { name: "Renamed By A Church User" };
+
+    const withChurchToken = await request(app)
+      .patch(`/api/owner/churches/${church.id}`)
+      .set(bearer(churchUserToken))
+      .send(body);
+    const withNoToken = await request(app)
+      .patch(`/api/owner/churches/${church.id}`)
+      .send(body);
+
+    expect(withChurchToken.status).toBe(401);
+    expect(signatureOf(withChurchToken)).toBe(signatureOf(withNoToken));
+
+    // And neither of them wrote. A refusal that had already renamed the church
+    // would be the defect this endpoint was built to end.
+    expect((await storedChurch(church.id)).name).toBe(church.name);
+  });
+
+  it("refuses an operator disabled since their token was issued, and the church is not renamed", async () => {
+    /*
+      The case that pins the revocation window shut, and it lives HERE on
+      purpose.
+
+      A signed access token is a fifteen-minute snapshot of who the signer was
+      at sign-in. `authenticateOwner` re-reads the operator row on every
+      request precisely so an operator disabled at 10:00 cannot keep renaming
+      churches until that snapshot ages out. The equivalent case in
+      `ownerAuth.test.ts` runs against `GET /api/owner/auth/me`, which has a
+      status check of its OWN — so it would answer 401 with the middleware's
+      query deleted, and a refactor calling that query redundant would reopen
+      the window with a green suite. This route has no status check of its own,
+      so it refuses if and only if the guard is still there.
+    */
+    const disabledOperator = await prisma.platformOperator.create({
+      data: {
+        email: `${PREFIX}-disabled-operator@platform.example`,
+        passwordHash: "not-a-usable-hash",
+      },
+    });
+    /// Signed while the row is ACTIVE: a genuinely valid token, not a forged one.
+    const tokenIssuedWhileActive = await signOperatorTokenWithSession(disabledOperator.id);
+
+    const church = await anEditableChurch();
+    const body = { name: "Renamed By A Disabled Operator" };
+
+    /// It works first, so the refusal below can only be about the revocation.
+    const beforeDisabling = await request(app)
+      .patch(`/api/owner/churches/${church.id}`)
+      .set(bearer(tokenIssuedWhileActive))
+      .send({ name: "Renamed While Still Active" });
+    expect(beforeDisabling.status).toBe(200);
+
+    await prisma.platformOperator.update({
+      where: { id: disabledOperator.id },
+      data: { status: PlatformOperatorStatus.DISABLED },
+    });
+
+    const nameAtDisabling = (await storedChurch(church.id)).name;
+
+    const refused = await request(app)
+      .patch(`/api/owner/churches/${church.id}`)
+      .set(bearer(tokenIssuedWhileActive))
+      .send(body);
+    const withNoToken = await request(app)
+      .patch(`/api/owner/churches/${church.id}`)
+      .send(body);
+
+    expect(refused.status).toBe(401);
+    // Byte for byte against the no-credential refusal: nothing may tell the
+    // holder of a switched-off operator's token that the account is real.
+    expect(signatureOf(refused)).toBe(signatureOf(withNoToken));
+    expect(refused.body).toEqual(withNoToken.body);
+    expect(JSON.stringify(refused.body)).not.toContain(disabledOperator.id);
+    expect(JSON.stringify(refused.body)).not.toContain(disabledOperator.email);
+
+    // And the database, not the response: the rename did not happen.
+    expect((await storedChurch(church.id)).name).toBe(nameAtDisabling);
+    expect((await storedChurch(church.id)).name).not.toBe(body.name);
+  });
+
+  // -------------------------------------------------------------------------
+  // An id that names nothing
+  // -------------------------------------------------------------------------
+
+  it("answers an unknown id with the identical body the read answers with", async () => {
+    const missingId = "no-such-church-q7x2k9";
+
+    const edited = await patch(missingId, { name: "Church That Is Not There" });
+    const read = await request(app)
+      .get(`/api/owner/churches/${missingId}`)
+      .set(bearer(operatorToken));
+
+    expect(edited.status).toBe(404);
+    // Status, body and message together. A PATCH that answered an unknown id
+    // differently from a GET would be a way to ask "does this church exist"
+    // and get an answer, which is the one thing state U1 forbids.
+    expect(signatureOf(edited)).toBe(signatureOf(read));
+    expect(edited.body.error.code).toBe("NOT_FOUND");
+  });
+
+  // -------------------------------------------------------------------------
+  // The three columns, and the fence around them
+  // -------------------------------------------------------------------------
+
+  it("saves the three details to the database, not just to the response", async () => {
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, {
+      name: "Pillar of Faith Cathedral",
+      shortName: "Pillar Cathedral",
+      cityState: "Umuahia, Abia State",
+    });
+
+    expect(response.status).toBe(200);
+
+    const stored = await storedChurch(church.id);
+    expect(stored.name).toBe("Pillar of Faith Cathedral");
+    expect(stored.shortName).toBe("Pillar Cathedral");
+    expect(stored.cityState).toBe("Umuahia, Abia State");
+
+    // And the response says the same thing the row does.
+    expect(response.body.data.name).toBe(stored.name);
+    expect(response.body.data.shortName).toBe(stored.shortName);
+    expect(response.body.data.cityState).toBe(stored.cityState);
+  });
+
+  it("changes nothing but the columns the dialog holds", async () => {
+    const church = await anEditableChurch();
+
+    /*
+      Every one of these is a column an operator must not be able to move
+      through this route: status and liveSince are lifecycle, slug is
+      identity, enabledModules is DEC-17, the Secretary's number is where a
+      login gets sent, and timezone is church configuration. Zod STRIPS a key
+      it does not know rather than refusing it, so the outcome is what is
+      asserted here and not a 400 — a stripped key and a written one both
+      answer 200, and only the row can tell them apart.
+    */
+    const response = await patch(church.id, {
+      name: "Pillar of Faith Assembly, Aba",
+      status: "CLOSED",
+      slug: "pillar-of-faith-hijacked",
+      enabledModules: [],
+      secretaryWhatsappNumber: "+234 999 999 9999",
+      aiHelpEnabled: false,
+      liveSince: "2020-01-01T00:00:00.000Z",
+      timezone: "Europe/London",
+    });
+
+    expect(response.status).toBe(200);
+
+    const stored = await storedChurch(church.id);
+
+    // The one field that was allowed to move.
+    expect(stored.name).toBe("Pillar of Faith Assembly, Aba");
+
+    // And the seven that were not.
+    expect(stored.status).toBe(church.status);
+    expect(stored.slug).toBe(church.slug);
+    expect(stored.enabledModules).toEqual(church.enabledModules);
+    expect(stored.secretaryWhatsappNumber).toBe(church.secretaryWhatsappNumber);
+    expect(stored.secretaryName).toBe(church.secretaryName);
+    expect(stored.aiHelpEnabled).toBe(church.aiHelpEnabled);
+    expect(stored.liveSince?.toISOString()).toBe(church.liveSince?.toISOString());
+    expect(stored.timezone).toBe(church.timezone);
+    expect(stored.sundayServices).toBe(church.sundayServices);
+    expect(stored.onboardingStartedAt?.toISOString()).toBe(
+      church.onboardingStartedAt?.toISOString(),
+    );
+  });
+
+  it("leaves a column the caller never mentioned alone", async () => {
+    const church = await anEditableChurch();
+
+    await patch(church.id, { name: "Pillar of Faith Centre" });
+
+    const stored = await storedChurch(church.id);
+
+    // "Don't touch it" and "clear it" are different instructions, and this is
+    // the first half: an absent key is not an empty answer.
+    expect(stored.shortName).toBe(church.shortName);
+    expect(stored.cityState).toBe(church.cityState);
+  });
+
+  it("does not move the slug when the church is renamed", async () => {
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, { name: "Completely Different Name" });
+
+    // Deliberate: the slug is how a church is identified, and a correction to
+    // a spelling must not move the church out from under anything holding the
+    // old handle.
+    expect(response.body.data.slug).toBe(church.slug);
+    expect((await storedChurch(church.id)).slug).toBe(church.slug);
+  });
+
+  // -------------------------------------------------------------------------
+  // Clearing
+  // -------------------------------------------------------------------------
+
+  it("clears the short name for both null and an empty string", async () => {
+    const byNull = await anEditableChurch();
+    const byEmptyString = await anEditableChurch();
+
+    expect((await patch(byNull.id, { shortName: null })).status).toBe(200);
+    expect((await patch(byEmptyString.id, { shortName: "" })).status).toBe(200);
+
+    // A cleared input is an answer of "none", not a stored blank — so both
+    // spellings have to reach the column as null and neither as "".
+    for (const id of [byNull.id, byEmptyString.id]) {
+      const stored = await storedChurch(id);
+      expect(stored.shortName, id).toBeNull();
+    }
+  });
+
+  it("refuses to clear the city, for both null and an empty string, and leaves it alone", async () => {
+    /*
+      `shortName` is the only clearable field (Michael, 2026-12-28). `createChurchSchema`
+      makes `cityState` required, so a PATCH that emptied it would put a church
+      into a state the create form cannot produce — a church on the owner's
+      list with no city. A city can be CHANGED but not emptied, so both
+      spellings of "none" have to be refused, not quietly accepted and not
+      silently ignored.
+    */
+    const byNull = await anEditableChurch();
+    const byEmptyString = await anEditableChurch();
+
+    const nullResponse = await patch(byNull.id, { cityState: null });
+    const emptyStringResponse = await patch(byEmptyString.id, { cityState: "" });
+    const whitespaceChurch = await anEditableChurch();
+    const whitespaceResponse = await patch(whitespaceChurch.id, { cityState: "   " });
+
+    expect(nullResponse.status).toBe(400);
+    expect(emptyStringResponse.status).toBe(400);
+    // Whitespace is the third spelling of the same thing, and `requiredText`
+    // trims — so it has to land with the other two, not sneak a blank through.
+    expect(whitespaceResponse.status).toBe(400);
+
+    // A field-level message, so the dialog has an input to render it against.
+    for (const response of [nullResponse, emptyStringResponse, whitespaceResponse]) {
+      expect(response.body.error.details.fields.cityState).toBeDefined();
+    }
+
+    // Refused means nothing written: the stored city is the one it started with.
+    for (const church of [byNull, byEmptyString, whitespaceChurch]) {
+      const stored = await storedChurch(church.id);
+      expect(stored.cityState, church.id).toBe(church.cityState);
+      expect(stored.updatedAt.toISOString(), church.id).toBe(church.updatedAt.toISOString());
+    }
+  });
+
+  it("still lets the city be changed, which is the half that is not clearing", async () => {
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, { cityState: "Umuahia, Abia State" });
+
+    expect(response.status).toBe(200);
+    expect((await storedChurch(church.id)).cityState).toBe("Umuahia, Abia State");
+  });
+
+  it("refuses to clear the city even alongside a change it would otherwise accept, and writes neither", async () => {
+    /*
+      The mixed body is the one a dialog actually sends: the operator renamed
+      the church and emptied the city in the same save. One invalid field has
+      to refuse the whole PATCH — a partial write here would rename the church
+      and leave the operator believing the city went too.
+    */
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, { name: "Pillar of Faith Cathedral", cityState: "" });
+
+    expect(response.status).toBe(400);
+
+    const stored = await storedChurch(church.id);
+    expect(stored.name).toBe(church.name);
+    expect(stored.cityState).toBe(church.cityState);
+  });
+
+  // -------------------------------------------------------------------------
+  // What it refuses
+  // -------------------------------------------------------------------------
+
+  it("refuses a body that names none of the three, and writes nothing", async () => {
+    const church = await anEditableChurch();
+
+    // A PATCH that asks for nothing is a mistake on the caller's side, and a
+    // 200 for it would report a save that saved nothing.
+    const empty = await patch(church.id, {});
+    const unknownKeysOnly = await patch(church.id, { status: "CLOSED", timezone: "UTC" });
+
+    expect(empty.status).toBe(400);
+    expect(unknownKeysOnly.status).toBe(400);
+
+    // A field-level message, so the dialog has an input to render it against.
+    expect(Object.keys(empty.body.error.details.fields)).toEqual(["name"]);
+
+    const stored = await storedChurch(church.id);
+    expect(stored.name).toBe(church.name);
+    expect(stored.status).toBe(church.status);
+    expect(stored.timezone).toBe(church.timezone);
+    expect(stored.updatedAt.toISOString()).toBe(church.updatedAt.toISOString());
+  });
+
+  it("refuses a blank name, and writes nothing", async () => {
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, { name: "   " });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details.fields.name).toBeDefined();
+    expect((await storedChurch(church.id)).name).toBe(church.name);
+  });
+
+  it("refuses a name longer than the column allows, and writes nothing", async () => {
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, { name: "A".repeat(121) });
+
+    expect(response.status).toBe(400);
+    expect((await storedChurch(church.id)).name).toBe(church.name);
+  });
+
+  // -------------------------------------------------------------------------
+  // What it sends back
+  // -------------------------------------------------------------------------
+
+  it("sends exactly the field set the read sends, and no extra key", async () => {
+    const church = await anEditableChurch();
+
+    const edited = await patch(church.id, { name: "Pillar of Faith Tabernacle" });
+    const read = await request(app)
+      .get(`/api/owner/churches/${church.id}`)
+      .set(bearer(operatorToken));
+
+    /*
+      An exact key comparison, because a leak is an EXTRA key. The write has
+      its own `include` written out separately from the one `readChurches`
+      uses, which is exactly the arrangement in which one of the two quietly
+      widens — and DEC-15 is what it would widen past.
+    */
+    expect(Object.keys(edited.body.data).sort()).toEqual(Object.keys(read.body.data).sort());
+    expect(Object.keys(edited.body.data.secretary).sort()).toEqual(
+      Object.keys(read.body.data.secretary).sort(),
+    );
+
+    // And the same values, not merely the same shape: the two must not be able
+    // to disagree about the church they both just described.
+    expect(edited.body.data).toEqual(read.body.data);
+  });
+
+  it("names no account, and carries no financial figure (DEC-15)", async () => {
+    const response = await patch(LIVE_CHURCH_ID, { name: "Living Word Cathedral" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.userCount).toBe(2);
+    expect(response.body.data.activeUserCount).toBe(1);
+
+    const body = JSON.stringify(response.body);
+    for (const leak of ["Chidinma", "Okafor", "Uzoma", "congregation.example", "kobo", "offering"]) {
+      expect(body, leak).not.toContain(leak);
+    }
+  });
+
+  it("moves updatedAt, so a save is visible as having happened", async () => {
+    const church = await anEditableChurch();
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await patch(church.id, { name: "Pillar of Faith Chapel" });
+
+    const stored = await storedChurch(church.id);
+    expect(stored.updatedAt.getTime()).toBeGreaterThan(church.updatedAt.getTime());
+    // createdAt is not a thing a save may rewrite.
+    expect(stored.createdAt.toISOString()).toBe(church.createdAt.toISOString());
   });
 });
