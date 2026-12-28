@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { ChurchStatus, UserStatus } from "../generated/prisma/enums";
-import { isUniqueViolation, notFound } from "../lib/errors";
+import { conflict, isUniqueViolation, notFound } from "../lib/errors";
 import { param } from "../lib/http";
 
 /*
@@ -325,9 +325,17 @@ export async function create(req: Request, res: Response) {
 /*
   Edit a church's details.
 
-  One row and three columns, so no transaction: `prisma.$transaction` around a
-  single `update` buys nothing and would suggest something else in here needed
-  it, exactly as the note on `create` says.
+  The whole of it is one transaction, and that is what makes it correct: the row
+  is read, diffed and claimed from one committed state, and the record of who
+  changed it lands with the change or neither does. A rename with no record of
+  who made it is exactly the state REVIEW-FINDINGS F-33 describes, and a record
+  whose `before` came from a different state than the write is the same gap
+  wearing a trail. (The note on `create` says a transaction around one write
+  buys nothing. This is the other case.)
+
+  Two properties to keep, each argued where it is enforced below: the diff comes
+  from a read inside the transaction, and the write is a claim on the values it
+  was computed from rather than an update by id.
 
   **The slug is not touched by a rename.** It is derived from the name on
   create, so regenerating it here would look consistent — and it is the one
@@ -337,45 +345,224 @@ export async function create(req: Request, res: Response) {
   deliberate change of identity, not a side effect of fixing a typo.
 */
 export async function update(req: Request, res: Response) {
-  // Read first, so an id that names nothing answers with the one sentence
-  // `show` answers with. Letting Prisma's P2025 reach `errorHandler` instead
-  // would answer a missing church with a 500.
-  const [existing] = await readChurches({ id: param(req, "id") });
-  if (!existing) throw notFound();
+  const churchId = param(req, "id");
+  const input = req.body as ChurchDetailsInput;
 
-  const input = req.body as z.infer<typeof updateChurchSchema>;
+  const church = await prisma.$transaction(async (tx) => {
+    /*
+      Read, diff and write all inside the transaction, from one committed state.
 
-  /*
-    Spread per field rather than `data: input`.
+      It used to read the church before the transaction opened and diff against
+      that. Two operators editing at once — or one stolen token firing two
+      PATCHes milliseconds apart — then produced the exact state F-33 exists to
+      close: the second request's stale read made `describeChanges` see nothing
+      moved, so no audit row was written, while the update wrote its values
+      anyway. One untraceable rename, repeatable at will. The other ordering was
+      no better: a stale read recorded a `before` that was never the value
+      immediately before the change, so reverting from the record restores
+      something nobody ever saved.
 
-    Prisma would read `undefined` as "no change" either way, so this is not
-    about correctness today — it is about what the next edit can see. Written
-    out, the three columns this route may touch are the three columns on the
-    page, and a fourth cannot arrive by having been added to the schema. Spread
-    straight from the body, every key the schema grows is a column this route
-    silently starts writing, and `status` and the Secretary's number are two
-    keys away.
+      Re-reading here fixes what `before` says. It does NOT by itself stop the
+      overwrite — between this read and the write another transaction can still
+      commit — which is what the guarded write below is for. Both halves are
+      needed; neither alone is enough.
+    */
+    const current = await tx.church.findUnique({
+      where: { id: churchId },
+      include: { users: { select: { status: true } } },
+    });
 
-    The `!== undefined` test is also where the clear lives: a key the caller
-    never sent leaves the column alone, and an explicit `null` empties it.
-  */
-  const church = await prisma.church.update({
-    where: { id: existing.id },
-    data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.shortName !== undefined ? { shortName: input.shortName } : {}),
-      ...(input.cityState !== undefined ? { cityState: input.cityState } : {}),
-    },
-    /// The same select as `readChurches`, written out because this is a write
-    /// and that helper is a `findMany`. It is the third copy of a DEC-15
-    /// boundary: if one of them ever widens past a status, widen none of them
-    /// — load no name, no email and no role here either.
-    include: {
-      users: { select: { status: true } },
-    },
+    // An id that names nothing answers with the one sentence `show` answers
+    // with. Letting Prisma's P2025 reach `errorHandler` instead would answer a
+    // missing church with a 500.
+    if (!current) throw notFound();
+
+    const changes = describeChanges(current, input);
+
+    /*
+      Nothing moved, so nothing is written — neither the column nor a record.
+
+      The schema refuses a body that names no field, but it cannot tell that the
+      name being sent is the name already stored, which a dialog submitting every
+      field it holds does on every save. A trail of rows recording that nothing
+      changed is a trail nobody can read, and the next genuine rename would be
+      buried in it.
+    */
+    if (changes.fields.length === 0) return current;
+
+    /*
+      The old values are in the `where` on purpose. This is a claim on the row
+      the diff was computed from, not an update by id: a row changed underneath
+      this request matches nothing, `count` is 0, and the save is refused —
+      rather than landing on a change it never read, with a `before` naming a
+      value that was never immediately before it. That is F-33 reopened: a trail
+      that reverts to something nobody saved.
+
+      `updateMany` only because `update`'s `where` takes a unique field and this
+      needs three ordinary columns in it. Narrowing it to
+      `update({ where: { id } })` is not a simplification, it is removing the
+      guard. The case that proves it is "refuses a save whose row moved
+      underneath it" in `tests/ownerChurches.test.ts`, which forces the collision
+      with a row lock; if you are reading this because that test is in your way,
+      it is the thing you are about to break.
+
+      Two operators editing DIFFERENT fields of the same church collide here too
+      — the second one's claim names stale values for the field the first
+      changed, so it gets the 409 even though the two edits would not have
+      overwritten each other. That is deliberate. Merging them would mean writing
+      a record whose `before` was assembled from two states, which is the thing
+      this guard exists to prevent, and "someone else just changed this, look
+      again" is a true sentence in that case.
+    */
+    const claimed = await tx.church.updateMany({
+      where: {
+        id: current.id,
+        name: current.name,
+        shortName: current.shortName,
+        cityState: current.cityState,
+      },
+      /// The columns written are the columns recorded, by construction — see
+      /// `describeChanges`.
+      data: changes.after,
+    });
+
+    if (claimed.count === 0) {
+      /// The sentence `approveOffering` already answers a lost claim with, with
+      /// "offering" swapped for "church" — the one refusal this codebase has for
+      /// "the row moved while you were working". Not a 404: the church exists
+      /// and this operator may edit it, and telling them it is gone would send
+      /// them looking for a church that is on the list in front of them.
+      throw conflict(
+        "This church changed while you were working. Review the latest version before continuing.",
+      );
+    }
+
+    await tx.platformAuditEvent.create({
+      data: {
+        /*
+          From the verified operator token and nothing else — never a body, a
+          query or a header. `authenticateOwner` has already re-read this
+          operator's row and their session, so `sub` names an account that was
+          ACTIVE for this request and `sessionId` names the sign-in it came
+          from.
+
+          The session is recorded because F-33's own reproduction is a stolen
+          token. Six months on, "Grace renamed the church" is not distinguishable
+          from Grace's own work unless the row can be tied to the sign-in that
+          was later revoked. It is a plain column, not a relation: a session row
+          may be deleted or pruned and this record still has to stand.
+        */
+        operatorId: req.operator!.sub,
+        sessionId: req.operator!.sessionId,
+        churchId: current.id,
+        action: "church.details_updated",
+        entityType: "Church",
+        entityId: current.id,
+        summary: `Changed ${formatFieldList(changes.fields)}`,
+        beforeValues: changes.before,
+        afterValues: changes.after,
+      },
+    });
+
+    /// Read back what was committed, rather than merging `changes.after` into
+    /// the row this transaction started from. Same select as `readChurches` and
+    /// `show`, and the DEC-15 boundary is the same in all three: if one of them
+    /// ever widens past a status, widen none of them.
+    return tx.church.findUniqueOrThrow({
+      where: { id: current.id },
+      include: { users: { select: { status: true } } },
+    });
   });
 
   res.json({ data: presentChurch(church) });
+}
+
+/*
+  What a PATCH may edit, and what each column is called in a sentence.
+
+  `satisfies Record<EditableField, string>` is the tie that holds this file
+  together: `EditableField` is `updateChurchSchema`'s own key set, so a field
+  added to that schema fails to compile here until it is given a word, and the
+  word is what the audit summary reads out. There is deliberately no
+  `?? field` fallback — a missing entry used to degrade into "Changed the name
+  and sundayServices", a raw column name in a sentence a person is meant to
+  read months later. A compile error says it once, now, instead.
+*/
+type ChurchDetailsInput = z.infer<typeof updateChurchSchema>;
+type EditableField = keyof ChurchDetailsInput;
+
+const FIELD_WORDS = {
+  name: "the name",
+  shortName: "the short name",
+  cityState: "the city",
+} as const satisfies Record<EditableField, string>;
+
+/*
+  The fields this PATCH actually moves, before and after.
+
+  A field the caller never mentioned is absent, and so is a field sent with the
+  value already stored: `{ name: "Foursquare TBC" }` against a church already
+  called that records nothing. Only what changed, which is what makes the record
+  readable — a rename must not say the city changed too.
+
+  `after` is what gets written as well as what gets recorded, so the two cannot
+  describe different columns.
+*/
+function describeChanges(
+  current: ChurchRow,
+  input: ChurchDetailsInput,
+): {
+  fields: EditableField[];
+  before: { [Field in EditableField]?: string | null };
+  after: ChurchDetailsInput;
+} {
+  const fields: EditableField[] = [];
+  const before: { [Field in EditableField]?: string | null } = {};
+  const after: ChurchDetailsInput = {};
+
+  /*
+    Every editable field, by construction. The `-?` makes each key required, so
+    this literal cannot be missing one: add a field to `updateChurchSchema` and
+    this object stops compiling until it is listed here, which is what keeps the
+    written columns and the recorded columns the same set.
+  */
+  const submitted: { [Field in EditableField]-?: ChurchDetailsInput[Field] } = {
+    name: input.name,
+    shortName: input.shortName,
+    cityState: input.cityState,
+  };
+
+  /// `after`'s value type varies by key — `shortName` is clearable and the other
+  /// two are not — so a write through a union-typed key needs this view of it.
+  /// Only the assignment is widened; the returned type is not. It is also the
+  /// one hole in this file's type guarantee: it would accept a `null` for `name`,
+  /// which the schema forbids. Safe only because the loop below writes nothing
+  /// but values out of `submitted`. Do not write to it from anywhere else.
+  const writableAfter = after as Record<EditableField, string | null | undefined>;
+
+  for (const [key, incoming] of Object.entries(submitted)) {
+    const field = key as EditableField;
+    if (incoming === undefined) continue;
+
+    const stored = current[field];
+    if (stored === incoming) continue;
+
+    fields.push(field);
+    before[field] = stored;
+    writableAfter[field] = incoming;
+  }
+
+  return { fields, before, after };
+}
+
+/// "the name", "the name and the city", "the name, the short name and the city".
+/// The words the owner's own dialog uses, so the summary reads as a sentence
+/// about a church rather than as a list of column names.
+function formatFieldList(fields: EditableField[]): string {
+  const words = fields.map((field) => FIELD_WORDS[field]);
+  if (words.length === 1) return words[0];
+
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
 /*
