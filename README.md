@@ -79,6 +79,23 @@ signs it into the session token, and everything downstream — the scoping
 middleware and every scoped query — now runs on every request. `npm run dev`
 answers `/health` without a database and the four routers with one.
 
+**Signing out ends the token, not just the session row.** Disabling an account
+was always immediate — both middlewares re-read the account on every request,
+so a revoked Pastor's held token cannot approve an offering. Signing out was
+not: neither access token named the session that issued it, so nothing could
+ask whether that session had been revoked, and an operator who signed out from
+a stolen laptop left a working token behind for a quarter of an hour. The
+Treasurer who signs out on the shared vestry tablet was in the same position.
+
+Both tokens now carry the id of the session that minted them. A token without
+one is refused by the two verify functions rather than by a middleware, so no
+later query can read an absent id, find nothing and let the request through.
+The church check sits on the gate every authenticated route passes, not on the
+scoping middleware, because two routes skip scoping and were the hole; the same
+query reads the account and its church, so a disabled account and a suspended
+church are caught there too. A revoked session is refused exactly as a forged
+one is, so neither tells you about the other.
+
 **Sign-in is throttled now; the rest of the auth surface is not.** Two keyed
 buckets over a fifteen-minute sliding window stand in front of
 `POST /api/auth/login` and turn a failure away before any bcrypt work happens:
@@ -92,7 +109,7 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 398 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 15 files, 436 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
@@ -106,7 +123,7 @@ That is what now keeps this off the internet.
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
 | An Express server with helmet, an origin allow-list, uncacheable responses and five mounted routers | Deployment, and the hosting decision it waits on                            |
-| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in, showing "Not connected yet" wherever a WhatsApp figure has no source | An operator whose access is revoked mid-token: sign-in and refresh check it, but no per-request check does, so a disabled operator can still write for up to fifteen minutes |
+| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in, showing "Not connected yet" wherever a WhatsApp figure has no source | Any record of who changed a church, or what it was before: the edit saves, and nothing says whose it was |
 | Three church endpoints for the operator — list, read one, create one | Anything that changes a church or invites its Secretary: the form creates one and nothing else acts on it |
 | The churches list, the Add a church form and Edit details reading and writing the server: a church added or renamed in the console is a row in the database | Any way to change a church's Secretary, upload its logo or pause it — all three are still screens over a browser store |
 
@@ -243,8 +260,8 @@ so. Copy `.env.test.example` to `.env.test` and point `DATABASE_URL` at a
 database the suite is allowed to truncate; the fixtures refuse to be written
 unless the connected database is named as a test database.
 
-A full run reports **14 files, 398 tests, all passing**, and takes between
-four and five minutes, because the database is hosted and every authenticated
+A full run reports **15 files, 436 tests, all passing**, and takes between
+five and six minutes, because the database is hosted and every authenticated
 request makes at least two round trips to it. Two of the suites set their own
 30-second per-test budget for that reason, stated at the top of each file:
 vitest's 5-second default is shorter than a case that issues five or six
@@ -277,11 +294,12 @@ Most suites run in Node. A test that needs a browser opts in with
 `// @vitest-environment jsdom` as a docblock on its first line, so only the
 files that render pay for a DOM.
 
-`npm test` on its own reports **9 files, 286 tests, all passing**: the
+`npm test` on its own reports **11 files, 332 tests, all passing**: the
 live-server test is excluded, because a machine with nothing listening would
-otherwise report an absence as a failure. Copy `frontend/.env.example` to
-`.env`, set `VITE_API_BASE_URL` to the server's address and start the server,
-and the run becomes **10 files, 299 tests**, also all passing:
+otherwise report an absence as a failure. Start the server and pass its address
+on the command line — `frontend/.env` is not enough, because the test config
+reads the variable from the environment rather than from that file — and the
+run becomes **12 files, 345 tests**, also all passing:
 
 ```sh
 VITE_API_BASE_URL=http://localhost:4000 npm test
