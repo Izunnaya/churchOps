@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app";
 import { signAccessToken } from "../src/lib/auth";
 import { Role } from "../src/generated/prisma/enums";
+import { liveSessionRowFor } from "./sessionRowDouble";
 
 /*
   Where each mounted endpoint gets its church from, and which layer refuses
@@ -83,6 +84,14 @@ const database = vi.hoisted(() => {
     the handler's "not found" branch by the same route, and the status that
     comes back is decided by the handler rather than by this file.
   */
+  /*
+    `authenticate` refuses a session whose `userId` is not the token's `sub`,
+    so this recorder has to hand back an account id that matches. It carries
+    one, after the prefix, for the same reason the account id carries its
+    roles: no mutable state between requests.
+  */
+  const sessionIdToAccountId = (sessionId: string) => sessionId.slice("session::".length);
+
   const answerFor = (model: string, operation: string, args: Record<string, unknown>) => {
     /*
       The session check `scopeToChurch` runs above every route (finding F-21).
@@ -109,6 +118,28 @@ const database = vi.hoisted(() => {
         church: { id: "church-of-the-caller", status: "ACTIVE" },
         roles,
       };
+    }
+    /*
+      The session this token names, live, read by `authenticate` on every
+      authenticated route (CONVENTIONS section 6). Returned unconditionally, like every
+      other answer here: this recorder never applies a `where`, so it cannot be
+      the thing that decides a session is revoked, expired or missing. Those
+      three are proved against a real row in
+      tests/offeringsChurchIsolation.test.ts.
+    */
+    if (model === "session" && operation === "findUnique") {
+      /*
+        The row's shape is tests/sessionRowDouble.ts, shared with
+        tests/mountedRoutes.test.ts, so `authenticate`'s `select` is written
+        down once. It covers the account's status and its church's status as
+        well, which `authenticate` reads here for the sake of the two routes
+        that never reach `scopeToChurch`.
+
+        It is called, not inlined, at request time: this recorder is inside
+        `vi.hoisted`, which runs before the imports, and only a lazy reference
+        is safe there.
+      */
+      return liveSessionRowFor(sessionIdToAccountId((args.where as { id: string }).id));
     }
     /*
       The one read that succeeds, and it succeeds UNCONDITIONALLY — the
@@ -175,13 +206,24 @@ vi.mock("../src/lib/prisma", () => ({
   `req.user.roles` from the database and the recorder's only clue to what this
   request wants is the id it is asked for.
 */
-const tokenFor = (...roles: (typeof Role)[keyof typeof Role][]) =>
-  signAccessToken({
-    sub: `user-of-the-caller::${roles.join(",")}`,
+/// There is no database here, so no row backs the session these tokens name;
+/// the recorder answers live whatever id it is asked for, and carries the
+/// account id in that id so `authenticate`'s "this session belongs to this
+/// account" check can be satisfied without shared state. The claim itself is
+/// not optional: `verifyAccessToken` refuses a token carrying none before any
+/// middleware sees it (CONVENTIONS section 6).
+const sessionIdFor = (accountId: string) => `session::${accountId}`;
+
+const tokenFor = (...roles: (typeof Role)[keyof typeof Role][]) => {
+  const sub = `user-of-the-caller::${roles.join(",")}`;
+  return signAccessToken({
+    sub,
+    sessionId: sessionIdFor(sub),
     churchId: SESSION_CHURCH,
     roles,
     departmentIds: [],
   });
+};
 
 const treasurer = tokenFor(Role.TREASURER);
 const secretary = tokenFor(Role.SECRETARY);
@@ -223,12 +265,18 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
   ---------------------------------------------------------------------------
 */
 const churchOwnedCalls = (): Call[] =>
-  database.calls.filter((call) => call.model !== "user");
+  database.calls.filter((call) => call.model !== "user" && call.model !== "session");
 
-/// The exact call list of a request refused before it reached a row: the
-/// session check and nothing else.
+/// The exact call list of a request refused before it reached a row: the two
+/// checks every authenticated request makes, and nothing else. `authenticate`
+/// reads the session the token names (CONVENTIONS section 6), then `scopeToChurch` reads the
+/// account (F-21). Neither is a church-owned row and neither varies with the
+/// id asked for, so neither can distinguish a foreign row from a missing one.
 const sessionCheckOnly = (): string[] =>
   database.calls.map((call) => `${call.model}.${call.operation}`);
+
+/// What `sessionCheckOnly()` holds for a request refused before it read a row.
+const SESSION_AND_ACCOUNT_CHECKS = ["session.findUnique", "user.findUnique"];
 
 beforeEach(() => {
   database.reset();
@@ -492,7 +540,7 @@ describe("a role the route does not allow", () => {
 
     expect(churchOwnedCalls()).toEqual([]);
     // And the one query that did run is the session check, nothing more.
-    expect(sessionCheckOnly()).toEqual(["user.findUnique"]);
+    expect(sessionCheckOnly()).toEqual(SESSION_AND_ACCOUNT_CHECKS);
   });
 
   it("gives the same 403 for a foreign id, a missing id and a malformed one", async () => {
@@ -619,7 +667,7 @@ describe("the validator is not itself a distinguisher", () => {
     await send("an-id");
 
     expect(churchOwnedCalls()).toEqual([]);
-    expect(sessionCheckOnly()).toEqual(["user.findUnique"]);
+    expect(sessionCheckOnly()).toEqual(SESSION_AND_ACCOUNT_CHECKS);
   });
 
   it("echoes no figure from the body it refused", async () => {
@@ -844,7 +892,7 @@ describe("the revision endpoint's idempotency key", () => {
     await postKey("not-a-uuid");
 
     expect(churchOwnedCalls()).toEqual([]);
-    expect(sessionCheckOnly()).toEqual(["user.findUnique"]);
+    expect(sessionCheckOnly()).toEqual(SESSION_AND_ACCOUNT_CHECKS);
   });
 });
 

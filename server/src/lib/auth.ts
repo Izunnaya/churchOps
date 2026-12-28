@@ -16,6 +16,13 @@ export function verifyPassword(plain: string, hash: string): Promise<boolean> {
 
 export type AccessTokenPayload = {
   sub: string;
+  /// The `Session` row that minted this token, so signing out can end it
+  /// (CONVENTIONS section 6). Without it the middleware has no way to find the row and
+  /// `revokedAt` cannot be consulted, which left a token lifted from a browser
+  /// working for the rest of its fifteen minutes after the person signed out.
+  /// Named `sessionId` on both surfaces; the operator token carries the same
+  /// claim for the same reason.
+  sessionId: string;
   /// The one church this session acts for. The brief gives no church switcher,
   /// so a session is never for more than one, whatever DEC-02 decides about an
   /// account spanning churches. It is signed into the token precisely so a
@@ -32,8 +39,32 @@ export function signAccessToken(payload: AccessTokenPayload): string {
   } as jwt.SignOptions);
 }
 
+/*
+  Throws on anything that is not a correctly signed, unexpired church access
+  token carrying a session id.
+
+  The `sessionId` check is deliberately here, at the point the claims are
+  first read, rather than left to the middleware. A token minted before the session claim
+  was fixed has no such claim, and a middleware reading `token.sessionId` off
+  it would look up `undefined`, find no row, and — depending on how the query
+  were written — could silently fall through to "no session check". Refusing
+  the token outright is the only shape where a missing claim cannot mean
+  "skip the check". Every already-issued token is therefore dead on deploy,
+  which costs one sign-in and is the point.
+*/
 export function verifyAccessToken(token: string): AccessTokenPayload {
-  return jwt.verify(token, env.jwtSecret) as AccessTokenPayload;
+  const decoded = jwt.verify(token, env.jwtSecret);
+
+  if (
+    typeof decoded !== "object" ||
+    decoded === null ||
+    typeof (decoded as { sub?: unknown }).sub !== "string" ||
+    typeof (decoded as { sessionId?: unknown }).sessionId !== "string"
+  ) {
+    throw new Error("Not a church access token.");
+  }
+
+  return decoded as AccessTokenPayload;
 }
 
 /*

@@ -75,7 +75,7 @@ async function issueSession(userId: string, userAgent?: string) {
   }
 
   const refreshToken = generateRefreshToken();
-  await prisma.session.create({
+  const session = await prisma.session.create({
     data: {
       userId,
       refreshToken,
@@ -87,8 +87,15 @@ async function issueSession(userId: string, userAgent?: string) {
   // The one church this session acts for, read from the account row and signed
   // into the token so a client cannot choose it. DEC-02: an account belongs to
   // exactly one church, so there is never a second candidate to pick between.
+  //
+  // `sessionId` is the session row just created, so `authenticate` — the gate
+  // every authenticated church route passes, scoped or not — can see that this
+  // token's session has been signed out (CONVENTIONS section 6). Refresh
+  // rotates through here as well, so a renewed token names the new session
+  // rather than the retired one it came from.
   const accessToken = signAccessToken({
     sub: user.id,
+    sessionId: session.id,
     churchId: user.churchId,
     roles: user.roles.map((role) => role.role),
     departmentIds: user.roles
@@ -377,9 +384,10 @@ export async function changePassword(req: Request, res: Response) {
     // password because she thinks something is wrong has just taken the one
     // action available to her; leaving the old sessions alive would keep a
     // stolen refresh token working for its full thirty days. This signs out
-    // the device doing the changing too, which is the honest trade: there is
-    // nothing on the request that identifies which session it came from, and
-    // guessing wrong is the one that matters.
+    // the device doing the changing too, which is deliberate: the access
+    // token now names its own session (CONVENTIONS section 6), so that one could be spared,
+    // but sparing it is what a thief who has just changed the password would
+    // be spared by. Everything goes, and the response says to sign in again.
     prisma.session.updateMany({
       where: { userId: user.id, revokedAt: null },
       data: { revokedAt: new Date() },

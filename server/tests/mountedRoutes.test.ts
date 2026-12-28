@@ -12,6 +12,7 @@ import app from "../src/app";
 import { env } from "../src/lib/env";
 import { signAccessToken } from "../src/lib/auth";
 import { Role, UserStatus, ChurchStatus } from "../src/generated/prisma/enums";
+import { liveSessionRowFor } from "./sessionRowDouble";
 
 /*
   What mounting three routers changed about the app itself, measured on the
@@ -49,6 +50,30 @@ const database = vi.hoisted(() => {
   let accountIsReachable = false;
 
   const client: Record<string, unknown> = {
+    /*
+      `authenticate` reads the session this token names, on every
+      authenticated route (CONVENTIONS section 6), so it is the FIRST query of any
+      request that gets past the signature check. It answers live here
+      unconditionally: a signed-out, aged-out or unknown session is proved
+      against a real row in tests/offeringsChurchIsolation.test.ts, and a stub
+      deciding it would be asserting this file's own logic.
+    */
+    session: {
+      findUnique: async () => {
+        calls.push("session.findUnique");
+        /*
+          The row's shape is tests/sessionRowDouble.ts, shared with
+          tests/offeringScopingAndRefusals.test.ts, so `authenticate`'s
+          `select` — the session, the account's status and the church's
+          status — is written down once rather than in both fakes.
+
+          Called at request time rather than inlined: this client is built
+          inside `vi.hoisted`, which runs before the imports, so only a lazy
+          reference to an imported binding is safe.
+        */
+        return liveSessionRowFor("test-user");
+      },
+    },
     /*
       `scopeToChurch` reads the ACCOUNT, not the church (finding F-21): one
       query returns the account's status, its church's status and the roles the
@@ -132,11 +157,18 @@ vi.mock("../src/lib/prisma", () => ({
   prisma: database.client,
 }));
 
+/// The session id every token in this file names. No row backs it — this
+/// suite has no database — and the stub above answers live whatever is asked
+/// for. The claim is still required: `verifyAccessToken` refuses a token
+/// carrying none before any middleware runs (CONVENTIONS section 6).
+const SESSION_ID = "test-session";
+
 /// A signed, unexpired session. Everything after `authenticate` needs one, and
 /// signing it here is how the 403/500 branches become reachable without a
 /// sign-in round trip.
 const treasurerToken = signAccessToken({
   sub: "test-user",
+  sessionId: SESSION_ID,
   churchId: "test-church",
   roles: [Role.TREASURER],
   departmentIds: [],
@@ -430,7 +462,13 @@ describe("the order the mounted routers refuse in", () => {
       .get("/api/offerings/seed-living-spring-offering")
       .set("Authorization", `Bearer ${treasurerToken}`);
 
-    expect(database.calls).toEqual(["user.findUnique"]);
+    /*
+      Two queries, in this order and no others: `authenticate`'s session read
+      (CONVENTIONS section 6), then `scopeToChurch`'s account read (F-21). The account is still
+      read exactly once — the case below pins that — and neither of them is an
+      offering.
+    */
+    expect(database.calls).toEqual(["session.findUnique", "user.findUnique"]);
     expect(response.status).toBe(403);
     expect(response.body.error.message).toBe("Your access has changed.");
   });
@@ -438,6 +476,8 @@ describe("the order the mounted routers refuse in", () => {
   it("reads the account exactly once per request", async () => {
     // One query answers account status, church status and current roles. If a
     // later change split it, this is where the extra round trip shows up.
+    // `authenticate`'s session read is a different query about a different
+    // row and is counted separately, which is why this filters by name.
     database.allowTheAccount();
 
     await request(app).get("/api/offerings").set("Authorization", `Bearer ${treasurerToken}`);
@@ -456,6 +496,7 @@ describe("the order the mounted routers refuse in", () => {
 
     const rolelessToken = signAccessToken({
       sub: "test-user",
+      sessionId: SESSION_ID,
       churchId: "test-church",
       roles: [],
       departmentIds: [],
@@ -486,6 +527,7 @@ describe("the order the mounted routers refuse in", () => {
 
     const forgedRoleToken = signAccessToken({
       sub: "test-user",
+      sessionId: SESSION_ID,
       churchId: "test-church",
       roles: [Role.PASTOR],
       departmentIds: [],

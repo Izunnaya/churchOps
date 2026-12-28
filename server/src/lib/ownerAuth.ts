@@ -19,18 +19,24 @@ const TOKEN_KIND = "platform_operator";
 
 export type OwnerAccessTokenPayload = {
   sub: string;
+  /// The `PlatformOperatorSession` row that minted this token, so signing out
+  /// can end it (CONVENTIONS section 6). Same claim, same name, as the church token's.
+  sessionId: string;
   kind: typeof TOKEN_KIND;
 };
 
-export function signOwnerAccessToken(operatorId: string): string {
-  return jwt.sign({ sub: operatorId, kind: TOKEN_KIND }, env.ownerJwtSecret, {
+export function signOwnerAccessToken(operatorId: string, sessionId: string): string {
+  return jwt.sign({ sub: operatorId, sessionId, kind: TOKEN_KIND }, env.ownerJwtSecret, {
     expiresIn: env.accessTokenTtl,
   } as jwt.SignOptions);
 }
 
 /// Throws on anything that is not a syntactically valid, correctly signed,
-/// unexpired operator token — including a church access token, which fails
-/// signature verification before this function ever inspects `kind`.
+/// unexpired operator token carrying a session id — including a church access
+/// token, which fails signature verification before this function ever
+/// inspects `kind`. A token minted before the session claim has no `sessionId` and is
+/// refused here, so a missing claim can never reach `authenticateOwner` and be
+/// read as "no session to check".
 export function verifyOwnerAccessToken(token: string): OwnerAccessTokenPayload {
   const decoded = jwt.verify(token, env.ownerJwtSecret);
 
@@ -38,10 +44,12 @@ export function verifyOwnerAccessToken(token: string): OwnerAccessTokenPayload {
     typeof decoded !== "object" ||
     decoded === null ||
     (decoded as { kind?: unknown }).kind !== TOKEN_KIND ||
-    typeof (decoded as { sub?: unknown }).sub !== "string"
+    typeof (decoded as { sub?: unknown }).sub !== "string" ||
+    typeof (decoded as { sessionId?: unknown }).sessionId !== "string"
   ) {
     throw new Error("Not a platform operator token.");
   }
 
-  return { sub: (decoded as { sub: string }).sub, kind: TOKEN_KIND };
+  const claims = decoded as { sub: string; sessionId: string };
+  return { sub: claims.sub, sessionId: claims.sessionId, kind: TOKEN_KIND };
 }

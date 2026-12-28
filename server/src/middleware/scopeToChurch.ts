@@ -3,16 +3,6 @@ import prisma from "../lib/prisma";
 import { forbidden, unauthorized } from "../lib/errors";
 import { ChurchStatus, UserStatus } from "../generated/prisma/enums";
 
-declare global {
-  namespace Express {
-    interface Request {
-      /// The church this request acts for. Set here, from the verified session,
-      /// and nowhere else in the application.
-      churchId?: string;
-    }
-  }
-}
-
 /// The caller's church comes from the signed session and nothing else. No route
 /// takes a church as a parameter and no controller reads one from a body, query
 /// or header, so a client cannot choose which church it acts on.
@@ -26,6 +16,10 @@ declare global {
 /// AuditEvent naming a revoked account as that week's approver. One query
 /// answers all of it, so the check costs nothing beyond what was already
 /// being read.
+///
+/// Whether the session itself is still live — not signed out, not aged out —
+/// is `authenticate`'s, not this file's: it guards every authenticated route
+/// and this one guards only the scoped routers (CONVENTIONS section 6).
 ///
 /// Runs after `authenticate`, because it reads the verified token.
 export async function scopeToChurch(req: Request, _res: Response, next: NextFunction) {

@@ -6,6 +6,7 @@ import { env } from "../src/lib/env";
 import { prisma } from "../src/lib/prisma";
 import { hashPassword, signAccessToken } from "../src/lib/auth";
 import { signOwnerAccessToken } from "../src/lib/ownerAuth";
+import { createOperatorSession, signOperatorTokenWithSession } from "./sessionFixtures";
 import { resetOwnerLoginAttempts } from "../src/middleware/limitOwnerLoginAttempts";
 import { PlatformOperatorStatus, Role } from "../src/generated/prisma/enums";
 
@@ -52,8 +53,9 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 /// stronger claim than "both were 401".
 const signatureOf = (response: request.Response) => `${response.status} ${response.text}`;
 
-const ACTIVE_EMAIL = "test-owner-auth-active@platform.example";
-const DISABLED_EMAIL = "test-owner-auth-disabled@platform.example";
+const FIXTURE_EMAIL_PREFIX = "test-owner-auth-";
+const ACTIVE_EMAIL = `${FIXTURE_EMAIL_PREFIX}active@platform.example`;
+const DISABLED_EMAIL = `${FIXTURE_EMAIL_PREFIX}disabled@platform.example`;
 const PASSWORD = "a-fixture-password-12345";
 
 let activeOperatorId: string;
@@ -71,9 +73,12 @@ function unsafeDatabaseTarget(): string | null {
   return null;
 }
 
+/// By prefix rather than by an explicit list, so the revocation cases below
+/// can create and throw away an operator of their own without a case having to
+/// remember to register its email here.
 async function emptyFixtureOperators() {
   await prisma.platformOperator.deleteMany({
-    where: { email: { in: [ACTIVE_EMAIL, DISABLED_EMAIL] } },
+    where: { email: { startsWith: FIXTURE_EMAIL_PREFIX } },
   });
 }
 
@@ -265,8 +270,16 @@ withDatabase("GET /api/owner/auth/me", () => {
   });
 
   it("is refused with an expired operator token", async () => {
+    /// Everything a live token has, including a real, live session, and then
+    /// expired — so the refusal is about the clock and nothing else. Without
+    /// the session claim this case would pass on a token `verifyOwnerAccessToken`
+    /// rejects for being shapeless, which proves nothing about expiry (CONVENTIONS section 6).
     const expiredToken = jwt.sign(
-      { sub: activeOperatorId, kind: "platform_operator" },
+      {
+        sub: activeOperatorId,
+        sessionId: await createOperatorSession(activeOperatorId),
+        kind: "platform_operator",
+      },
       env.ownerJwtSecret,
       { expiresIn: "-10s" },
     );
@@ -277,7 +290,7 @@ withDatabase("GET /api/owner/auth/me", () => {
   });
 
   it("is refused for an operator who has since been disabled", async () => {
-    const operatorToken = signOwnerAccessToken(disabledOperatorId);
+    const operatorToken = await signOperatorTokenWithSession(disabledOperatorId);
 
     const response = await request(app).get("/api/owner/auth/me").set(bearer(operatorToken));
 
@@ -285,8 +298,12 @@ withDatabase("GET /api/owner/auth/me", () => {
   });
 
   it("the two token types are not interchangeable: a real church access token is refused here", async () => {
+    /// A genuine church token: correctly signed with the church secret and
+    /// naming a session claim, so what refuses it here is the surface split
+    /// and not a missing claim.
     const churchToken = signAccessToken({
       sub: "some-church-user-id",
+      sessionId: "a-church-session",
       churchId: "some-church-id",
       roles: [Role.TREASURER],
       departmentIds: [],
@@ -299,7 +316,7 @@ withDatabase("GET /api/owner/auth/me", () => {
   });
 
   it("and the reverse: an operator token is refused by an existing church-protected route", async () => {
-    const operatorToken = signOwnerAccessToken(activeOperatorId);
+    const operatorToken = await signOperatorTokenWithSession(activeOperatorId);
 
     const response = await request(app).get("/api/auth/me").set(bearer(operatorToken));
 
@@ -490,5 +507,168 @@ withDatabase("POST /api/owner/auth/logout", () => {
       .send({ refreshToken: "not-a-token-anybody-ever-issued" });
 
     expect(response.status).toBe(204);
+  });
+});
+
+/*
+  The revocation window.
+
+  A signed access token is a fifteen-minute snapshot of who the signer was at
+  sign-in. Until `authenticateOwner` re-read the row, an operator disabled at
+  10:00 kept full write access until that snapshot aged out, and inside the
+  window could still rename any church on the platform. The church side never
+  had the gap — `scopeToChurch` re-reads the account on every request — so
+  these cases are the operator side being held to the same standard.
+
+  They run against a route behind the owner ROUTER rather than against `/me`,
+  deliberately: `me` has a status check of its own (PlatformAuthController's
+  own `if (!operator || status === DISABLED)`), so a green test there would
+  survive the middleware query being deleted as "redundant" and the window
+  would reopen with the suite still passing. `GET /api/owner/churches` has no
+  such check, so a refusal from it can only have come from the middleware.
+
+  The decisive WRITE case lives in `ownerChurches.test.ts`, against
+  `PATCH /api/owner/churches/:id` — see the note there.
+*/
+withDatabase("the operator row is re-read on every request", () => {
+  const OWNER_ROUTE = "/api/owner/churches";
+
+  let revocableCount = 0;
+
+  /// An operator who is ACTIVE at the moment a token is signed for them, so
+  /// each case can take the account away AFTER a genuinely valid token exists.
+  async function anActiveOperatorAndToken() {
+    revocableCount += 1;
+    const operator = await prisma.platformOperator.create({
+      data: {
+        email: `${FIXTURE_EMAIL_PREFIX}revocable-${revocableCount}@platform.example`,
+        passwordHash: await hashPassword(PASSWORD),
+        status: PlatformOperatorStatus.ACTIVE,
+      },
+    });
+
+    /// With the `PlatformOperatorSession` row a real sign-in would have
+    /// created, so the token names a live session (CONVENTIONS section 6) and these
+    /// cases stay about the operator's status.
+    return { operator, token: await signOperatorTokenWithSession(operator.id) };
+  }
+
+  /// The baseline every refusal below is compared against: no credential at
+  /// all, taken fresh each time so a comparison cannot drift.
+  const noTokenRefusal = () => request(app).get(OWNER_ROUTE);
+
+  it("still lets an ACTIVE operator through, so the guard has not broken the ordinary path", async () => {
+    const { token } = await anActiveOperatorAndToken();
+
+    const response = await request(app).get(OWNER_ROUTE).set(bearer(token));
+
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body.data)).toBe(true);
+  });
+
+  it("refuses an operator disabled since their token was issued, byte for byte as if no token was sent", async () => {
+    const { operator, token } = await anActiveOperatorAndToken();
+
+    /// The token works before the account is switched off, so this case is
+    /// about the revocation and not about an invalid token.
+    expect((await request(app).get(OWNER_ROUTE).set(bearer(token))).status).toBe(200);
+
+    await prisma.platformOperator.update({
+      where: { id: operator.id },
+      data: { status: PlatformOperatorStatus.DISABLED },
+    });
+
+    const refused = await request(app).get(OWNER_ROUTE).set(bearer(token));
+    const noToken = await noTokenRefusal();
+
+    expect(refused.status).toBe(401);
+    /*
+      Status, body and message all together. "Both were 401" would still allow
+      a body that says the account exists and is switched off, which is the one
+      thing a holder of a disabled operator's token must not be able to learn.
+    */
+    expect(signatureOf(refused)).toBe(signatureOf(noToken));
+    expect(refused.body).toEqual(noToken.body);
+    expect(refused.body.error.message).toBe("You are not signed in.");
+    expect(JSON.stringify(refused.body)).not.toContain(operator.id);
+    expect(JSON.stringify(refused.body)).not.toContain(operator.email);
+  });
+
+  it("refuses an operator deleted since their token was issued, with the same refusal", async () => {
+    const { operator, token } = await anActiveOperatorAndToken();
+
+    expect((await request(app).get(OWNER_ROUTE).set(bearer(token))).status).toBe(200);
+
+    await prisma.platformOperator.delete({ where: { id: operator.id } });
+
+    const refused = await request(app).get(OWNER_ROUTE).set(bearer(token));
+    const noToken = await noTokenRefusal();
+
+    expect(refused.status).toBe(401);
+    expect(signatureOf(refused)).toBe(signatureOf(noToken));
+    expect(refused.body).toEqual(noToken.body);
+    expect(JSON.stringify(refused.body)).not.toContain(operator.id);
+  });
+
+  it("cannot be told apart from a forged token: disabled, deleted, forged and absent are one refusal", async () => {
+    const disabled = await anActiveOperatorAndToken();
+    await prisma.platformOperator.update({
+      where: { id: disabled.operator.id },
+      data: { status: PlatformOperatorStatus.DISABLED },
+    });
+
+    const deleted = await anActiveOperatorAndToken();
+    await prisma.platformOperator.delete({ where: { id: deleted.operator.id } });
+
+    const stillActive = await anActiveOperatorAndToken();
+    /// Correctly shaped, unexpired, naming a real ACTIVE operator — and signed
+    /// with the wrong secret, which is what a forgery is.
+    const forgedToken = jwt.sign(
+      {
+        sub: stillActive.operator.id,
+        sessionId: await createOperatorSession(stillActive.operator.id),
+        kind: "platform_operator",
+      },
+      "not-the-owner-signing-secret",
+      { expiresIn: "15m" },
+    );
+
+    const disabledRefusal = await request(app).get(OWNER_ROUTE).set(bearer(disabled.token));
+    const deletedRefusal = await request(app).get(OWNER_ROUTE).set(bearer(deleted.token));
+    const forgedRefusal = await request(app).get(OWNER_ROUTE).set(bearer(forgedToken));
+    const absentRefusal = await noTokenRefusal();
+
+    expect(absentRefusal.status).toBe(401);
+    expect(signatureOf(disabledRefusal)).toBe(signatureOf(absentRefusal));
+    expect(signatureOf(deletedRefusal)).toBe(signatureOf(absentRefusal));
+    expect(signatureOf(forgedRefusal)).toBe(signatureOf(absentRefusal));
+  });
+
+  it("gives a disabled operator the not-signed-in refusal on /me, because the guard now runs first", async () => {
+    /*
+      A deliberate change of copy, recorded here rather than left to be
+      rediscovered. `me` has its own status check answering "Your session has
+      expired. Please sign in again."; the middleware now refuses first, so the
+      disabled case never reaches it and answers "You are not signed in."
+      instead. The middleware's answer is the better of the two — the session
+      did not expire, it was revoked — and more importantly it is the same
+      sentence a forged token gets, so the two stay indistinguishable.
+
+      This case is NOT the one that pins the guard: `me` would answer 401 here
+      with the middleware query deleted. It pins the copy only.
+    */
+    const { operator, token } = await anActiveOperatorAndToken();
+
+    await prisma.platformOperator.update({
+      where: { id: operator.id },
+      data: { status: PlatformOperatorStatus.DISABLED },
+    });
+
+    const refused = await request(app).get("/api/owner/auth/me").set(bearer(token));
+    const noToken = await request(app).get("/api/owner/auth/me");
+
+    expect(refused.status).toBe(401);
+    expect(signatureOf(refused)).toBe(signatureOf(noToken));
+    expect(refused.body.error.message).toBe("You are not signed in.");
   });
 });

@@ -48,7 +48,7 @@ function presentOperator(operator: { id: string; email: string; status: Platform
 async function issueOperatorSession(operatorId: string, userAgent: string | undefined) {
   const refreshToken = generateRefreshToken();
 
-  await prisma.platformOperatorSession.create({
+  const session = await prisma.platformOperatorSession.create({
     data: {
       operatorId,
       refreshToken,
@@ -57,7 +57,12 @@ async function issueOperatorSession(operatorId: string, userAgent: string | unde
     },
   });
 
-  return { accessToken: signOwnerAccessToken(operatorId), refreshToken };
+  // The access token names the session row that issued it, so signing out of
+  // that session ends the access token with it (CONVENTIONS section 6). Refresh comes
+  // through here too, and that matters: a refreshed token names the NEW
+  // session, which is the one `logout` revokes, so a renewed operator is
+  // signed out by the same tap as everyone else.
+  return { accessToken: signOwnerAccessToken(operatorId, session.id), refreshToken };
 }
 
 export async function login(req: Request, res: Response) {
@@ -141,11 +146,14 @@ export async function me(req: Request, res: Response) {
     where: { id: req.operator!.sub },
   });
 
-  // The operator named in a verified token can only disappear or be disabled
-  // between tokens being issued and used; either way, the same refusal every
-  // other missing or inaccessible row gets.
+  // `authenticateOwner` already refused a disabled operator, a revoked session
+  // and an expired one before this handler ran, so this branch is now reachable
+  // only if the account is disabled between that query and this one. Kept as
+  // defence in depth, and answering with the bare refusal every other failure
+  // on this surface gives: it was the one message left that varied with
+  // account state.
   if (!operator || operator.status === PlatformOperatorStatus.DISABLED) {
-    throw unauthorized("Your session has expired. Please sign in again.");
+    throw unauthorized();
   }
 
   res.json({ data: presentOperator(operator) });

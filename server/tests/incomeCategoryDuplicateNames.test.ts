@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app";
 import { prisma } from "../src/lib/prisma";
-import { signAccessToken } from "../src/lib/auth";
+import { signChurchTokenWithSession } from "./sessionFixtures";
 import { Role, UserStatus } from "../src/generated/prisma/enums";
 
 /*
@@ -93,7 +93,14 @@ async function buildChurch(church: typeof CHURCH_A, suffix: string): Promise<str
     },
   });
   await prisma.userRole.create({ data: { churchId: church.id, userId: user.id, role: Role.TREASURER } });
-  return signAccessToken({ sub: user.id, churchId: church.id, roles: [Role.TREASURER], departmentIds: [] });
+  /// A real `Session` row, because `authenticate` now reads the one the token
+  /// names and refuses a token naming none (CONVENTIONS section 6).
+  return signChurchTokenWithSession({
+    sub: user.id,
+    churchId: church.id,
+    roles: [Role.TREASURER],
+    departmentIds: [],
+  });
 }
 
 beforeAll(async () => {

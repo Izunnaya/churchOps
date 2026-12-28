@@ -3,6 +3,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import app from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken } from "../src/lib/auth";
+import {
+  createChurchSession,
+  SESSION_ID_THAT_NAMES_NOTHING,
+  sessionStates,
+  signChurchTokenWithSession,
+} from "./sessionFixtures";
 import { OfferingStatus, Role, ServiceKind, UserStatus } from "../src/generated/prisma/enums";
 
 /*
@@ -103,6 +109,9 @@ const UNMATCHED_ROUTE_BODY =
 
 type Fixture = {
   churchId: string;
+  /// Needed by the session cases below, which mint their own tokens for this
+  /// account in states a live session is not in.
+  treasurerUserId: string;
   treasurerToken: string;
   secretaryToken: string;
   pastorToken: string;
@@ -190,8 +199,11 @@ async function buildChurch(
   const secretary = await accountFor("secretary", "Daniel", "Okonkwo", Role.SECRETARY);
   const pastor = await accountFor("pastor", "Samuel", "Eze", Role.PASTOR);
 
+  /// Each account gets a real `Session` row and signs its id, the way a real
+  /// sign-in would: `authenticate` reads that row on every request and refuses
+  /// a token naming none (CONVENTIONS section 6).
   const tokenFor = (userId: string, roles: Role[]) =>
-    signAccessToken({ sub: userId, churchId: church.id, roles, departmentIds: [] });
+    signChurchTokenWithSession({ sub: userId, churchId: church.id, roles, departmentIds: [] });
 
   const serviceWithDraft = await prisma.service.create({
     data: {
@@ -304,9 +316,10 @@ async function buildChurch(
 
   return {
     churchId: church.id,
-    treasurerToken: tokenFor(treasurer.id, [Role.TREASURER]),
-    secretaryToken: tokenFor(secretary.id, [Role.SECRETARY]),
-    pastorToken: tokenFor(pastor.id, [Role.PASTOR]),
+    treasurerUserId: treasurer.id,
+    treasurerToken: await tokenFor(treasurer.id, [Role.TREASURER]),
+    secretaryToken: await tokenFor(secretary.id, [Role.SECRETARY]),
+    pastorToken: await tokenFor(pastor.id, [Role.PASTOR]),
     draftOfferingId: draftOffering.id,
     finalizedOfferingId: finalizedOffering.id,
     draftCategoryId: draftCategory.id,
@@ -998,6 +1011,7 @@ withDatabase("a church id the caller supplies, against a real database", () => {
     */
     const crossedToken = signAccessToken({
       sub: `${CHURCH_B.id}-user-treasurer`,
+      sessionId: await createChurchSession(`${CHURCH_B.id}-user-treasurer`),
       churchId: CHURCH_A.id,
       roles: [Role.TREASURER],
       departmentIds: [],

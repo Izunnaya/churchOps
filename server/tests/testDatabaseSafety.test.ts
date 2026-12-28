@@ -160,10 +160,18 @@ describe("the environment a test run gets", () => {
     and never falls back to .env. So the live rules are: go through that
     module, and do not build a client or a URL of your own.
   */
+  /*
+    Every TypeScript file in this directory, not only the suites.
+
+    It was `.test.ts` until 2026-12-28, when `sessionFixtures.ts` became the
+    first shared fixture helper that touches the database. A helper can build
+    its own client or carry a URL exactly as a suite can, and the guard that
+    exists to catch that must not stop at a filename pattern.
+  */
   const testFiles = readdirSync(__dirname).filter(
     // This file names the module and the URL scheme in prose; it is the
     // checker, not a subject.
-    (name) => name.endsWith(".test.ts") && name !== "testDatabaseSafety.test.ts",
+    (name) => name.endsWith(".ts") && name !== "testDatabaseSafety.test.ts",
   );
   const sourceOf = (name: string) => readFileSync(resolve(__dirname, name), "utf8");
 
@@ -223,6 +231,12 @@ describe("the environment a test run gets", () => {
       "offeringsChurchIsolation.test.ts",
       "ownerAuth.test.ts",
       "ownerChurches.test.ts",
+      /// Not a suite: the shared helper that creates the `Session` and
+      /// `PlatformOperatorSession` rows a token names (CONVENTIONS section 6).
+      "sessionFixtures.ts",
+      /// Added 2026-12-28 with the session claim: the session a token names is a
+      /// real row, so proving a signed-out one is refused needs a database.
+      "sessionRevocation.test.ts",
     ]);
   });
 });
