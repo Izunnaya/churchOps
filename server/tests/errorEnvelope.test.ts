@@ -22,7 +22,47 @@ import app from "../src/app";
   - Bad input is the caller's 400. A 500 means the server broke.
 
   No database and no port. The app is exercised directly through supertest.
+
+  ---------------------------------------------------------------------------
+  REWRITTEN 2026-12-02, when /api/auth, /api/offerings and /api/income-categories
+  were mounted.
+
+  Fourteen cases in this file asserted that those three routers were NOT
+  mounted. An unauthenticated request to a mounted path is now a 401 from
+  `authenticate`, not a 404 from `notFoundHandler`, so every one of them
+  failed. They were translated rather than deleted, and what each was
+  protecting is named where it moved to:
+
+  - The byte-identity of the 404 is unchanged as a requirement; only the probe
+    paths moved to prefixes that are genuinely unmatched (`/api/q7x2k9`,
+    `/nope`). `/api/offerings` is no longer an unmatched path and cannot stand
+    in for one.
+  - "A written-but-unmounted router must not be distinguishable from one that
+    never existed" has no subject left: all three routers are mounted and the
+    repository holds no fourth. The rule it generalises to — one absent thing
+    is indistinguishable from another — is asserted directly below, over
+    unmatched prefixes.
+  - `no offering endpoint is reachable` became `every offering endpoint is
+    mounted`, which is the opposite assertion about the same list, plus a new
+    one the old version did not make: that the 401 is byte-identical across
+    every path and id under the mount, so an unauthenticated caller cannot use
+    it to learn which ids exist.
+  - One case in that list probed `POST /api/auth/sign-in`. There is no
+    `sign-in` route; the implemented path is `POST /api/auth/login`
+    (BUILD-PLAN 1.3). It passed because it was asking for a route that has
+    never existed under any slice, so it proved nothing about the auth router.
+    It is replaced by `the auth router's sign-in path`, which asserts both
+    halves: `/login` answers, `/sign-in` does not.
+  ---------------------------------------------------------------------------
 */
+
+/*
+  Paths no router is mounted under and no route declares. Everything that has
+  to be true of "an absent thing" is probed through these, so the file keeps
+  working when the next slice mounts another router.
+*/
+const UNMATCHED_PREFIX = "/api/q7x2k9";
+const UNMATCHED_PATHS = [UNMATCHED_PREFIX, `${UNMATCHED_PREFIX}/abc`, "/nope", "/api/members"];
 
 /// Set by vitest.config.mts for every run in this package.
 const RUNNING_AS = process.env.NODE_ENV;
@@ -86,33 +126,41 @@ describe("an unmatched route", () => {
     assertSafeEnvelope(response.body, response.text);
   });
 
-  it("answers identically for a route that exists only as an unmounted router", async () => {
-    // /api/offerings has a written router that is deliberately not mounted. A
-    // caller must not be able to tell the difference between "written but not
-    // mounted" and "never existed" — that difference is a map of the backlog.
-    const unmounted = await request(app).get("/api/offerings");
-    const nonsense = await request(app).get("/api/q7x2k9");
+  it("answers one unmatched prefix exactly as it answers another", async () => {
+    /*
+      Two paths, neither of which any router is mounted under. One of them —
+      /api/members — is a resource the build plan will add, and the other is
+      nonsense. A caller must not be able to tell a path that is coming from a
+      path that never will be, because that difference is a map of the backlog.
+    */
+    const planned = await request(app).get("/api/members");
+    const nonsense = await request(app).get(UNMATCHED_PREFIX);
 
-    expect(unmounted.status).toBe(nonsense.status);
-    expect(unmounted.headers["content-type"]).toBe(nonsense.headers["content-type"]);
+    expect(planned.status).toBe(nonsense.status);
+    expect(planned.headers["content-type"]).toBe(nonsense.headers["content-type"]);
     // Byte-identical, not merely the same code.
-    expect(unmounted.text).toBe(nonsense.text);
-    expect(unmounted.headers["content-length"]).toBe(nonsense.headers["content-length"]);
+    expect(planned.text).toBe(nonsense.text);
+    expect(planned.headers["content-length"]).toBe(nonsense.headers["content-length"]);
   });
 
-  it("answers the same for a child path of an unmounted router", async () => {
-    const detail = await request(app).get("/api/offerings/some-id");
-    const nonsense = await request(app).get("/api/q7x2k9/some-id");
+  it("answers a child path of an unmatched prefix the same as the prefix itself", async () => {
+    const child = await request(app).get(`${UNMATCHED_PREFIX}/some-id`);
+    const prefix = await request(app).get(UNMATCHED_PREFIX);
 
-    expect(detail.status).toBe(nonsense.status);
-    expect(detail.body.error.code).toBe(nonsense.body.error.code);
+    expect(child.status).toBe(prefix.status);
+    expect(child.text).toBe(prefix.text);
   });
 
   it("gives up nothing about what does exist", async () => {
-    const response = await request(app).get("/api/offerings");
+    // Deliberately an unmatched path. The earlier version probed
+    // /api/offerings, which is now mounted, and its 401 passed the "no auth"
+    // assertion only because `UNAUTHORIZED` is upper case.
+    const response = await request(app).get(UNMATCHED_PREFIX);
 
     expect(response.text).not.toContain("health");
-    expect(response.text).not.toContain("auth");
+    expect(response.text.toLowerCase()).not.toContain("auth");
+    expect(response.text.toLowerCase()).not.toContain("offering");
+    expect(response.text.toLowerCase()).not.toContain("categor");
     assertSafeEnvelope(response.body, response.text);
   });
 });
@@ -141,11 +189,14 @@ describe("a malformed JSON body", () => {
     The requirement: invalid input is 400, and nothing about the server's
     internals reaches the caller.
 
-    What actually happens: express.json() throws a SyntaxError carrying
-    `status: 400` and `type: "entity.parse.failed"`; errorHandler does not look
-    at either, so the response is a 500 reading "Something went wrong on our
-    end" — the server taking the blame for the caller's typo — with the raw
-    parser message attached under `debug`.
+    How it is met: express.json() throws a SyntaxError carrying `status: 400`
+    and `type: "entity.parse.failed"`, and errorHandler's `clientErrorStatus`
+    reads both, so the caller is told the request was wrong rather than that
+    the server broke.
+
+    `express.json()` is mounted above the routers, so these refusals happen
+    before `authenticate` and the 400 arrives with no token — which is why the
+    path below being a mounted router makes no difference to any of them.
   */
   const malformed = '{"name":"Tithe",,}';
 
@@ -232,7 +283,10 @@ describe("a malformed JSON body", () => {
 });
 
 describe("a body that is not JSON at all", () => {
-  it("text/plain on an unmatched route still answers in the envelope", async () => {
+  // express.json() ignores a body it was not given as JSON, so these two reach
+  // the router and are refused there. The envelope is the same either way,
+  // which is the point.
+  it("text/plain still answers in the envelope", async () => {
     const response = await request(app)
       .post("/api/offerings")
       .set("Content-Type", "text/plain")
@@ -242,7 +296,7 @@ describe("a body that is not JSON at all", () => {
     assertSafeEnvelope(response.body, response.text);
   });
 
-  it("an empty body on an unmatched route answers in the envelope", async () => {
+  it("an empty body answers in the envelope", async () => {
     const response = await request(app).post("/api/offerings");
 
     expect(response.headers["content-type"]).toMatch(/application\/json/);
@@ -258,9 +312,16 @@ describe("what the 404 message carries", () => {
       app's error panel, and an internal route name reached someone with no use
       for one.
     */
+    /*
+      Every probe is a path nothing is mounted under, so what comes back is
+      `notFoundHandler`'s constant and nothing else. The marker used to sit
+      under /api/offerings; that is a mounted router now and would answer 401
+      before the handler ever saw the path, which would have made this case
+      pass without probing reflection at all.
+    */
     const probes = [
       "/%3Cscript%3Ealert(1)%3C/script%3E",
-      "/api/offerings/UNIQUE-REFLECTION-MARKER",
+      `${UNMATCHED_PREFIX}/UNIQUE-REFLECTION-MARKER`,
       "/..%2f..%2fetc%2fpasswd",
     ];
 
@@ -282,13 +343,34 @@ describe("what the 404 message carries", () => {
     // tell one absent thing from another by the shape of the refusal.
     const bodies = new Set<string>();
 
-    for (const path of ["/api/offerings", "/api/offerings/abc", "/api/q7x2k9", "/nope"]) {
+    for (const path of UNMATCHED_PATHS) {
       bodies.add((await request(app).get(path)).text);
       bodies.add((await request(app).post(path)).text);
       bodies.add((await request(app).delete(path)).text);
+      bodies.add((await request(app).patch(path)).text);
+      bodies.add((await request(app).put(path)).text);
     }
 
     expect(bodies.size).toBe(1);
+    // Named, so a change to the constant is a change to this file too, and the
+    // isolation suite can assert a record-level refusal against the same text.
+    expect([...bodies][0]).toBe(
+      '{"error":{"code":"NOT_FOUND","message":"We could not find what you were looking for."}}',
+    );
+  });
+
+  it("carries no details key, so a refusal cannot be told apart by its shape", async () => {
+    // `errorHandler` spreads `details: err.details` for every AppError, and
+    // `notFound()` takes no argument, so the key has to be absent rather than
+    // present and null. A present-but-null key would be one byte of difference
+    // between a missing row and, say, a rejected amount.
+    for (const path of UNMATCHED_PATHS) {
+      const response = await request(app).get(path);
+
+      expect(Object.keys(response.body)).toEqual(["error"]);
+      expect(Object.keys(response.body.error).sort()).toEqual(["code", "message"]);
+      expect(response.body.error).not.toHaveProperty("details");
+    }
   });
 
   it("stays a fixed-shape envelope however odd the path", async () => {
@@ -300,11 +382,15 @@ describe("what the 404 message carries", () => {
   });
 });
 
-describe("no offering endpoint is reachable", () => {
+describe("every offering endpoint is mounted", () => {
   /*
-    Asserted rather than assumed. The frontend's hooks are written against these
-    paths and none of them works; anything claiming otherwise is claiming
-    something that is not built.
+    The same list the previous version asserted was unreachable, asserted the
+    other way round. The frontend's hooks are written against these paths, so
+    the README's status table and OfferingApi.tsx both claim they answer.
+
+    401 is the proof of the mount: it can only come from `authenticate`, which
+    is the first thing the router runs. A 404 here would mean the path fell
+    through to notFoundHandler, which is what it did before this slice.
   */
   const offeringPaths: [string, "get" | "post" | "patch" | "delete"][] = [
     ["/api/offerings", "get"],
@@ -313,18 +399,85 @@ describe("no offering endpoint is reachable", () => {
     ["/api/offerings/abc/finalize", "post"],
     ["/api/offerings/abc/approve", "post"],
     ["/api/offerings/abc/revisions", "post"],
+    ["/api/offerings/abc/comments", "post"],
     ["/api/offerings/abc/categories", "post"],
     ["/api/offerings/abc/categories/def", "patch"],
     ["/api/offerings/abc/categories/def", "delete"],
     ["/api/income-categories", "get"],
-    ["/api/auth/sign-in", "post"],
+    ["/api/income-categories", "post"],
+    ["/api/income-categories/abc", "patch"],
+    ["/api/income-categories/abc", "delete"],
   ];
 
-  it.each(offeringPaths)("%s (%s) answers 404 NOT_FOUND", async (path, method) => {
-    const response = await request(app)[method](path);
+  it.each(offeringPaths)(
+    "%s (%s) refuses an unauthenticated caller with 401",
+    async (path, method) => {
+      const response = await request(app)[method](path);
 
-    expect(response.status).toBe(404);
-    expect(response.body.error.code).toBe("NOT_FOUND");
+      expect(response.status).toBe(401);
+      expect(response.body.error.code).toBe("UNAUTHORIZED");
+      assertSafeEnvelope(response.body, response.text);
+    },
+  );
+
+  it("refuses every one of them with a byte-identical body", async () => {
+    /*
+      What the old `no offering endpoint is reachable` block was really
+      protecting, kept and strengthened: the refusal an unauthenticated caller
+      meets must not vary with the path or the id, or it becomes a way to
+      enumerate what exists before signing in at all.
+    */
+    const bodies = new Set<string>();
+
+    for (const [path, method] of offeringPaths) {
+      bodies.add((await request(app)[method](path)).text);
+    }
+    // Ids a caller would try. None of them may change the answer.
+    for (const id of ["abc", "seed-living-spring-offering", "../../etc/passwd", "%00"]) {
+      bodies.add((await request(app).get(`/api/offerings/${id}`)).text);
+    }
+
+    expect(bodies.size).toBe(1);
+    expect([...bodies][0]).toBe(
+      '{"error":{"code":"UNAUTHORIZED","message":"You are not signed in."}}',
+    );
+  });
+
+  it("names no record, no church and no role in that refusal", async () => {
+    const response = await request(app).get("/api/offerings/abc");
+
+    expect(response.text.toLowerCase()).not.toContain("offering");
+    expect(response.text.toLowerCase()).not.toContain("church");
+    expect(response.text.toLowerCase()).not.toContain("treasurer");
+    expect(response.text.toLowerCase()).not.toContain("abc");
+  });
+});
+
+describe("the auth router's sign-in path", () => {
+  /*
+    `POST /api/auth/sign-in` was in the old unreachable list and passed, which
+    read as proof the auth router was unmounted. It was not: there has never
+    been a `sign-in` route under any slice. BUILD-PLAN 1.3 names
+    `POST /api/auth/login`, and that is what auth.router.ts declares.
+
+    So the old case asserted a typo. Both halves are asserted here, because a
+    404 on its own cannot tell "wrong path" from "router not mounted".
+  */
+  it("is /login, which answers rather than falling through", async () => {
+    const response = await request(app).post("/api/auth/login").send({});
+
+    // 400 from `validate`, which only runs if the route matched. No database
+    // is reached: validation refuses the empty body before the user lookup.
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
+  });
+
+  it("is not /sign-in, which is an unmatched path like any other", async () => {
+    const signIn = await request(app).post("/api/auth/sign-in").send({});
+    const nonsense = await request(app).post(UNMATCHED_PREFIX);
+
+    expect(signIn.status).toBe(404);
+    expect(signIn.text).toBe(nonsense.text);
   });
 });
 

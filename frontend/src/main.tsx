@@ -4,7 +4,14 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import AppRoutes from "@/AppRoutes";
-import { RequestFailed, isNoConnection } from "@/lib/api-client";
+import { expireSession } from "@/api/AuthApi";
+import { expireOwnerSession } from "@/api/OwnerAuthApi";
+import {
+  RequestFailed,
+  isNoConnection,
+  setOwnerSessionExpiredHandler,
+  setSessionExpiredHandler,
+} from "@/lib/api-client";
 import "@/index.css";
 
 /*
@@ -36,6 +43,14 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+setSessionExpiredHandler(() => expireSession(queryClient));
+
+/// The operator's session ends on its own terms. Two handlers because the two
+/// sessions are independent: a church token expiring must not empty the
+/// console, and an operator token expiring must not sign a church user out of
+/// the same browser.
+setOwnerSessionExpiredHandler(() => expireOwnerSession(queryClient));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

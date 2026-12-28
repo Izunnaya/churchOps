@@ -3,7 +3,7 @@ import { ArrowRightLeft, Banknote, CircleAlert, Trash2 } from "lucide-react";
 import DenominationStepper from "@/components/DenominationStepper";
 import Money from "@/components/Money";
 import { DENOMINATIONS, type Denomination } from "@/config/denominations-config";
-import { NAIRA_AMOUNT, denominationLineKobo, koboToAmountInput } from "@/lib/money";
+import { amountProblem, denominationLineKobo, koboToAmountInput } from "@/lib/money";
 import type { DenominationLine, OfferingCategoryRow, UpdateOfferingCategoryRequest } from "@/types";
 
 /*
@@ -99,7 +99,15 @@ const CategoryCard = ({
       )
     : category.amountKobo;
 
-  const isTransferAmountValid = NAIRA_AMOUNT.test(draftTransferAmount.trim());
+  /*
+    One answer for both halves of the server's rule: the shape, and the ceiling
+    the column holds. Held as the sentence rather than a boolean so the hint
+    beside the field names the actual problem — "300000000" is the right shape
+    and still refused, and telling her to type it like 3500 would be telling
+    her nothing.
+  */
+  const transferAmountProblem = amountProblem(draftTransferAmount);
+  const isTransferAmountValid = transferAmountProblem === null;
 
   const hasUnsavedChanges = category.isCash
     ? DENOMINATIONS.some(
@@ -168,6 +176,7 @@ const CategoryCard = ({
     );
   };
 
+
   return (
     <section className="rounded-card border border-line bg-surface">
       <header className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line-2 px-4 py-3">
@@ -234,9 +243,9 @@ const CategoryCard = ({
               aria-label={`Amount received for ${category.name}`}
               className="mt-1 h-field w-full rounded-card border-control border-line-3 bg-surface px-3 money text-large-input text-ink disabled:bg-sunken disabled:text-ink-3"
             />
-            {!isTransferAmountValid && draftTransferAmount.trim() !== "" && (
+            {transferAmountProblem !== null && draftTransferAmount.trim() !== "" && (
               <span className="mt-1 block text-hint text-accent-red">
-                Enter an amount like 3500 or 3500.00
+                {transferAmountProblem}
               </span>
             )}
           </label>

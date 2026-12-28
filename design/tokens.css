@@ -1,0 +1,141 @@
+/* Church Ops owner screens: design tokens, taken from the canvas on 17 Dec 2026. */
+/* Light is the default. Dark applies under [data-theme="dark"], or follows the system when no theme is set. */
+:root{
+  color-scheme:light;
+  --btn-h:#1A36A0;
+  --ok-bg:#E8F5EC;
+  --hover:#F8F8F6;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --lift:0 1px 2px rgba(16,18,24,.06),0 1px 1px rgba(16,18,24,.04);
+  --field:#FFFFFF;
+  --field2:#FFFFFF;
+  --dlg-line:transparent;
+  --dlg-shadow:0 24px 60px rgba(16,18,24,.18);
+  --btn:#2547C9;
+  --bg:#FFFFFF;
+  --raised:#FFFFFF;
+  --side:#F7F7F5;
+  --fill:#F1F1EE;
+  --line:#ECECE8;
+  --line2:#D9D9D3;
+  --txt:#1B1B19;
+  --txt2:#43433F;
+  --mut:#5E5E58;
+  --faint:#767670;
+  --ac:#2547C9;
+  --ac-h:#1A36A0;
+  --ac-bg:#F3F6FE;
+  --on-ac:#FFFFFF;
+  --ok:#15803D;
+  --warn:#9A4A00;
+  --warn-bg:#FFEFC9;
+  --warn-dot:#D97706;
+  --bad:#B91C1C;
+  --bad-bg:#FDE7E4;
+  --bad-line:#F0C4BE;
+  --wa-bg:#EFEAE2;
+  --wa-bubble:#FFFFFF;
+  --scrim:rgba(16,18,24,.38);
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --btn-h:#3451C7;
+  --ok-bg:#10281A;
+  --hover:#17191D;
+  --lift:0 1px 2px rgba(0,0,0,.4);
+  --field:#1A1C20;
+  --field2:#26292F;
+  --dlg-line:#30333A;
+  --dlg-shadow:0 24px 60px rgba(0,0,0,.5);
+  --btn:#3B5BDB;
+  --bg:#111214;
+  --raised:#1B1D21;
+  --side:#0C0D0F;
+  --fill:#1F2126;
+  --line:#25272C;
+  --line2:#3A3D44;
+  --txt:#ECECEA;
+  --txt2:#C9C9C5;
+  --mut:#A3A39D;
+  --faint:#8C8C86;
+  --ac:#7C9CFF;
+  --ac-h:#A5B8FF;
+  --ac-bg:#161A2E;
+  --ok:#4ADE80;
+  --warn:#FBBF24;
+  --warn-bg:#3A2A05;
+  --warn-dot:#F59E0B;
+  --bad:#F87171;
+  --bad-bg:#3A1414;
+  --bad-line:#5A2A27;
+  --wa-bg:#0B141A;
+  --wa-bubble:#202C33;
+  --scrim:rgba(0,0,0,.62);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --btn-h:#3451C7;
+  --ok-bg:#10281A;
+  --hover:#17191D;
+  --lift:0 1px 2px rgba(0,0,0,.4);
+  --field:#1A1C20;
+  --field2:#26292F;
+  --dlg-line:#30333A;
+  --dlg-shadow:0 24px 60px rgba(0,0,0,.5);
+  --btn:#3B5BDB;
+  --bg:#111214;
+  --raised:#1B1D21;
+  --side:#0C0D0F;
+  --fill:#1F2126;
+  --line:#25272C;
+  --line2:#3A3D44;
+  --txt:#ECECEA;
+  --txt2:#C9C9C5;
+  --mut:#A3A39D;
+  --faint:#8C8C86;
+  --ac:#7C9CFF;
+  --ac-h:#A5B8FF;
+  --ac-bg:#161A2E;
+  --ok:#4ADE80;
+  --warn:#FBBF24;
+  --warn-bg:#3A2A05;
+  --warn-dot:#F59E0B;
+  --bad:#F87171;
+  --bad-bg:#3A1414;
+  --bad-line:#5A2A27;
+  --wa-bg:#0B141A;
+  --wa-bubble:#202C33;
+  --scrim:rgba(0,0,0,.62);
+}}
+
+/* Dialog and sheet motion (from the dialog boards) */
+[role="dialog"]{animation:dc-pop .24s var(--ease-out) both;transform-origin:center top} /* desktop dialog */
+@media (max-width:599px){[role="dialog"]{animation:dc-sheet .32s var(--ease-drawer) both}} /* mobile bottom sheet */
+.scrim{animation:dc-fade .2s ease both}
+
+/* Motion: ease-out curves, short durations, press feedback (see the canvas note) */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1)}
+@keyframes dc-fade{from{opacity:0}}
+@keyframes dc-rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes dc-pop{from{opacity:0;transform:scale(.96)}}
+@keyframes dc-swap{from{opacity:0;transform:scale(.97);filter:blur(2px)}}
+@keyframes dc-sheet{from{transform:translateY(100%)}}
+@keyframes dc-fill{from{transform:scaleX(0)}}
+.bt,.thm-o,.thm-i{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,color .15s ease,transform .16s var(--ease-out)}
+.bt:active,.thm-i:active,a.thm-o:active{transform:scale(.97)}
+.nav,a.row,.bn,.in{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,color .15s ease}
+.steps i{transform-origin:left center;animation:dc-fill .45s var(--ease-out) both}
+.steps i:nth-child(2){animation-delay:.05s}.steps i:nth-child(3){animation-delay:.1s}.steps i:nth-child(4){animation-delay:.15s}.steps i:nth-child(5){animation-delay:.2s}
+.dc-swap{animation:dc-swap .2s var(--ease-out) both}
+
+main > div > *,.app > header + div > *{animation:dc-rise .24s var(--ease-out) both}
+main > div > :nth-child(2),.app > header + div > :nth-child(2){animation-delay:.03s}
+main > div > :nth-child(3),.app > header + div > :nth-child(3){animation-delay:.06s}
+main > div > :nth-child(4),.app > header + div > :nth-child(4){animation-delay:.09s}
+main > div > :nth-child(n+5),.app > header + div > :nth-child(n+5){animation-delay:.12s}
+
+@media (prefers-reduced-motion:reduce){
+main > div > *,.app > header + div > *,[role="dialog"],.dc-swap{animation-name:dc-fade}
+.steps i{animation:none}
+.bt:active,.thm-i:active,a.thm-o:active{transform:none}
+}

@@ -41,5 +41,12 @@
     pulled in with them, and the app files themselves are already checked by
     tsconfig.app.json.
   */
-  "include": ["tests", "vitest.setup.ts"]
+  /*
+    ../server/src/types/express.d.ts is listed because nothing imports a .d.ts,
+    so the import graph above cannot reach it. Without it this project checks
+    the server's controllers and middleware without the Express Request
+    augmentation they rely on, and reports `Property 'user' does not exist on
+    type 'Request'` against server code that is correct where it lives.
+  */
+  "include": ["tests", "vitest.setup.ts", "../server/src/types/express.d.ts"]
 }

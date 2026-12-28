@@ -2,7 +2,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus } from "lucide-react";
-import { NAIRA_AMOUNT } from "@/lib/money";
+import { amountProblem } from "@/lib/money";
 import type { AddOfferingCategoryRequest } from "@/types";
 
 /*
@@ -20,6 +20,12 @@ import type { AddOfferingCategoryRequest } from "@/types";
   `transferAmount` is validated only on a transfer, and is never sent on a cash
   category — the server rejects it there, and the card's note counts are the
   only source for a cash total.
+
+  The refusal carries `amountProblem`'s own sentence rather than one of its own,
+  because the amount has two ways of being wrong — the wrong shape, and more
+  than a single amount can hold — and they need different instructions. Same
+  sentences as the category card and as the server, so a figure reads the same
+  wherever it is refused.
 */
 const addCategorySchema = z
   .object({
@@ -27,15 +33,14 @@ const addCategorySchema = z
     kind: z.enum(["cash", "transfer"]),
     transferAmount: z.string().trim().optional(),
   })
-  .refine(
-    (fields) =>
-      fields.kind === "cash" ||
-      (fields.transferAmount !== undefined && NAIRA_AMOUNT.test(fields.transferAmount)),
-    {
-      message: "Enter the amount received, like 3500 or 3500.00",
-      path: ["transferAmount"],
-    },
-  );
+  .superRefine((fields, validation) => {
+    if (fields.kind !== "transfer") return;
+
+    const problem = amountProblem(fields.transferAmount ?? "");
+    if (problem !== null) {
+      validation.addIssue({ code: "custom", message: problem, path: ["transferAmount"] });
+    }
+  });
 
 type AddCategoryFields = z.infer<typeof addCategorySchema>;
 

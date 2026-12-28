@@ -67,9 +67,11 @@ const cashCategory = (
   denominations: DenominationLine[],
 ): OfferingCategoryRow => ({
   id,
+  incomeCategoryId: `income-${id}`,
   name,
   isCash: true,
   amountKobo: denominations.reduce((total, line) => total + line.lineTotalKobo, 0),
+  revisedAmountKobo: denominations.reduce((total, line) => total + line.lineTotalKobo, 0),
   cashTotalKobo: denominations.reduce((total, line) => total + line.lineTotalKobo, 0),
   transferTotalKobo: 0,
   denominations,
@@ -84,9 +86,11 @@ const transferCategory = (
   transferTotalKobo: number,
 ): OfferingCategoryRow => ({
   id,
+  incomeCategoryId: `income-${id}`,
   name,
   isCash: false,
   amountKobo: transferTotalKobo,
+  revisedAmountKobo: transferTotalKobo,
   cashTotalKobo: 0,
   transferTotalKobo,
   denominations: [],

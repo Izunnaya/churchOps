@@ -1,0 +1,513 @@
+/*
+  The owner's data, in the browser.
+
+  There is no owner API yet. Rather than block the screens on one, this holds
+  the same shapes a server will send, in localStorage, and does every piece of
+  arithmetic the screens show: how many churches need attention, which step a
+  church is stuck on and for how long, what proportion of messages were
+  delivered, whether a Secretary's login may be sent yet.
+
+  **All of it lives here and none of it lives in a component.** That is the
+  same rule the server works under — "the backend owns every total" — and it
+  is what makes this swappable later: replacing this file with API calls is a
+  change of where figures come from, not an exercise in unpicking sums out of
+  JSX.
+
+  Writes go through `update`, which saves and then tells React. Reads go
+  through `useOwnerState`, which subscribes. localStorage can be unavailable
+  or full — a private window, a cleared profile — so every access is guarded
+  and the worst case is a session that forgets, never one that crashes.
+*/
+
+import { useSyncExternalStore } from "react";
+import { OWNER_STATE_VERSION, seedState } from "@/owner/fixtures";
+import type {
+  Church,
+  FailedMessage,
+  FailureReason,
+  OwnerNotification,
+  OwnerState,
+} from "@/owner/types";
+
+const STORAGE_KEY = "church-ops.owner";
+
+// --- persistence ----------------------------------------------------------
+
+const read = (): OwnerState => {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as OwnerState;
+      // A browser holding last week's shape reseeds rather than rendering
+      // against fields that have since been renamed or dropped.
+      if (parsed?.version === OWNER_STATE_VERSION) return parsed;
+    }
+  } catch {
+    // Unreadable or unavailable. Fall through to the seed.
+  }
+  return seedState();
+};
+
+const write = (state: OwnerState): void => {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Full, or storage is blocked. The session keeps working from memory and
+    // forgets on reload, which is better than losing the screen.
+  }
+};
+
+let current: OwnerState = read();
+const listeners = new Set<() => void>();
+
+const subscribe = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+const update = (change: (state: OwnerState) => OwnerState): void => {
+  current = change(current);
+  write(current);
+  for (const listener of listeners) listener();
+};
+
+/// The whole state, re-rendering the caller whenever it changes.
+export const useOwnerState = (): OwnerState =>
+  useSyncExternalStore(subscribe, () => current, () => current);
+
+/*
+  The churches the server sent, replacing whatever this store held.
+
+  --- why the store is written to at all ---
+
+  O1 reads its churches from `api/OwnerChurchesApi.tsx` now. The console's
+  other screens — church detail, WhatsApp health, notifications — still read
+  this store, and a list of real churches beside screens that cannot find any
+  of them is a console of dead links. So the server's answer is pushed in here
+  and becomes the one set of churches every screen sees.
+
+  --- what that costs, stated rather than hidden ---
+
+  The seeded churches go, and with them every invented figure the console used
+  to show. WhatsApp health and notifications will look empty, because they
+  genuinely are: nothing has sent a message. That is the point, and it is the
+  first time those screens have told the truth.
+
+  Notifications naming a church that is no longer here are dropped with it. A
+  notification is a link to a record, and one pointing at nothing is worse
+  than one missing.
+
+  This is a staging post, not an architecture. Each screen moves to the server
+  as the endpoints behind it are written, and the last one to move takes this
+  function with it.
+*/
+export const replaceChurches = (churches: Church[]): void =>
+  update((state) => {
+    const known = new Set(churches.map((church) => church.id));
+    return {
+      ...state,
+      churches,
+      notifications: state.notifications.filter(
+        (notification) => !notification.churchId || known.has(notification.churchId),
+      ),
+    };
+  });
+
+/*
+  Back to a known state after breaking something, for the screens that are
+  still a prototype.
+
+  It no longer reseeds the churches. They come from the server now, and putting
+  three invented ones back underneath them would give the console two answers
+  to "which churches exist" — the list showing the real ones and every other
+  screen showing fixtures. What it resets is what no endpoint owns yet:
+  notifications, and the two platform-readiness flags.
+*/
+export const resetOwnerState = (): void =>
+  update((state) => {
+    const seeded = seedState();
+    const known = new Set(state.churches.map((church) => church.id));
+    return {
+      ...seeded,
+      churches: state.churches,
+      // Only the ones that point at a church still here, or at none.
+      notifications: seeded.notifications.filter(
+        (notification) => !notification.churchId || known.has(notification.churchId),
+      ),
+    };
+  });
+
+// --- reading: churches ------------------------------------------------------
+
+/*
+  Just the churches, for the four grouping helpers below.
+
+  They never read anything else off the state, and the screens that have moved
+  to the server hold a list rather than a whole store. Narrowing the parameter
+  is what lets those screens reuse this arithmetic instead of copying it.
+*/
+type ChurchList = Pick<OwnerState, "churches">;
+
+export const findChurch = (state: OwnerState, id: string | undefined): Church | undefined =>
+  state.churches.find((church) => church.id === id);
+
+const SKIP_WORDS = new Set(["the", "st", "st.", "of", "and"]);
+
+/// Two letters from a church's name, for its avatar when it has no logo.
+/// Skips small connecting words so "Christ the Good Shepherd" reads as
+/// "CG", not the "the" that happens to come first.
+export const churchInitials = (name: string): string =>
+  name
+    .split(/[\s,]+/)
+    .filter((word) => word && !SKIP_WORDS.has(word.toLowerCase()))
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+
+export type StepProgress = {
+  done: number;
+  total: number;
+  /// 1-based, for "step 3 of 5". The first step that is not done.
+  currentNumber: number;
+  blockedStep?: Church["steps"][number];
+  complete: boolean;
+};
+
+export const stepProgress = (church: Church): StepProgress => {
+  const done = church.steps.filter((step) => step.state === "done").length;
+  const blockedStep = church.steps.find((step) => step.state === "block");
+  return {
+    done,
+    total: church.steps.length,
+    currentNumber: Math.min(done + 1, church.steps.length),
+    blockedStep,
+    /*
+      A church with no steps is not complete, it has no tracker.
+
+      `done === church.steps.length` was 0 === 0 for such a church and called it
+      finished, which is the worst of the two wrong answers: a church nobody has
+      done anything for would have read as one that was ready. Since DEC-28 that
+      is every church the server sends, because four of the five steps were
+      per-church-number steps and the tracker went with them. Callers check
+      `total` before showing "step N of M".
+    */
+    complete: church.steps.length > 0 && done === church.steps.length,
+  };
+};
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/// Whole days an onboarding church has gone without the step it's on moving.
+/// Anchored on when the current step stalled, or when the church started if
+/// nothing has stalled yet — a church one day into step 1 is "waiting 1 day"
+/// the same way one stuck on step 3 for a week is "waiting 7".
+export const waitingDays = (church: Church): number => {
+  const blocked = church.steps.find((step) => step.state === "block");
+  const since = blocked?.blockedSince ?? church.startedAt;
+  return Math.floor((Date.now() - new Date(since).getTime()) / DAY);
+};
+
+/*
+  Dates and times, worded the way the owner screens print them.
+
+  en-NG gives a lower-case meridiem ("6:02 pm") and puts a comma after the
+  weekday ("Thu, 3 Dec"); the design does neither — it writes "Thu 3 Dec"
+  and "6:02 PM", and keeps a single comma only between a date and the time
+  that follows it.
+*/
+const upperMeridiem = (value: string): string => value.replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+
+/// "10:42 AM"
+export const formatTime = (iso: string): string =>
+  upperMeridiem(
+    new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", hour12: true }).format(
+      new Date(iso),
+    ),
+  );
+
+/// "Thu 3 Dec"
+export const formatDate = (iso: string): string =>
+  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(iso))
+    .replace(/,/g, "");
+
+/// "Thu 3 Dec, 10:42 AM"
+export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
+
+/// Onboarding churches, longest waiting first, "so nobody goes quiet" — the
+/// church that has been stuck longest is the one most likely to have been
+/// forgotten.
+export const onboardingChurches = (state: ChurchList): Church[] =>
+  state.churches
+    .filter((church) => church.status === "onboarding")
+    .sort((a, b) => waitingDays(b) - waitingDays(a));
+
+/*
+  Everything O1 puts under "Needs attention".
+
+  Today that is every church still being set up, and nothing else. The second
+  kind used to be a live church whose payment card on its own Meta account was
+  about to expire; DEC-28 removed the per-church Meta account, so there is no
+  card and `cardExpiresAt` has gone from `Church` with it. A new kind of
+  live-church problem rejoins the list here.
+*/
+export const needsAttentionChurches = (state: ChurchList): Church[] =>
+  onboardingChurches(state);
+
+/// Everything O1 puts under "Live": every church that is no longer being set
+/// up. A church is listed once, here or in "Needs attention", never twice.
+export const healthyLiveChurches = (state: ChurchList): Church[] =>
+  state.churches.filter((church) => church.status !== "onboarding");
+
+export type Tone = "act" | "waiting" | "done" | "problem";
+
+/// The chip on an O1 row, and on the church beside it in the wide panel. Grey
+/// for a church still being set up — it is waiting on the church, not on the
+/// owner — and green once it is live. The amber "Card expires 31 Dec" branch
+/// went with DEC-28's per-church Meta account.
+export const attentionChip = (church: Church): { tone: Tone; label: string } => {
+  if (church.status === "onboarding") {
+    const days = waitingDays(church);
+    // "Waiting 0 days" is what a church created this morning used to get, on
+    // its row and in the panel beside it. The canvas never met the case: its
+    // fixture had been waiting four days. A church set up today has not kept
+    // anybody waiting yet, and saying so is both shorter and true.
+    if (days === 0) return { tone: "waiting", label: "Set up today" };
+    return { tone: "waiting", label: `Waiting ${days} ${days === 1 ? "day" : "days"}` };
+  }
+  if (church.status === "paused") return { tone: "waiting", label: "Paused" };
+  // Named rather than left to fall through to "Live", which is what a missing
+  // branch here used to produce.
+  if (church.status === "closed") return { tone: "waiting", label: "Closed" };
+  return { tone: "done", label: "Live" };
+};
+
+// --- reading: WhatsApp health -----------------------------------------------
+
+export type FailedMessageRow = FailedMessage & {
+  churchId: string;
+  churchName: string;
+  /// O5's wide panel names the church in a 400px column, where the full
+  /// registered name does not fit on one line.
+  churchShortName: string;
+};
+
+/// Every failed message across every church, newest first — the list O5b
+/// shows, and the thing O5's per-church "Failed" count is counted from.
+export const allFailedMessages = (state: OwnerState): FailedMessageRow[] =>
+  state.churches
+    .flatMap((church) =>
+      church.failedMessages.map((message) => ({
+        ...message,
+        churchId: church.id,
+        churchName: church.name,
+        churchShortName: church.shortName,
+      })),
+    )
+    .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
+
+export const FAILURE_REASON_COPY: Record<FailureReason, { label: string; fix: string }> = {
+  "number-not-on-whatsapp": {
+    label: "Number not on WhatsApp",
+    fix: "The Secretary corrects the number, then resends.",
+  },
+  "phone-off": {
+    label: "Phone off for 24 hours",
+    fix: "Nothing to do. It's in their in-app Notifications.",
+  },
+  blocked: {
+    label: "Blocked the church's number",
+    fix: "Ask the church to have them unblock it.",
+  },
+};
+
+/// Whether anything on the platform needs the owner's attention right now —
+/// what the sidebar's WhatsApp health dot watches. Nothing is connected to
+/// WhatsApp, so nothing has failed; the dot stays dark rather than claiming
+/// health it cannot see.
+export const platformHasProblem = (state: OwnerState): boolean =>
+  state.churches.some((church) => church.failedMessages.length > 0);
+
+// --- reading: notifications --------------------------------------------------
+
+export const sortedNotifications = (state: OwnerState): OwnerNotification[] =>
+  [...state.notifications].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+
+export const unreadNotificationCount = (state: OwnerState): number =>
+  state.notifications.filter((n) => !n.readAt).length;
+
+/// Where a notification opens. A church-specific one keeps working after a
+/// rename because it carries the church's id, not its name.
+export const notificationHref = (notification: OwnerNotification): string => {
+  switch (notification.type) {
+    case "stuck":
+    case "reminder-sent":
+    case "meta-approval":
+      return notification.churchId ? `/owner/churches/${notification.churchId}/connect` : "/owner";
+    case "card-expiring":
+      return notification.churchId ? `/owner/churches/${notification.churchId}` : "/owner";
+    case "message-failed":
+      return "/owner/whatsapp/failed";
+    case "monthly-summary":
+      return "/owner/whatsapp";
+  }
+};
+
+/// What the panel's link says. The canvas draws only "Open church", on the
+/// card-expiry one; the rest name their own destination rather than send
+/// the owner somewhere unnamed.
+export const notificationOpenLabel = (notification: OwnerNotification): string => {
+  switch (notification.type) {
+    case "stuck":
+    case "reminder-sent":
+    case "meta-approval":
+      return "Open setup";
+    case "card-expiring":
+      return "Open church";
+    case "message-failed":
+      return "Open failed messages";
+    case "monthly-summary":
+      return "Open WhatsApp health";
+  }
+};
+
+export const markNotificationRead = (id: string): void =>
+  update((state) => ({
+    ...state,
+    notifications: state.notifications.map((n) =>
+      n.id === id && !n.readAt ? { ...n, readAt: new Date().toISOString() } : n,
+    ),
+  }));
+
+export const markAllNotificationsRead = (): void =>
+  update((state) => ({
+    ...state,
+    notifications: state.notifications.map((n) => (n.readAt ? n : { ...n, readAt: new Date().toISOString() })),
+  }));
+
+// --- writing: churches -------------------------------------------------------
+
+
+const HONORIFICS = new Set([
+  "pastor",
+  "deacon",
+  "deaconess",
+  "dr",
+  "mr",
+  "mrs",
+  "ms",
+  "prophet",
+  "evangelist",
+  "apostle",
+  "rev",
+  "reverend",
+]);
+
+/// "1st", "2nd", "3rd", "4th" — for "This will be the 3rd reminder."
+export const ordinal = (n: number): string => {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+};
+
+/// The name to greet someone by, skipping a leading honorific — "Pastor
+/// Uche Obi" is greeted as Uche, not as "Pastor". Several of the seeded
+/// contacts carry one, and a plain `.split(" ")[0]` would address every
+/// email and dialog title to "Pastor" instead of the person.
+export const firstName = (fullName: string): string => {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const first = parts.find((part) => !HONORIFICS.has(part.replace(/\.$/, "").toLowerCase()));
+  return first ?? parts[0] ?? fullName;
+};
+
+/// A username from a full name: first initial, dot, surname. The same shape
+/// the design shows ("Ngozi Eze" → "n.eze").
+export const usernameFor = (fullName: string): string => {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first || !last) return "";
+  if (parts.length === 1) return first.toLowerCase();
+  return `${first[0]}.${last}`.toLowerCase();
+};
+
+/*
+  `addChurch` and the `slugFor` it used are gone. The form posts to
+  `POST /api/owner/churches` now, and the server derives the slug — two
+  derivations of the same handle, one of which the database has never seen, is
+  how a church ends up with a different id on screen from the one it has.
+
+  The local id it returned is why this had to go rather than stay as a
+  fallback: a church created here got an id no server row carried, and every
+  screen that linked to it linked to nothing.
+*/
+
+const mapChurch = (id: string, change: (church: Church) => Church) =>
+  update((state) => ({
+    ...state,
+    churches: state.churches.map((church) => (church.id === id ? change(church) : church)),
+  }));
+
+/// Resending cancels the old link and starts a new 48 hours — the same
+/// write as sending the first one, since nothing about a resend is special
+/// except that the church is already live.
+export const resendSecretaryLogin = (churchId: string): void => {
+  const now = new Date();
+  const expires = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  mapChurch(churchId, (c) => ({
+    ...c,
+    secretary: {
+      ...c.secretary,
+      sentAt: now.toISOString(),
+      deliveredAt: now.toISOString(),
+      signedInAt: undefined,
+      linkExpiresAt: expires.toISOString(),
+    },
+  }));
+};
+
+export const setAiHelp = (churchId: string, aiHelp: boolean): void =>
+  mapChurch(churchId, (church) => ({ ...church, aiHelp }));
+
+export const setPaused = (churchId: string, paused: boolean): void =>
+  mapChurch(churchId, (church) => ({ ...church, status: paused ? "paused" : "live" }));
+
+export type EditableChurchDetails = {
+  name: string;
+  shortName: string;
+  cityState: string;
+  logoName?: string;
+  logoUrl?: string;
+};
+
+/*
+  The browser's copy of what `PATCH /api/owner/churches/:id` has just saved.
+
+  The server owns these three fields; this keeps the screens that still read
+  the store from showing yesterday's name beside today's. It goes with the last
+  screen to leave this file.
+
+  **A rename no longer waits for Meta (DEC-28).** It used to hold the new name
+  back until Meta approved the display name registered against the church's own
+  WhatsApp number. There is no such number and no such display name — the field
+  that held both is gone from `Church` — so the name changes when it is saved.
+*/
+export const editChurchDetails = (churchId: string, input: EditableChurchDetails): void =>
+  mapChurch(churchId, (church) => ({
+    ...church,
+    name: input.name,
+    shortName: input.shortName || input.name,
+    cityState: input.cityState,
+    logoName: input.logoName,
+    logoUrl: input.logoUrl ?? church.logoUrl,
+  }));

@@ -1,0 +1,809 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 960,
+      "title": "O1 Churches",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "O3-Connect.dc.html",
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 960,
+      "title": "O3 Connect church WhatsApp",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "O4-Church-detail.dc.html",
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 1060,
+      "title": "O4 Church detail",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "O5-WhatsApp-health.dc.html",
+      "x": 0,
+      "y": 1540,
+      "w": 1280,
+      "h": 960,
+      "title": "O5 WhatsApp health",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "O6-Login-sent.dc.html",
+      "x": 1360,
+      "y": 1540,
+      "w": 1280,
+      "h": 960,
+      "title": "O6 Secretary login sent",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O1-Churches.dc.html",
+      "x": 0,
+      "y": 3460,
+      "w": 390,
+      "h": 1000,
+      "title": "O1 Churches · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O3-Connect.dc.html",
+      "x": 470,
+      "y": 3460,
+      "w": 390,
+      "h": 1180,
+      "title": "O3 Connect church WhatsApp · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O4-Church-detail.dc.html",
+      "x": 940,
+      "y": 3460,
+      "w": 390,
+      "h": 1320,
+      "title": "O4 Church detail · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O5-WhatsApp-health.dc.html",
+      "x": 1410,
+      "y": 3460,
+      "w": 390,
+      "h": 1040,
+      "title": "O5 WhatsApp health · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O6-Login-sent.dc.html",
+      "x": 1880,
+      "y": 3460,
+      "w": 390,
+      "h": 1240,
+      "title": "O6 Secretary login sent · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "O5b-Failed-messages.dc.html",
+      "x": 2720,
+      "y": 1540,
+      "w": 1280,
+      "h": 960,
+      "title": "O5 Failed messages",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O5b-Failed-messages.dc.html",
+      "x": 2350,
+      "y": 3460,
+      "w": 390,
+      "h": 1000,
+      "title": "O5 Failed messages · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "O7-Notifications.dc.html",
+      "x": 4080,
+      "y": 0,
+      "w": 1280,
+      "h": 1100,
+      "title": "Notifications",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O7-Notifications.dc.html",
+      "x": 2820,
+      "y": 3460,
+      "w": 390,
+      "h": 1300,
+      "title": "Notifications · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-O2-Add-church.dc.html",
+      "x": 0,
+      "y": 5260,
+      "w": 1280,
+      "h": 2200,
+      "title": "Add a church",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Reminder.dc.html",
+      "x": 1360,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Send reminder",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Card-email.dc.html",
+      "x": 2720,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Email about expiring card",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Instructions.dc.html",
+      "x": 4080,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Setup instructions",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Change-contact.dc.html",
+      "x": 5440,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Change Meta admin contact",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Send-test.dc.html",
+      "x": 6800,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Send test (click Send test)",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Change-secretary.dc.html",
+      "x": 8160,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Change Secretary",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-O5-Filtered.dc.html",
+      "x": 9520,
+      "y": 5260,
+      "w": 1280,
+      "h": 960,
+      "title": "WhatsApp health, one church",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O2-Add-church.dc.html",
+      "x": 0,
+      "y": 7760,
+      "w": 390,
+      "h": 2600,
+      "title": "Add a church · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Reminder.dc.html",
+      "x": 470,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Send reminder · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Card-email.dc.html",
+      "x": 940,
+      "y": 7760,
+      "w": 390,
+      "h": 1100,
+      "title": "Email about expiring card · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Instructions.dc.html",
+      "x": 1410,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Setup instructions · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Change-contact.dc.html",
+      "x": 1880,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Change Meta admin contact · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Send-test.dc.html",
+      "x": 2350,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Send test (click Send test) · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Change-secretary.dc.html",
+      "x": 2820,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Change Secretary · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-O5-Filtered.dc.html",
+      "x": 3290,
+      "y": 7760,
+      "w": 390,
+      "h": 900,
+      "title": "WhatsApp health, one church · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Edit-church.dc.html",
+      "x": 10880,
+      "y": 5260,
+      "w": 1280,
+      "h": 1060,
+      "title": "Edit church details (type in Church name)",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Edit-church.dc.html",
+      "x": 3760,
+      "y": 7760,
+      "w": 390,
+      "h": 1320,
+      "title": "Edit church details · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "D-Rename-pending.dc.html",
+      "x": 12240,
+      "y": 5260,
+      "w": 1280,
+      "h": 1060,
+      "title": "Church detail, rename waiting for Meta",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "M-Rename-pending.dc.html",
+      "x": 4230,
+      "y": 7760,
+      "w": 390,
+      "h": 1320,
+      "title": "Rename waiting · mobile",
+      "page": "light",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 960,
+      "title": "O1 Churches · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-O3-Connect.dc.html",
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 960,
+      "title": "O3 Connect church WhatsApp · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-O4-Church-detail.dc.html",
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 1060,
+      "title": "O4 Church detail · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-O5-WhatsApp-health.dc.html",
+      "x": 0,
+      "y": 1540,
+      "w": 1280,
+      "h": 960,
+      "title": "O5 WhatsApp health · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-O6-Login-sent.dc.html",
+      "x": 1360,
+      "y": 1540,
+      "w": 1280,
+      "h": 960,
+      "title": "O6 Secretary login sent · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O1-Churches.dc.html",
+      "x": 0,
+      "y": 3460,
+      "w": 390,
+      "h": 1000,
+      "title": "O1 Churches · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O3-Connect.dc.html",
+      "x": 470,
+      "y": 3460,
+      "w": 390,
+      "h": 1180,
+      "title": "O3 Connect church WhatsApp · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O4-Church-detail.dc.html",
+      "x": 940,
+      "y": 3460,
+      "w": 390,
+      "h": 1320,
+      "title": "O4 Church detail · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O5-WhatsApp-health.dc.html",
+      "x": 1410,
+      "y": 3460,
+      "w": 390,
+      "h": 1040,
+      "title": "O5 WhatsApp health · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O6-Login-sent.dc.html",
+      "x": 1880,
+      "y": 3460,
+      "w": 390,
+      "h": 1240,
+      "title": "O6 Secretary login sent · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-O5b-Failed-messages.dc.html",
+      "x": 2720,
+      "y": 1540,
+      "w": 1280,
+      "h": 960,
+      "title": "O5 Failed messages · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O5b-Failed-messages.dc.html",
+      "x": 2350,
+      "y": 3460,
+      "w": 390,
+      "h": 1000,
+      "title": "O5 Failed messages · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-O7-Notifications.dc.html",
+      "x": 4080,
+      "y": 0,
+      "w": 1280,
+      "h": 1100,
+      "title": "Notifications · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O7-Notifications.dc.html",
+      "x": 2820,
+      "y": 3460,
+      "w": 390,
+      "h": 1300,
+      "title": "Notifications · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-O2-Add-church.dc.html",
+      "x": 0,
+      "y": 5260,
+      "w": 1280,
+      "h": 2200,
+      "title": "Add a church · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Reminder.dc.html",
+      "x": 1360,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Send reminder · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Card-email.dc.html",
+      "x": 2720,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Email about expiring card · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Instructions.dc.html",
+      "x": 4080,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Setup instructions · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Change-contact.dc.html",
+      "x": 5440,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Change Meta admin contact · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Send-test.dc.html",
+      "x": 6800,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Send test (click Send test) · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Change-secretary.dc.html",
+      "x": 8160,
+      "y": 5260,
+      "w": 1280,
+      "h": 1000,
+      "title": "Change Secretary · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-O5-Filtered.dc.html",
+      "x": 9520,
+      "y": 5260,
+      "w": 1280,
+      "h": 960,
+      "title": "WhatsApp health, one church · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O2-Add-church.dc.html",
+      "x": 0,
+      "y": 7760,
+      "w": 390,
+      "h": 2600,
+      "title": "Add a church · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Reminder.dc.html",
+      "x": 470,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Send reminder · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Card-email.dc.html",
+      "x": 940,
+      "y": 7760,
+      "w": 390,
+      "h": 1100,
+      "title": "Email about expiring card · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Instructions.dc.html",
+      "x": 1410,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Setup instructions · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Change-contact.dc.html",
+      "x": 1880,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Change Meta admin contact · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Send-test.dc.html",
+      "x": 2350,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Send test (click Send test) · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Change-secretary.dc.html",
+      "x": 2820,
+      "y": 7760,
+      "w": 390,
+      "h": 1240,
+      "title": "Change Secretary · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-O5-Filtered.dc.html",
+      "x": 3290,
+      "y": 7760,
+      "w": 390,
+      "h": 900,
+      "title": "WhatsApp health, one church · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Edit-church.dc.html",
+      "x": 10880,
+      "y": 5260,
+      "w": 1280,
+      "h": 1060,
+      "title": "Edit church details (type in Church name) · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Edit-church.dc.html",
+      "x": 3760,
+      "y": 7760,
+      "w": 390,
+      "h": 1320,
+      "title": "Edit church details · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-D-Rename-pending.dc.html",
+      "x": 12240,
+      "y": 5260,
+      "w": 1280,
+      "h": 1060,
+      "title": "Church detail, rename waiting for Meta · dark",
+      "page": "dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Dark-M-Rename-pending.dc.html",
+      "x": 4230,
+      "y": 7760,
+      "w": 390,
+      "h": 1320,
+      "title": "Rename waiting · mobile · dark",
+      "page": "dark",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "tDesk",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 5360,
+      "text": "Desktop",
+      "kind": "title1",
+      "page": "light"
+    },
+    {
+      "id": "tDeskDark",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 5360,
+      "text": "Desktop · dark",
+      "kind": "title1",
+      "page": "dark"
+    },
+    {
+      "id": "tMob",
+      "x": 0,
+      "y": 3160,
+      "w": 240,
+      "maxW": 3210,
+      "text": "Mobile",
+      "kind": "title1",
+      "page": "light"
+    },
+    {
+      "id": "tMobDark",
+      "x": 0,
+      "y": 3160,
+      "w": 240,
+      "maxW": 3210,
+      "text": "Mobile · dark",
+      "kind": "title1",
+      "page": "dark"
+    },
+    {
+      "id": "decisions",
+      "x": 5440,
+      "y": 0,
+      "w": 900,
+      "text": "Design decisions, platform owner screens\n\nLook: one page frame, no boxes. Sections are a heading and a hairline, 48 to 56px apart. One primary button per screen; everything else is a text link. Status chips always icon + label. Type sizes 12, 14, 16, 18, 20, 24, 28, 32 only.\n\nChurches: one \"Needs attention\" list holds stuck onboarding and live churches with problems, each with its fix on the row.\nConnect: grey, because waiting on the church is someone else's move (amber = you must act, grey = waiting, green = done, red = problem). Finished steps and reminder history collapse so the blocked step shows first.\nChurch detail: delivery rate is a headline figure. Change number and Pause sit under More actions on purpose.\nWhatsApp health: figures add up (306 + 2 + 4 = 312). Problems first. Failures open on their own page, each with the reason and the fix.\nLogin sent: full expiry date, resend from here, \"Open church\" instead of \"Done\".\nNotifications: grouped by day; unread is bold, tinted and dotted. Each item opens its record.\n\nOpen: how owner alerts reach you outside the app (in-app only or email).",
+      "size": 24,
+      "fill": "gray",
+      "page": "light"
+    },
+    {
+      "id": "tForms",
+      "x": 0,
+      "y": 4960,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Forms and dialogs · desktop",
+      "kind": "title1",
+      "page": "light"
+    },
+    {
+      "id": "tFormsDark",
+      "x": 0,
+      "y": 4960,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Forms and dialogs · desktop · dark",
+      "kind": "title1",
+      "page": "dark"
+    },
+    {
+      "id": "tFormsM",
+      "x": 0,
+      "y": 7460,
+      "w": 240,
+      "maxW": 4620,
+      "text": "Forms and dialogs · mobile",
+      "kind": "title1",
+      "page": "light"
+    },
+    {
+      "id": "tFormsMDark",
+      "x": 0,
+      "y": 7460,
+      "w": 240,
+      "maxW": 4620,
+      "text": "Forms and dialogs · mobile · dark",
+      "kind": "title1",
+      "page": "dark"
+    },
+    {
+      "id": "redesign",
+      "x": 6440,
+      "y": 0,
+      "w": 760,
+      "text": "Redesign, 14 Dec\n\nSame screens, links and flows. Changed: bigger, bolder page titles; section headings as small mono capitals with counts; figures and phone numbers in IBM Plex Mono; every status as a tinted pill with icon; amber or grey rails on rows that need attention; delivery rate as its own figure; 5-step progress on Connect; Cancel as a text link; hover and focus states; fixed primary button hover.\n\nDark mode: every new colour has a dark value. Each artboard has a Theme tweak (Light, Dark, System). The Dark mode page shows every screen in dark.",
+      "size": 24,
+      "fill": "gray",
+      "page": "light"
+    },
+    {
+      "id": "redesignDark",
+      "x": 5440,
+      "y": 0,
+      "w": 760,
+      "text": "Dark mode\n\nThe same 34 screens, forced dark. Links stay on this page in Play. The real product follows the device setting; use the Theme tweak on any artboard to switch.",
+      "size": 24,
+      "fill": "gray",
+      "page": "dark"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [
+    {
+      "id": "light",
+      "name": "Light mode"
+    },
+    {
+      "id": "dark",
+      "name": "Dark mode"
+    }
+  ]
+}

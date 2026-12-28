@@ -4,7 +4,7 @@
   name it applies to.
 
   Unverified against a live server: no router is mounted in server/src/index.ts
-  yet. Typed against server/src/modules/offerings/incomeCategories.router.ts.
+  yet. Typed against server/src/controllers/IncomeCategoryController.ts.
 */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

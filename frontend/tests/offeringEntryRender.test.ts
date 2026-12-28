@@ -33,10 +33,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StaticRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import AppRoutes from "@/AppRoutes";
+import { authKeys } from "@/api/AuthApi";
 import CategoryCard from "@/components/CategoryCard";
 import OfferingEntryPage from "@/pages/OfferingEntryPage";
 import { offeringKeys } from "@/api/OfferingApi";
-import type { Offering, OfferingCategoryRow, OfferingStatus } from "@/types";
+import type {
+  SignedInUser, Offering, OfferingCategoryRow, OfferingStatus } from "@/types";
 
 const OFFERING_ID = "offering-under-test";
 
@@ -45,6 +47,16 @@ const OFFERING_ID = "offering-under-test";
   as the preview page uses, for the same reason: the page reads the cache and
   attempts no request, so no server and no network stub is involved.
 */
+const signedInTreasurer: SignedInUser = {
+  id: "account-treasurer",
+  fullName: "Grace Adeyemi",
+  email: "treasurer@living-spring.example",
+  phone: null,
+  username: "treasurer.living-spring",
+  status: "ACTIVE",
+  roles: [{ role: "TREASURER", departmentId: null }],
+};
+
 const seededClient = (offering: Offering) => {
   const client = new QueryClient({
     defaultOptions: {
@@ -52,6 +64,16 @@ const seededClient = (offering: Offering) => {
     },
   });
   client.setQueryData(offeringKeys.detail(offering.id), offering);
+  /*
+    A session, because /offerings/:id sits behind ProtectedRoute from slice
+    1.4a and the gate is the server's answer to /me, not a token. Seeded the
+    same way the offering is — the page reads the cache and makes no request —
+    so this adds a precondition the screen genuinely has, rather than a stub
+    that lets it skip one. Without it every case below renders the sign-in
+    redirect and asserts against an empty page, which is what they did the
+    moment the route was protected.
+  */
+  client.setQueryData(authKeys.me(), signedInTreasurer);
   return client;
 };
 
@@ -73,9 +95,11 @@ const renderOffering = (offering: Offering): string =>
 
 const cashCategory = (over: Partial<OfferingCategoryRow> = {}): OfferingCategoryRow => ({
   id: "category-tithe",
+  incomeCategoryId: "cat-tithe",
   name: "Tithe",
   isCash: true,
   amountKobo: 1_800_000,
+  revisedAmountKobo: 1_800_000,
   cashTotalKobo: 1_800_000,
   transferTotalKobo: 0,
   denominations: [
@@ -349,9 +373,11 @@ describe("a response with the per-category bucket fields absent", () => {
       categories: [
         {
           id: "category-tithe",
+          incomeCategoryId: "cat-tithe",
           name: "Tithe",
           isCash: true,
           amountKobo: 1_800_000,
+          revisedAmountKobo: 1_800_000,
           cashTotalKobo: 1_800_000,
           transferTotalKobo: 0,
           denominations: [{ denomination: 1000, quantity: 18, lineTotalKobo: 1_800_000 }],
@@ -381,22 +407,50 @@ describe("a response with the per-category bucket fields absent", () => {
   figure, both stay visible, and every figure on this panel is the server's.
 
   The fixture below is the server's own arithmetic, taken from
-  presentOffering(): `totals.*` are computed from the CATEGORIES ONLY, and
-  `revisedTotalKobo` is `categoriesTotalKobo` plus the sum of the deltas. So a
+  presentOffering() as it stands after slice T-0. There is ONE basis now: the
+  corrections are folded into their categories before anything is rated, so a
   ₦5,000 late transfer against an ₦18,000 offering rated at 10% gives
-  totals.categoriesTotalKobo 1,800,000, totals.bucketTotalKobo 180,000,
-  totals.usableIncomeKobo 1,620,000, originalTotalKobo 1,800,000 and
+  totals.categoriesTotalKobo 2,300,000, totals.bucketTotalKobo 230,000,
+  totals.usableIncomeKobo 2,070,000, originalTotalKobo 1,800,000 and
   revisedTotalKobo 2,300,000.
+
+  Before T-0 the same fixture read 1,800,000 / 180,000 / 1,620,000 — set-aside
+  taken on the pre-revision figure, "usable income" emphasised as the bottom
+  line at ₦16,200 for an offering the same panel called ₦23,000, and the ₦5,000
+  attracting no set-aside at all. Two tests below used to pin exactly that and
+  now pin its absence.
 */
 describe("an offering carrying a correction", () => {
   const revised = offeringFixture({
     status: "REVISED",
     hasRevisions: true,
+    /*
+      The server's own figures after slice T-0: the ₦5,000 correction is folded
+      into its category before anything is rated, so every total here is on the
+      revised basis. 10% of ₦23,000 is ₦2,300, and ₦23,000 − ₦2,300 = ₦20,700.
+    */
+    categories: [
+      cashCategory({
+        revisedAmountKobo: 2_300_000,
+        bucketDeductionKobo: 230_000,
+        netAmountKobo: 2_070_000,
+      }),
+    ],
+    totals: {
+      // The late money came by transfer, so the cash to bank is unchanged.
+      cashTotalKobo: 1_800_000,
+      transferTotalKobo: 500_000,
+      categoriesTotalKobo: 2_300_000,
+      bucketTotalKobo: 230_000,
+      usableIncomeKobo: 2_070_000,
+    },
     revisions: [
       {
         id: "revision-1",
         reason: "Late transfer received Monday morning",
+        incomeCategoryId: "cat-tithe",
         categoryName: "Tithe",
+        receivedAs: "TRANSFER",
         deltaAmountKobo: 500_000,
         originalTotalKobo: 1_800_000,
         revisedTotalKobo: 2_300_000,
@@ -425,49 +479,33 @@ describe("an offering carrying a correction", () => {
   });
 
   /*
-    The defect this test exists to pin down.
-
-    The panel shows "Offering total", "Set aside" and "Usable income" from
-    `offering.totals`, which the server computes from the categories alone, and
-    then shows "Revised total" underneath from a different basis. On screen the
-    reader therefore gets:
-
-        Offering total   ₦18,000
-        Set aside        ₦1,800
-        Usable income    ₦16,200
-        After correction
-        Originally counted ₦18,000
-        Revised total      ₦23,000
-
-    Nothing on the panel subtracts the set-aside from the revised total, and the
-    ₦5,000 adjustment attracts no set-aside of its own. "Usable income" is the
-    emphasised bottom line and it is ₦16,200 for an offering the same panel says
-    is worth ₦23,000. The two figures cannot both be the week's answer.
+    REVIEW-FINDINGS F-02d, which this file used to pin as a defect and now pins
+    as fixed. Every figure on the panel is on the revised basis, and the
+    subtraction a reader would do in their head comes out.
   */
-  it("FINDING: the emphasised Usable income does not reconcile with the revised total", () => {
-    expect(text).toContain("Offering total ₦18,000");
-    expect(text).toContain("Set aside ₦1,800");
-    expect(text).toContain("Usable income ₦16,200");
+  it("rates the correction, so Usable income reconciles with the revised total", () => {
+    expect(text).toContain("Offering total ₦23,000");
+    expect(text).toContain("Set aside ₦2,300");
+    expect(text).toContain("Usable income ₦20,700");
     expect(text).toContain("Revised total ₦23,000");
 
-    // Stated as the arithmetic a reader would do, in kobo.
-    const offeringTotalKobo = 1_800_000;
-    const setAsideKobo = 180_000;
-    const usableIncomeKobo = 1_620_000;
+    // The arithmetic a reader would do, in kobo, and it closes.
     const revisedTotalKobo = 2_300_000;
+    const setAsideKobo = 230_000;
+    const usableIncomeKobo = 2_070_000;
+    expect(revisedTotalKobo - setAsideKobo).toBe(usableIncomeKobo);
 
-    expect(offeringTotalKobo - setAsideKobo).toBe(usableIncomeKobo);
-    // ...but against the revised figure the same subtraction gives ₦21,200,
-    // which appears nowhere on the panel.
-    expect(revisedTotalKobo - setAsideKobo).toBe(2_120_000);
-    expect(text).not.toContain("₦21,200");
+    // The old pre-revision figures must not be anywhere on the panel.
+    expect(text).not.toContain("Set aside ₦1,800");
+    expect(text).not.toContain("Usable income ₦16,200");
   });
 
-  it("FINDING: shows the same number under two different labels", () => {
-    // "Offering total" and "Originally counted" are both categoriesTotalKobo.
-    // Where they agree, nothing tells the reader which one the week closed on.
-    expect(text).toContain("Offering total ₦18,000");
+  it("distinguishes what was counted from what the week closed on", () => {
+    // "Originally counted" is the pre-correction figure; "Offering total" and
+    // "Revised total" are the figure the week actually closed on. They differ,
+    // and nothing reads as the same number under two labels any more.
     expect(text).toContain("Originally counted ₦18,000");
+    expect(text).toContain("Offering total ₦23,000");
   });
 });
 
@@ -671,5 +709,34 @@ describe("the preview route refuses any id but its own", () => {
     // A redirect renders nothing on this pass.
     expect(text).not.toContain("Sunday Worship");
     expect(text).not.toContain("Design preview");
+  });
+});
+
+describe("the offering route is not reachable without a session", () => {
+  /*
+    The counterpart to seeding one above. If ProtectedRoute ever stops gating
+    this route, the cases above would still pass — they seed a session — so
+    this is the one that would notice. An offering is a church's money; it does
+    not render to someone the server has not identified.
+  */
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
+  });
+  const offering = offeringFixture({});
+  client.setQueryData(offeringKeys.detail(offering.id), offering);
+
+  const markup = renderAt(
+    `/offerings/${offering.id}`,
+    createElement(QueryClientProvider, { client }, createElement(AppRoutes)),
+  );
+
+  it("renders no part of the offering", () => {
+    expect(markup).not.toContain("Tithe");
+    expect(markup).not.toContain("Offering total");
+    expect(markup).not.toContain("Finalize");
+  });
+
+  it("shows no figure at all", () => {
+    expect(markup).not.toMatch(/₦[\d,]/);
   });
 });

@@ -14,6 +14,11 @@ build/
 # Generated Prisma client
 server/src/generated/
 
+# Local scratch for rendering the design canvas to flat frames. The frames
+# it produces are a working copy of design/source/owner-canvas, not a
+# deliverable.
+.canvas-render/
+
 # Editor and OS noise
 .DS_Store
 Thumbs.db

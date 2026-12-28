@@ -46,9 +46,11 @@ const PREVIEW_OFFERING: Offering = {
   categories: [
     {
       id: "preview-tithe",
+      incomeCategoryId: "preview-cat-tithe",
       name: "Tithe",
       isCash: true,
       amountKobo: 1_800_000,
+      revisedAmountKobo: 1_800_000,
       cashTotalKobo: 1_800_000,
       transferTotalKobo: 0,
       denominations: [
@@ -62,9 +64,11 @@ const PREVIEW_OFFERING: Offering = {
     },
     {
       id: "preview-worship",
+      incomeCategoryId: "preview-cat-worship",
       name: "Worship Offering",
       isCash: true,
       amountKobo: 1_050_000,
+      revisedAmountKobo: 1_050_000,
       cashTotalKobo: 1_050_000,
       transferTotalKobo: 0,
       denominations: [
@@ -80,9 +84,11 @@ const PREVIEW_OFFERING: Offering = {
     },
     {
       id: "preview-seed-faith",
+      incomeCategoryId: "preview-cat-seed-faith",
       name: "Seed Faith",
       isCash: false,
       amountKobo: 2_500_000,
+      revisedAmountKobo: 2_500_000,
       cashTotalKobo: 0,
       transferTotalKobo: 2_500_000,
       denominations: [],

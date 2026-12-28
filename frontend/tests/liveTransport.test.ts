@@ -8,6 +8,14 @@
 
   REQUIRES: `npx ts-node src/index.ts` (or `npm run dev`) in server/, on 4000.
   Run with VITE_API_BASE_URL=http://localhost:4000.
+
+  Rewritten against a mounted server. This file was written when /health was
+  the only route that answered, so every case below used to assert a 404 from
+  an unmounted router. Four routers answer now, and an unauthenticated caller
+  gets 401 where it used to get 404 — the statuses changed, the thing being
+  proved did not: a failure arrives as a status the UI can branch on, in the
+  envelope the client types were written against, with nothing of the server's
+  insides in it.
 */
 
 import { describe, expect, it } from "vitest";
@@ -24,47 +32,53 @@ import {
 const SERVER = "http://localhost:4000";
 
 describe("the server this slice was written against", () => {
-  it("answers /health and mounts no offering router", async () => {
+  it("answers /health, and refuses the offering router to a caller with no session", async () => {
     const health = await fetch(`${SERVER}/health`);
     expect(health.status).toBe(200);
     expect(await health.json()).toEqual({ status: "ok" });
 
     const offerings = await fetch(`${SERVER}${OFFERINGS_PATH}`);
-    expect(offerings.status).toBe(404);
+    expect(offerings.status).toBe(401);
 
     /*
-      Changed in this slice, and asserted rather than relaxed. notFoundHandler
-      is now mounted, so an unmatched route finally answers in the
-      `{ error: { code, message } }` envelope the client types were written
-      against — where it previously returned Express's HTML page. This is the
-      first time that contract exists on the wire.
+      The envelope contract, on the wire. Whether the answer is a 401 from
+      `authenticate` or a 404 from `notFoundHandler`, it arrives as
+      `{ error: { code, message } }` — the shape the client types were written
+      against — and never as Express's HTML page.
     */
     expect(offerings.headers.get("content-type")).toContain("application/json");
     const envelope = (await offerings.json()) as { error: { code: string; message: string } };
-    expect(envelope.error.code).toBe("NOT_FOUND");
+    expect(envelope.error.code).toBe("UNAUTHORIZED");
     expect(typeof envelope.error.message).toBe("string");
     expect(envelope.error.message).not.toContain("<");
   });
 
-  it("answers an unmounted router exactly as it answers a path that never existed", async () => {
-    // The isolation rule, at the routing layer: nothing may distinguish
-    // "written but not mounted" from "no such thing".
-    const unmounted = await fetch(`${SERVER}${OFFERINGS_PATH}`);
+  it("answers one path that never existed exactly as it answers another", async () => {
+    /*
+      The isolation rule at the routing layer. This used to contrast a written
+      but unmounted router with a path that never existed; nothing is unmounted
+      now, so what is left to prove is that the refusal carries no information
+      about which path was asked for. Two invented paths, one shaped like a
+      real resource and one not, must come back byte-identical.
+    */
+    const resourceShaped = await fetch(`${SERVER}/api/offerings-archive`);
     const nonsense = await fetch(`${SERVER}/api/q7x2k9`);
 
-    expect(unmounted.status).toBe(nonsense.status);
-    expect(unmounted.headers.get("content-type")).toBe(nonsense.headers.get("content-type"));
-    expect(unmounted.headers.get("content-length")).toBe(
+    expect(resourceShaped.status).toBe(nonsense.status);
+    expect(resourceShaped.headers.get("content-type")).toBe(
+      nonsense.headers.get("content-type"),
+    );
+    expect(resourceShaped.headers.get("content-length")).toBe(
       nonsense.headers.get("content-length"),
     );
 
-    // Byte-identical, not merely the same code. The message is a constant now,
-    // so there is nothing left in it to tell the two apart.
-    expect(await unmounted.text()).toBe(await nonsense.text());
+    // Byte-identical, not merely the same code. The message is a constant, so
+    // there is nothing left in it to tell the two apart.
+    expect(await resourceShaped.text()).toBe(await nonsense.text());
   });
 
   it("gives a caller no stack trace, file path or SQL on any failure", async () => {
-    for (const path of [OFFERINGS_PATH, INCOME_CATEGORIES_PATH, "/api/auth/sign-in"]) {
+    for (const path of [OFFERINGS_PATH, INCOME_CATEGORIES_PATH, "/api/auth/login"]) {
       const body = await fetch(`${SERVER}${path}`).then((response) => response.text());
 
       for (const internal of ["node_modules", "src/", ".ts:", "SELECT", "prisma", "postgres"]) {
@@ -88,6 +102,12 @@ describe("the server this slice was written against", () => {
       body: '{"name":"Tithe","marker":"UNIQUE-BODY-MARKER",,}',
     });
 
+    /*
+      400 and not the 401 this route now answers an anonymous caller with:
+      express.json() is mounted ahead of the routers, so an unreadable body
+      fails before `authenticate` is ever reached. Worth pinning — it is the
+      one case where the shape of the request outranks the missing session.
+    */
     expect(response.status).toBe(400);
 
     const raw = await response.text();
@@ -111,9 +131,13 @@ describe("the server this slice was written against", () => {
     }).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(RequestFailed);
-    // Nothing is mounted, so this one is the 404 — the point is the status
-    // survives the transport rather than collapsing into a generic error.
-    expect((failure as RequestFailed).status).toBe(404);
+    /*
+      A readable body with no session, so this one is the 401. The point is
+      unchanged from when it was a 404: the status survives the transport
+      rather than collapsing into a generic error, because a signed-out caller
+      and a bad request need different copy and different recovery.
+    */
+    expect((failure as RequestFailed).status).toBe(401);
     expect(getDisplayMessage(failure, "fallback")).not.toContain("<");
     expect(getDisplayMessage(failure, "fallback")).not.toContain("offerings");
   });
@@ -126,22 +150,25 @@ describe("a failure the person has to be shown", () => {
     JSON is still a response. Keeping undefined here lets the status decide,
     rather than turning a 503 into a parse failure."
 
-    So an error response with a non-JSON body must still arrive as a
-    RequestFailed carrying the real status.
+    When these were written the error body on the wire was Express's HTML
+    page, and what they proved was that it still arrived as a RequestFailed.
+    The body is the JSON envelope now, so the claim worth keeping is the
+    status: a refusal reaches the UI as something it can branch on, carrying a
+    sentence fit to show a person and nothing of the route in it.
   */
-  it("turns a non-JSON error response into a RequestFailed carrying its status", async () => {
+  it("turns a refused request into a RequestFailed carrying its status", async () => {
     const failure = await request(OFFERINGS_PATH).catch((error) => error);
 
     expect(failure).toBeInstanceOf(RequestFailed);
-    expect((failure as RequestFailed).status).toBe(404);
+    expect((failure as RequestFailed).status).toBe(401);
     expect(getDisplayMessage(failure, "That offering could not be loaded.")).not.toContain("<");
   });
 
-  it("does the same for any other route with a non-JSON body", async () => {
+  it("does the same for any other route behind the same gate", async () => {
     const failure = await request(INCOME_CATEGORIES_PATH).catch((error) => error);
 
     expect(failure).toBeInstanceOf(RequestFailed);
-    expect((failure as RequestFailed).status).toBe(404);
+    expect((failure as RequestFailed).status).toBe(401);
   });
 });
 
@@ -183,15 +210,51 @@ describe("the parts of the transport a live /health can exercise", () => {
 
   it("sends no Authorization header until a token is set, and sends one after", async () => {
     /*
-      /health is the only mounted route, so what can be proved here is that
-      setting and clearing a token changes nothing about a request succeeding
-      and throws nothing. Whether the server honours it is 1.4a's to prove.
+      /health is outside `authenticate`, so setting and clearing a token must
+      change nothing about it succeeding. The token being honoured or refused
+      is the next case, now that there is a gated route to try it against.
     */
     setAccessToken("not-a-real-token-fake-fixture-value");
     await expect(request<{ status: string }>("/health")).resolves.toEqual({ status: "ok" });
 
     setAccessToken(null);
     await expect(request<{ status: string }>("/health")).resolves.toEqual({ status: "ok" });
+  });
+
+  it("is refused by a gated route when the token it sends is not a real one", async () => {
+    /*
+      What could not be proved before the routers went up: a token the server
+      has never signed is refused, with the same 401 that no token at all
+      gets, and a sentence fit to show a person.
+
+      The copy differs between the two on purpose, and that is not the kind of
+      difference the isolation rule forbids. `authenticate` says "you are not
+      signed in" when there is no Bearer header and "your session has expired"
+      when there is one it cannot verify. Both tell the caller only about what
+      the caller itself sent, which it already knows. The refusals that must be
+      identical are the ones about records and accounts — a row in another
+      church against a row that does not exist, a wrong username against a
+      wrong password — because there the difference would be a disclosure.
+    */
+    setAccessToken("not-a-real-token-fake-fixture-value");
+    const withGarbage = await request(OFFERINGS_PATH).catch((error) => error);
+
+    setAccessToken(null);
+    const withNothing = await request(OFFERINGS_PATH).catch((error) => error);
+
+    expect(withGarbage).toBeInstanceOf(RequestFailed);
+    expect(withNothing).toBeInstanceOf(RequestFailed);
+
+    // The status is what the UI branches on, and it is the same either way.
+    expect((withGarbage as RequestFailed).status).toBe(401);
+    expect((withGarbage as RequestFailed).status).toBe((withNothing as RequestFailed).status);
+
+    for (const failure of [withGarbage, withNothing]) {
+      const shown = getDisplayMessage(failure, "fallback");
+      expect(shown).not.toBe("fallback");
+      expect(shown).not.toContain("<");
+      expect(shown).not.toContain("token");
+    }
   });
 
   it("reports the status a real response came back with, not just the body", async () => {
