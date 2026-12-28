@@ -1,8 +1,13 @@
 /*
-  O4b — change the Secretary. "What happens" says the two things in plain
-  words before the button does them: the new person gets a WhatsApp login
-  from the church's own number, and the old one loses only the Secretary
-  role.
+  O4b — change the Secretary.
+
+  **Nothing is sent, and the dialog says so (28 December).** Changing the
+  Secretary means sending the new person a login on WhatsApp, and nothing here
+  is connected to WhatsApp. So the fields and the preview stay — they are what
+  the change will look like — and the one action is disabled with the one
+  sentence that explains it. No invite link is generated: a link nobody can
+  deliver, shown as though it had gone, is the failure this screen exists to
+  prevent.
 */
 
 import { useState } from "react";
@@ -10,10 +15,11 @@ import Dialog from "@/owner/components/Dialog";
 import WhatsAppPreview from "@/owner/components/WhatsAppPreview";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
 import Field from "@/owner/components/Field";
+import { LOGIN_NOT_CONNECTED } from "@/owner/copy";
 
 /// A short, invented setup code for the preview bubble — the real backend
-/// issues the actual token; this only has to look like one, the same way
-/// SendTestDialog's "3:42 PM" is a representative time, not a real one.
+/// issues the actual token; this only has to look like one. It never leaves
+/// the preview: nothing sends this message.
 const previewSetupCode = (fullName: string): string =>
   fullName
     .replace(/[^a-zA-Z0-9]/g, "")
@@ -25,10 +31,9 @@ type Props = {
   churchName: string;
   currentSecretaryName: string;
   onCancel: () => void;
-  onSend: (fullName: string, whatsappNumber: string) => void;
 };
 
-const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel, onSend }: Props) => {
+const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel }: Props) => {
   const [fullName, setFullName] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
 
@@ -39,10 +44,7 @@ const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel, onS
       footer={
         <>
           <SecondaryButton onClick={onCancel}>Not yet</SecondaryButton>
-          <PrimaryButton
-            onClick={() => onSend(fullName, whatsappNumber)}
-            disabled={!fullName.trim() || !whatsappNumber.trim()}
-          >
+          <PrimaryButton disabled>
             Send login to new Secretary
           </PrimaryButton>
         </>
@@ -68,8 +70,8 @@ const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel, onS
       <div className="mt-5 rounded-owner-card bg-owner-sunken p-4">
         <div className="text-owner-ink text-body font-semibold">What happens</div>
         <p className="mt-1.5 text-owner-ink-3 text-secondary">
-          The new Secretary gets this on WhatsApp from {churchName}. Meta has approved the wording, so
-          it can&rsquo;t be edited.
+          The new Secretary gets this on WhatsApp from the Church Operations number, telling her
+          about {churchName}.
         </p>
 
         {fullName.trim() ? (
@@ -86,6 +88,8 @@ const ChangeSecretaryDialog = ({ churchName, currentSecretaryName, onCancel, onS
           other roles she has stay as they are.
         </p>
       </div>
+
+      <p className="mt-4 text-owner-ink-3 text-secondary">{LOGIN_NOT_CONNECTED}</p>
     </Dialog>
   );
 };

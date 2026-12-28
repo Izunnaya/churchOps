@@ -92,29 +92,39 @@ That is what now keeps this off the internet.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | The domain model, and an offering money path that matches it: category as a reference, dated rate history, corrections that carry their category and are rated | A screen for the bucket rates behind it — the endpoints append and read them, nothing renders them |
 | The isolation rules the platform has to meet, written as a specification    | Every church-facing screen except Offering Entry and sign-in, starting with the one that lists offerings |
-| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 383 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
+| A PostgreSQL database, every migration, a seed that creates two complete churches and one platform operator, and a green server run: 14 files, 398 tests | An endpoint that creates an operator: the seed is the only thing that writes one |
 | A server test harness, a test database it may empty, two-church isolation suites that run against it, and a frontend suite that runs against the live process | A second church's worth of proof: the isolation suites cover the offering routes and the operator's sign-in, and nothing else |
 | A `Church` model, a two-church seed, and a required church column on all 22 church-owned models | Any way to create an account: nothing writes a user but the seed             |
 | Church scoping on every query, one middleware that resolves the church, the account's status and its roles from the database on every request, and a sign-in throttle in front of bcrypt | A throttle on verification codes and password reset, which sign-in now has and they do not        |
 | The church column on the account models, and sign-in reading that church from the account and refusing a church that is not active | Any way to retire an account, which is disabling it rather than deleting it |
 | The design: every role's journey, mobile and desktop, on one canvas               | Approval and revision screens: the endpoints answer and nothing calls them  |
 | A fixed visual language: palette, type scale, status chips, touch metrics   | The single-account church path: "No approval needed" and the `RECORDED` status it ends in are decided and unbuilt |
-| Prisma schema, 29 models and 17 enums, covering every entity               | WhatsApp health and owner notifications: both screens read figures that would come from WhatsApp, which nothing is connected to |
+| Prisma schema, 29 models and 17 enums, covering every entity               | Any WhatsApp integration at all: the screens are honest that there is none, and nothing sends a message |
 | A frontend skeleton: Vite, React, the theme tokens, a PWA shell, the routing | The move from roles to positions: the docs now specify a permission per church, and the schema still carries `Role` and `UserRole` |
 | The Offering Entry screen: categories, note-by-note counting, server-owned totals, finalize | Offering History, the screen that lists offerings and links into entry |
 | Typed offering and income-category hooks, one module that owns the transport, and a sign-in screen gated on the server's own answer | Any proof that the offering hooks and their endpoints agree at run time |
 | One refusal for a missing row, a row in another church and a row the caller may not have — identical to the byte | A screen that lists anything the mounted endpoints return                    |
 | The money, error and HTTP helpers those files import                       | PDF export, notifications, offline attendance sync                          |
 | An Express server with helmet, an origin allow-list, uncacheable responses and five mounted routers | Deployment, and the hosting decision it waits on                            |
-| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in | The rest of the console on the server: church detail, WhatsApp health and notifications still read the browser store |
+| The platform owner screens, down to the wide-monitor layout, behind an operator sign-in, showing "Not connected yet" wherever a WhatsApp figure has no source | An operator whose access is revoked mid-token: sign-in and refresh check it, but no per-request check does, so a disabled operator can still write for up to fifteen minutes |
 | Three church endpoints for the operator — list, read one, create one | Anything that changes a church or invites its Secretary: the form creates one and nothing else acts on it |
-| The churches list and the Add a church form reading and writing the server: a church added in the console is a row in the database | Any way to edit a church, change its Secretary, or upload its logo — all three are still screens over a browser store |
+| The churches list, the Add a church form and Edit details reading and writing the server: a church added or renamed in the console is a row in the database | Any way to change a church's Secretary, upload its logo or pause it — all three are still screens over a browser store |
 
-**The platform owner screens run on sample data only.** The owner screens —
-the church list, adding a church, connecting its WhatsApp, the church detail,
-WhatsApp health, the Secretary login and notifications — are built and
-navigable, including the panel layout wide monitors get. Every figure, name and
-number in them is invented and lives in the browser.
+**The owner console no longer shows figures it does not have.** The owner
+screens — the church list, adding a church, the church detail, WhatsApp health,
+the Secretary login and notifications — are built and navigable, including the
+panel layout wide monitors get. Until 28 December they filled the WhatsApp
+figures with invented ones: a 97% delivery rate on a notification screen, a
+green "Connected" chip on a number that does not exist, "Healthy" on churches
+with no connection at all. Nothing is connected to WhatsApp, so every one of
+those now reads **"Not connected yet"**, and the chip is a neutral "Not
+connected". A delivery rate of 0% is a claim; "we have not been told" is the
+truth. Sending a Secretary her login is disabled, with the reason on screen,
+rather than a button that appears to work.
+
+Gone with them: the per-church WhatsApp number, the Meta admin contact who
+existed to approve one, and the five-step onboarding tracker — all three
+settled as never returning, and all three still being drawn until this slice.
 
 They now sit behind an operator sign-in, which is the one part of that journey
 with a server behind it. `/owner` redirects to `/owner/sign-in` until the server
@@ -165,10 +175,18 @@ items where it was five. What replaces the tracker — whether the Secretary's
 login was sent, whether she has signed in — is designed and not yet built, so
 the screens say what is true instead of guessing at it.
 
-Everything else in the console is still a screen over the browser store —
-editing a church, changing its Secretary, uploading a logo, sending a reminder.
-The two buttons on the churches list that send something now say so instead of
-writing a sent-email record into localStorage and showing it back.
+**Editing a church now reaches the database.** `PATCH
+/api/owner/churches/:id` saves its name, short name and city. Until this slice
+the dialog wrote only to the browser: the screen said "saved", the value
+survived a reload, and the server never heard about it — which reads as
+permanently saved to that one operator on that one machine while no other
+device shows it. A rename deliberately does not move the church's slug, because
+the slug is identity and shifting it would move the church out from under
+anything keyed on it.
+
+Changing the Secretary, uploading a logo and pausing a church are still screens
+over the browser store, and the logo field now says so rather than implying a
+save.
 
 The written routes predate the move to multiple churches, so scoping every
 query and making every refusal identical came before mounting them rather than
@@ -225,8 +243,8 @@ so. Copy `.env.test.example` to `.env.test` and point `DATABASE_URL` at a
 database the suite is allowed to truncate; the fixtures refuse to be written
 unless the connected database is named as a test database.
 
-A full run reports **13 files, 352 tests, all passing**, and takes between
-five and six minutes, because the database is hosted and every authenticated
+A full run reports **14 files, 398 tests, all passing**, and takes between
+four and five minutes, because the database is hosted and every authenticated
 request makes at least two round trips to it. Two of the suites set their own
 30-second per-test budget for that reason, stated at the top of each file:
 vitest's 5-second default is shorter than a case that issues five or six

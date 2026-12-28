@@ -21,6 +21,18 @@ said the Add a church screen was "unchanged" and still collected both. **Phase 2
 is corrected below.** Also gone: the five-step onboarding tracker, four of whose steps were
 steps of connecting a church's own number, and with it the `ChurchOnboardingStep` table.
 
+**What changed on 28 December.** Michael settled what these screens show while nothing is
+connected to WhatsApp, and it is recorded on the canvas as the note "Before WhatsApp is
+connected, 28 Dec". **Honest absences:** keep the canvas's structure, but every figure with no
+source reads "Not connected yet" rather than a number, and the "Sent from" chip is a neutral
+"Not connected" rather than a green "Sending". No invented delivery rate, no "Healthy" chip for
+a service that is not connected, no 0% or 0/0 rendered as a figure. **Send login and Change
+Secretary are disabled**, each with the line "A login can't be sent until WhatsApp is
+connected"; no invite link is generated, because DEC-18's link lifetime is still undecided.
+Phase 4.1 below predates both the 17 December and the 21 December changes and still lists a
+Meta admin contact row and a Change WhatsApp number action — **both are gone; take O4 from the
+canvas, not from 4.1.**
+
 **The export in `design/screens/owner/` lags the canvas, and on two screens it is now wrong.**
 `add-a-church-desktop.html` still shows six sections and a five-step rail. The canvas's O1 has
 no onboarding state at all. Check a screen against the canvas before building it — see the

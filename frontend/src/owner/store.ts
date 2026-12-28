@@ -25,11 +25,8 @@ import type {
   Church,
   FailedMessage,
   FailureReason,
-  MetaAdminContact,
-  OnboardingStepId,
   OwnerNotification,
   OwnerState,
-  StepState,
 } from "@/owner/types";
 
 const STORAGE_KEY = "church-ops.owner";
@@ -210,24 +207,6 @@ export const waitingDays = (church: Church): number => {
   return Math.floor((Date.now() - new Date(since).getTime()) / DAY);
 };
 
-const CARD_WARNING_WINDOW_DAYS = 30;
-
-/// Whether a live church's Meta card is close enough to expiry to be the
-/// owner's problem. Everything else about a healthy church is the
-/// Secretary's.
-export const cardExpiringSoon = (church: Church): boolean => {
-  if (!church.cardExpiresAt) return false;
-  const daysLeft = Math.ceil((new Date(church.cardExpiresAt).getTime() - Date.now()) / DAY);
-  return daysLeft <= CARD_WARNING_WINDOW_DAYS;
-};
-
-export const formatCardExpiry = (church: Church): string =>
-  church.cardExpiresAt
-    ? new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short" }).format(
-        new Date(church.cardExpiresAt),
-      )
-    : "";
-
 /*
   Dates and times, worded the way the owner screens print them.
 
@@ -255,12 +234,6 @@ export const formatDate = (iso: string): string =>
 /// "Thu 3 Dec, 10:42 AM"
 export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 
-/// A live church with a problem belongs in "Needs attention", not "Live" —
-/// for now that problem is only an expiring card, but the check is isolated
-/// so a second kind of live-church problem has one place to join it.
-export const churchHasLiveProblem = (church: Church): boolean =>
-  church.status === "live" && cardExpiringSoon(church);
-
 /// Onboarding churches, longest waiting first, "so nobody goes quiet" — the
 /// church that has been stuck longest is the one most likely to have been
 /// forgotten.
@@ -269,98 +242,47 @@ export const onboardingChurches = (state: ChurchList): Church[] =>
     .filter((church) => church.status === "onboarding")
     .sort((a, b) => waitingDays(b) - waitingDays(a));
 
-/// Live churches with a current problem, for the top of "Needs attention".
-export const liveChurchesWithProblem = (state: ChurchList): Church[] =>
-  state.churches.filter(churchHasLiveProblem);
+/*
+  Everything O1 puts under "Needs attention".
 
-/// Everything O1 puts under "Needs attention": every onboarding church, then
-/// every live church with a problem.
-export const needsAttentionChurches = (state: ChurchList): Church[] => [
-  ...onboardingChurches(state),
-  ...liveChurchesWithProblem(state),
-];
+  Today that is every church still being set up, and nothing else. The second
+  kind used to be a live church whose payment card on its own Meta account was
+  about to expire; DEC-28 removed the per-church Meta account, so there is no
+  card and `cardExpiresAt` has gone from `Church` with it. A new kind of
+  live-church problem rejoins the list here.
+*/
+export const needsAttentionChurches = (state: ChurchList): Church[] =>
+  onboardingChurches(state);
 
-/// Everything O1 puts under "Live": live churches with nothing currently
-/// wrong with them. A church with a problem is listed once, in "Needs
-/// attention", not twice.
+/// Everything O1 puts under "Live": every church that is no longer being set
+/// up. A church is listed once, here or in "Needs attention", never twice.
 export const healthyLiveChurches = (state: ChurchList): Church[] =>
-  state.churches.filter((church) => church.status !== "onboarding" && !churchHasLiveProblem(church));
+  state.churches.filter((church) => church.status !== "onboarding");
 
 export type Tone = "act" | "waiting" | "done" | "problem";
 
-/// The chip on an O1 row. Grey for an onboarding church — it is waiting on
-/// the church, not on the owner — amber for a live church with a problem,
-/// and green for a live church with none.
+/// The chip on an O1 row, and on the church beside it in the wide panel. Grey
+/// for a church still being set up — it is waiting on the church, not on the
+/// owner — and green once it is live. The amber "Card expires 31 Dec" branch
+/// went with DEC-28's per-church Meta account.
 export const attentionChip = (church: Church): { tone: Tone; label: string } => {
   if (church.status === "onboarding") {
     const days = waitingDays(church);
+    // "Waiting 0 days" is what a church created this morning used to get, on
+    // its row and in the panel beside it. The canvas never met the case: its
+    // fixture had been waiting four days. A church set up today has not kept
+    // anybody waiting yet, and saying so is both shorter and true.
+    if (days === 0) return { tone: "waiting", label: "Set up today" };
     return { tone: "waiting", label: `Waiting ${days} ${days === 1 ? "day" : "days"}` };
   }
   if (church.status === "paused") return { tone: "waiting", label: "Paused" };
   // Named rather than left to fall through to "Live", which is what a missing
   // branch here used to produce.
   if (church.status === "closed") return { tone: "waiting", label: "Closed" };
-  if (churchHasLiveProblem(church)) {
-    return { tone: "act", label: `Card expires ${formatCardExpiry(church)}` };
-  }
   return { tone: "done", label: "Live" };
 };
 
-/// The chip on a church's own page: O3's header ("Waiting on church · step 3
-/// of 5") and O4's ("Live" or "Paused").
-export const churchChip = (church: Church): { tone: Tone; label: string } => {
-  if (church.status === "paused") return { tone: "waiting", label: "Paused" };
-  if (church.status === "closed") return { tone: "waiting", label: "Closed" };
-  if (church.status === "live") return { tone: "done", label: "Live" };
-  const { currentNumber, total } = stepProgress(church);
-  return { tone: "waiting", label: `Waiting on church · step ${currentNumber} of ${total}` };
-};
-
-/*
-  The gate the handoff states outright: "A church goes live only on its own
-  WhatsApp. Nobody gets a login until its number is connected and its messages
-  are approved." Every step before the login must be done — including the test
-  message, which is the proof that the church's number can actually deliver.
-*/
-export const canSendSecretaryLogin = (church: Church): boolean =>
-  church.steps
-    .filter((step) => step.id !== "secretary-login")
-    .every((step) => step.state === "done");
-
 // --- reading: WhatsApp health -----------------------------------------------
-
-export type HealthTotals = {
-  sent: number;
-  delivered: number;
-  retrying: number;
-  failed: number;
-  deliveredPercent: number | null;
-};
-
-const totalsFor = (churches: Church[]): HealthTotals => {
-  const sent = churches.reduce((total, c) => total + c.messagesSentThisMonth, 0);
-  const delivered = churches.reduce((total, c) => total + c.messagesDeliveredThisMonth, 0);
-  const retrying = churches.reduce((total, c) => total + c.messagesRetryingThisMonth, 0);
-  return {
-    sent,
-    delivered,
-    retrying,
-    // Kept as sent minus the other two rather than counted separately, so
-    // the identity O5 states — "delivered + retrying + failed must equal
-    // sent" — holds by construction instead of by hoping three numbers agree.
-    failed: sent - delivered - retrying,
-    // No messages is not 0% delivered, it is no answer. A month that has not
-    // started yet should not read as a church that is failing.
-    deliveredPercent: sent === 0 ? null : Math.round((delivered / sent) * 100),
-  };
-};
-
-/// Across every live church.
-export const healthTotals = (state: OwnerState): HealthTotals =>
-  totalsFor(state.churches.filter((c) => c.status !== "onboarding"));
-
-/// One church's own figures, same shape as the platform totals.
-export const churchHealthTotals = (church: Church): HealthTotals => totalsFor([church]);
 
 export type FailedMessageRow = FailedMessage & {
   churchId: string;
@@ -400,9 +322,11 @@ export const FAILURE_REASON_COPY: Record<FailureReason, { label: string; fix: st
 };
 
 /// Whether anything on the platform needs the owner's attention right now —
-/// what the sidebar's WhatsApp health dot watches.
+/// what the sidebar's WhatsApp health dot watches. Nothing is connected to
+/// WhatsApp, so nothing has failed; the dot stays dark rather than claiming
+/// health it cannot see.
 export const platformHasProblem = (state: OwnerState): boolean =>
-  state.churches.some((church) => churchHasLiveProblem(church) || church.failedMessages.length > 0);
+  state.churches.some((church) => church.failedMessages.length > 0);
 
 // --- reading: notifications --------------------------------------------------
 
@@ -534,59 +458,6 @@ const mapChurch = (id: string, change: (church: Church) => Church) =>
     churches: state.churches.map((church) => (church.id === id ? change(church) : church)),
   }));
 
-const addNotification = (
-  state: OwnerState,
-  notification: Omit<OwnerNotification, "id" | "createdAt">,
-): OwnerState => ({
-  ...state,
-  notifications: [
-    ...state.notifications,
-    { ...notification, id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: new Date().toISOString() },
-  ],
-});
-
-export const setStepState = (churchId: string, stepId: OnboardingStepId, state: StepState): void =>
-  mapChurch(churchId, (church) => ({
-    ...church,
-    steps: church.steps.map((step) =>
-      step.id === stepId
-        ? {
-            ...step,
-            state,
-            blockedSince: state === "block" ? (step.blockedSince ?? new Date().toISOString()) : undefined,
-          }
-        : step,
-    ),
-  }));
-
-/*
-  Sending the login is the one write that changes a church's status, so it
-  refuses rather than trusting the screen to have hidden the button. A guard
-  that only exists in the interface is not a guard.
-*/
-export const sendSecretaryLogin = (churchId: string): boolean => {
-  const church = findChurch(current, churchId);
-  if (!church || !canSendSecretaryLogin(church)) return false;
-
-  const now = new Date();
-  const expires = new Date(now.getTime() + 48 * 60 * 60 * 1000);
-
-  mapChurch(churchId, (c) => ({
-    ...c,
-    status: "live",
-    liveSince: now.toISOString(),
-    steps: c.steps.map((step) => (step.id === "secretary-login" ? { ...step, state: "done" } : step)),
-    secretary: {
-      ...c.secretary,
-      sentAt: now.toISOString(),
-      deliveredAt: now.toISOString(),
-      linkExpiresAt: expires.toISOString(),
-    },
-  }));
-
-  return true;
-};
-
 /// Resending cancels the old link and starts a new 48 hours — the same
 /// write as sending the first one, since nothing about a resend is special
 /// except that the church is already live.
@@ -611,102 +482,6 @@ export const setAiHelp = (churchId: string, aiHelp: boolean): void =>
 export const setPaused = (churchId: string, paused: boolean): void =>
   mapChurch(churchId, (church) => ({ ...church, status: paused ? "paused" : "live" }));
 
-export const setWhatsAppNumber = (churchId: string, number: string): void =>
-  mapChurch(churchId, (church) => ({ ...church, whatsapp: { ...church.whatsapp, number } }));
-
-/// A step reminder (O3a) or a card-expiry one (O5c/O3a on a live church).
-/// Both log to the church's own history and both tell the owner they did it,
-/// the same way O7 lists "Reminder sent" as one of its six notification
-/// types.
-export const sendReminder = (churchId: string, type: "step" | "card-expiry"): void => {
-  const church = findChurch(current, churchId);
-  if (!church) return;
-  const now = new Date().toISOString();
-
-  update((state) => ({
-    ...addNotification(state, {
-      type: "reminder-sent",
-      title:
-        type === "step"
-          ? `Reminder emailed to ${firstName(church.metaAdminContact.fullName)}`
-          : `Card-expiry email sent to ${firstName(church.metaAdminContact.fullName)}`,
-      detail:
-        type === "step"
-          ? `${church.name} · payment card on Meta`
-          : `${church.name} · card expires ${formatCardExpiry(church)}`,
-      churchId,
-    }),
-    churches: state.churches.map((c) =>
-      c.id === churchId
-        ? {
-            ...c,
-            reminders: [
-              ...c.reminders,
-              { id: `r-${Date.now()}`, type, sentAt: now, channel: "email" as const },
-            ],
-          }
-        : c,
-    ),
-  }));
-};
-
-/// The step reminder's text, in BLOCKED_STEP_REASON's words — shared by O1's
-/// row action, O3's own "Send reminder", and O3a, so the same church says
-/// the same thing in the email wherever the button is pressed.
-const BLOCKED_STEP_REASON: Record<OnboardingStepId, string> = {
-  "number-connected": "the church's number has not been connected to WhatsApp yet",
-  "messages-approved": "Meta is still checking the display name and the message wording",
-  "payment-card": "Meta needs a payment card on the church's Meta business account before it will deliver messages",
-  "test-message": "the test message has not arrived yet",
-  "secretary-login": "everything else is done and the Secretary's login can go out",
-};
-
-export const reminderEmailContent = (church: Church): { subject: string; body: string } => {
-  const blocked = church.steps.find((step) => step.state === "block");
-  const greeting = firstName(church.metaAdminContact.fullName);
-  return {
-    subject: `${church.shortName} WhatsApp: one step left`,
-    body: `Hello ${greeting},\n\n${church.shortName}'s WhatsApp is almost ready. ${
-      blocked ? BLOCKED_STEP_REASON[blocked.id] : "One step is still outstanding"
-    }.\n\nOnce it's done, we'll send a test message and then the Secretary's login.`,
-  };
-};
-
-export const cardExpiryEmailContent = (church: Church): { subject: string; body: string } => {
-  const greeting = firstName(church.metaAdminContact.fullName);
-  return {
-    subject: `Your church's WhatsApp card expires ${formatCardExpiry(church)}`,
-    body: `Hello ${greeting},\n\nThe payment card on ${church.shortName}'s Meta account expires on ${formatCardExpiry(
-      church,
-    )}. When it does, Meta stops delivering the church's WhatsApp messages, including offering approvals and reports.\n\nTo update it, open the church's Meta Business settings, go to Billing and payments, and add a new card.`,
-  };
-};
-
-export const changeMetaAdminContact = (churchId: string, contact: MetaAdminContact): void =>
-  mapChurch(churchId, (church) => ({ ...church, metaAdminContact: contact }));
-
-export const changeSecretary = (churchId: string, fullName: string, whatsappNumber: string): void => {
-  const now = new Date();
-  const expires = new Date(now.getTime() + 48 * 60 * 60 * 1000);
-  // The prototype has no record of other users to keep, so "her account and
-  // other roles stay as they are" (the handoff's own words for what changing
-  // the Secretary does to the person being replaced) is not something this
-  // local store can represent — there is nowhere else for that person to
-  // keep existing. What it can do, and does, is not pretend the old
-  // Secretary's account was deleted: it is simply not modelled here yet.
-  mapChurch(churchId, (church) => ({
-    ...church,
-    secretary: {
-      fullName,
-      whatsappNumber,
-      username: usernameFor(fullName),
-      sentAt: now.toISOString(),
-      deliveredAt: now.toISOString(),
-      linkExpiresAt: expires.toISOString(),
-    },
-  }));
-};
-
 export type EditableChurchDetails = {
   name: string;
   shortName: string;
@@ -715,46 +490,24 @@ export type EditableChurchDetails = {
   logoUrl?: string;
 };
 
-/// Short name, city and logo change immediately. A changed church name does
-/// not — it waits for Meta, the same as the display name it drives, which is
-/// what O4c and O4d show: the record keeps its old name until the rename in
-/// `whatsapp.pendingDisplayName` is approved.
-export const editChurchDetails = (churchId: string, input: EditableChurchDetails): void =>
-  mapChurch(churchId, (church) => {
-    const renaming = input.name.trim() !== church.name && church.status !== "onboarding";
-    return {
-      ...church,
-      shortName: input.shortName || input.name,
-      cityState: input.cityState,
-      logoName: input.logoName,
-      logoUrl: input.logoUrl ?? church.logoUrl,
-      name: renaming ? church.name : input.name,
-      whatsapp: renaming
-        ? { ...church.whatsapp, pendingDisplayName: { name: input.name.trim(), sentAt: new Date().toISOString() } }
-        : church.whatsapp,
-    };
-  });
+/*
+  The browser's copy of what `PATCH /api/owner/churches/:id` has just saved.
 
-export const cancelNameChange = (churchId: string): void =>
+  The server owns these three fields; this keeps the screens that still read
+  the store from showing yesterday's name beside today's. It goes with the last
+  screen to leave this file.
+
+  **A rename no longer waits for Meta (DEC-28).** It used to hold the new name
+  back until Meta approved the display name registered against the church's own
+  WhatsApp number. There is no such number and no such display name — the field
+  that held both is gone from `Church` — so the name changes when it is saved.
+*/
+export const editChurchDetails = (churchId: string, input: EditableChurchDetails): void =>
   mapChurch(churchId, (church) => ({
     ...church,
-    whatsapp: { ...church.whatsapp, pendingDisplayName: undefined },
+    name: input.name,
+    shortName: input.shortName || input.name,
+    cityState: input.cityState,
+    logoName: input.logoName,
+    logoUrl: input.logoUrl ?? church.logoUrl,
   }));
-
-/*
-  Not on any screen. Meta's approval happens outside this app, and without
-  some way to move it along here a renamed church would wait for ever and
-  the rest of that journey could never be reached. Kept as a plain write
-  rather than a dialog, the same way ConnectWhatsAppPage's own "sample data
-  only" section moves the four steps that happen at Meta or at the church.
-*/
-export const approveNameChange = (churchId: string): void =>
-  mapChurch(churchId, (church) => {
-    if (!church.whatsapp.pendingDisplayName) return church;
-    const name = church.whatsapp.pendingDisplayName.name;
-    return {
-      ...church,
-      name,
-      whatsapp: { ...church.whatsapp, displayName: name, pendingDisplayName: undefined },
-    };
-  });

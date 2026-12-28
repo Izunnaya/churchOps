@@ -1,37 +1,41 @@
 /*
   O1's wide-monitor panel: the church the owner has selected in the list.
 
-  From 1600px the canvas puts the spare width here rather than into longer
-  rows — the same church, with the thing that is wrong about it stated in
-  full and its figures for the month.
+  From 1600px the canvas puts the spare width here rather than into longer rows
+  — the same church, said in full.
 
-  The canvas draws one case, a live church with an expiring card. A church
-  still onboarding has no delivery figures to show, so it gets its step and
-  progress instead and the link opens its tracker. That part is not in the
-  canvas; it is the smallest honest extension of what is.
+  **Everything it used to say about WhatsApp has no source (28 December), and
+  three things it said were worse than that.** It printed the church's own
+  WhatsApp number, which DEC-28 removed, leaving "Enugu, Enugu State ·" with
+  nothing after the separator; it printed "Waiting on church · step 0 of 0" and
+  an "Onboarding · Step 0 of 0" block, which is the five-step tracker DEC-28
+  deleted reporting on itself; and it printed four 32px zeroes for a month of
+  messages nobody has sent. The labels stay, because they are what the owner
+  will read once there is something to read. What fills them is the one
+  sentence `copy.tsx` holds.
+
+  There is no longer a separate onboarding case here. There was one because a
+  church still being set up had no delivery figures to show; now no church has
+  any, so one rendering serves both and nothing has to keep a tracker alive to
+  tell them apart.
 */
 
 import { Link } from "react-router-dom";
-import { ChevronRight, CreditCard } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Chip from "@/owner/components/Chip";
-import ProgressBar from "@/owner/components/ProgressBar";
-import { SecondaryButton } from "@/owner/components/Buttons";
 import WidePanel from "@/owner/components/WidePanel";
-import {
-  churchChip,
-  churchHasLiveProblem,
-  churchHealthTotals,
-  churchInitials,
-  formatCardExpiry,
-  stepProgress,
-} from "@/owner/store";
+import { NotConnectedYet } from "@/owner/copy";
+import { attentionChip, churchInitials } from "@/owner/store";
 import type { Church } from "@/owner/types";
 
-const Figure = ({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) => (
+/// A figure's label with the absence under it. The slot keeps the design's
+/// place in the grid; see `copy.tsx` for why the sentence is not set at the
+/// size of a figure.
+const AbsentFigure = ({ label }: { label: string }) => (
   <div className="min-w-0">
     <p className="owner-section-label">{label}</p>
-    <p className={`mt-1.5 text-[24px] leading-8 font-bold tabular-nums tracking-[-0.025em] ${tone ?? "text-owner-ink"}`}>
-      {value}
+    <p className="mt-1.5">
+      <NotConnectedYet />
     </p>
   </div>
 );
@@ -46,19 +50,11 @@ const PanelLink = ({ to, children }: { to: string; children: React.ReactNode }) 
   </Link>
 );
 
-const SelectedChurchPanel = ({
-  church,
-  onEmailContact,
-}: {
-  church: Church;
-  /// Only offered where there is a card problem to email about, so the
-  /// panel never shows a button that would open a dialog about nothing.
-  onEmailContact?: () => void;
-}) => {
-  const chip = churchChip(church);
+const SelectedChurchPanel = ({ church }: { church: Church }) => {
+  /// The same chip the row carries, so selecting a church does not restate its
+  /// state in different words beside the list it was picked from.
+  const chip = attentionChip(church);
   const onboarding = church.status === "onboarding";
-  const totals = churchHealthTotals(church);
-  const hasCardProblem = churchHasLiveProblem(church);
 
   return (
     <WidePanel label="Selected church">
@@ -74,46 +70,14 @@ const SelectedChurchPanel = ({
       </div>
 
       <h2 className="mt-4 text-[20px] leading-7 font-semibold text-owner-ink">{church.name}</h2>
-      <p className="mt-1 text-owner-ink-3 text-secondary">
-        {church.cityState} · <span className="owner-num">{church.whatsapp.number}</span>
-      </p>
+      <p className="mt-1 text-owner-ink-3 text-secondary">{church.cityState}</p>
 
-      {hasCardProblem ? (
-        <div className="mt-7 rounded-[10px] bg-owner-state-act-bg p-4">
-          <div className="flex items-center gap-2 text-owner-state-act-ink text-body font-semibold">
-            <CreditCard aria-hidden size={16} strokeWidth={2.4} />
-            Card expires {formatCardExpiry(church)}
-          </div>
-          <p className="mt-1.5 mb-3.5 text-owner-ink-2 text-secondary">
-            The church&rsquo;s messages stop if the card on Meta runs out. Only their Meta admin
-            contact can update it.
-          </p>
-          <SecondaryButton onClick={onEmailContact}>Email contact</SecondaryButton>
-        </div>
-      ) : null}
-
-      {onboarding ? (
-        <div className="mt-7">
-          <p className="owner-section-label">Onboarding</p>
-          <p className="mt-1.5 text-owner-ink text-body font-semibold">
-            Step {stepProgress(church).currentNumber} of {stepProgress(church).total}
-          </p>
-          <ProgressBar steps={church.steps} className="mt-2.5 w-full" />
-        </div>
-      ) : (
-        <>
-          <div className="mt-7 mb-2 grid grid-cols-2 gap-x-8 gap-y-6">
-            <Figure label="Sent" value={totals.sent} />
-            <Figure label="Delivered" value={totals.delivered} tone="text-owner-state-done-ink" />
-            <Figure label="Retrying" value={totals.retrying} tone="text-owner-ink-3" />
-            <Figure label="Failed" value={totals.failed} tone="text-owner-accent-red" />
-          </div>
-          <p className="text-owner-ink-3 text-secondary">
-            This month
-            {totals.deliveredPercent === null ? "" : ` · ${totals.deliveredPercent}% delivered`}
-          </p>
-        </>
-      )}
+      <div className="mt-7 mb-2 grid grid-cols-2 gap-x-8 gap-y-6">
+        <AbsentFigure label="Sent" />
+        <AbsentFigure label="Delivered" />
+        <AbsentFigure label="Retrying" />
+        <AbsentFigure label="Failed" />
+      </div>
 
       <div className="mt-7 border-t border-owner-line">
         <PanelLink to={onboarding ? `/owner/churches/${church.id}/connect` : `/owner/churches/${church.id}`}>

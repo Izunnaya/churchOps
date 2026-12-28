@@ -4,34 +4,37 @@
   Grouped by day, unread first in meaning if not in position: bold text, a
   tint and a dot are the only way the owner tells a notification they
   haven't dealt with from one they have, since nothing here is ever only a
-  colour. Each one opens the exact record it's about — the church's
-  tracker, its detail page, or the failed-messages list — because "go check
+  colour. Each one opens the exact record it's about, because "go check
   WhatsApp health" is a worse notification than one that lands on the row
   that actually failed.
+
+  **There are no notifications yet, so the screen shows its empty state (28
+  December).** The six seeded items each reported something that does not
+  happen: a monthly delivery rate, a Meta approval, a payment card running out,
+  an emailed reminder, a message that failed. Nothing is connected to WhatsApp
+  and nothing sends an email, so every one of them was a record of an event
+  that never occurred. The screen keeps its filter, its day grouping and its
+  row — the shapes a real notification will arrive into.
 */
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { LinkButton } from "@/owner/components/Buttons";
-import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
 import NotificationIcon from "@/owner/components/NotificationIcon";
 import SectionHeader from "@/owner/components/SectionHeader";
 import SelectedNotificationPanel from "@/owner/components/SelectedNotificationPanel";
 import {
-  cardExpiryEmailContent,
-  findChurch,
   formatDate,
   formatTime,
   markAllNotificationsRead,
   markNotificationRead,
   notificationHref,
-  sendReminder,
   sortedNotifications,
   unreadNotificationCount,
   useOwnerState,
 } from "@/owner/store";
 import { useWideLayout } from "@/owner/useWideLayout";
-import type { Church, OwnerNotification } from "@/owner/types";
+import type { OwnerNotification } from "@/owner/types";
 
 const timeLabel = (iso: string): string => formatTime(iso);
 
@@ -125,7 +128,6 @@ const NotificationsPage = () => {
   const state = useOwnerState();
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [emailChurch, setEmailChurch] = useState<Church | null>(null);
   const wide = useWideLayout();
 
   const notifications = sortedNotifications(state).filter((n) => filter === "all" || !n.readAt);
@@ -134,7 +136,6 @@ const NotificationsPage = () => {
   /// The panel always has something in it: whatever the owner opened, or
   /// the newest notification, which is the one they came to read.
   const selected = notifications.find((n) => n.id === selectedId) ?? notifications[0];
-  const selectedChurch = findChurch(state, selected?.churchId);
 
   const groups = new Map<string, OwnerNotification[]>();
   for (const notification of notifications) {
@@ -210,28 +211,10 @@ const NotificationsPage = () => {
           <SelectedNotificationPanel
             notification={selected}
             when={`${dayLabel(selected.createdAt)}, ${timeLabel(selected.createdAt)}`}
-            onEmailContact={
-              selected.type === "card-expiring" && selectedChurch
-                ? () => setEmailChurch(selectedChurch)
-                : undefined
-            }
           />
         ) : null}
       </div>
 
-      {emailChurch ? (
-        <EmailPreviewDialog
-          title={`Email ${emailChurch.shortName} about the card?`}
-          to={`${emailChurch.metaAdminContact.fullName} · ${emailChurch.metaAdminContact.email}`}
-          {...cardExpiryEmailContent(emailChurch)}
-          confirmLabel="Send email"
-          onCancel={() => setEmailChurch(null)}
-          onConfirm={() => {
-            sendReminder(emailChurch.id, "card-expiry");
-            setEmailChurch(null);
-          }}
-        />
-      ) : null}
     </div>
   );
 };

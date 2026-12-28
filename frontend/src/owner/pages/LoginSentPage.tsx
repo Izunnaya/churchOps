@@ -8,8 +8,19 @@
   phone nobody is holding looks identical to one that worked, right up
   until a week passes and the church is still empty.
 
-  The message itself is shown rather than described, because the owner will
-  be asked what it said, and because it never mentions the platform.
+  The message itself is shown rather than described, because the owner will be
+  asked what it said.
+
+  **It is sent from the one Church Operations number (DEC-28).** This screen
+  used to show the church's own number in the delivery timeline and the church
+  itself as the sender, because each church sent from its own; the number is
+  gone, so the first printed an empty string after "Sent from" and the second
+  claimed a WhatsApp identity no church has. The message still speaks about the
+  church — "Church Secretary for Grace Assembly, Enugu" — it simply arrives from
+  the number every church shares.
+
+  Nothing navigates here: the route is orphaned while every control that would
+  send a login is disabled. It is corrected rather than restored.
 */
 
 import { Link, useParams } from "react-router-dom";
@@ -20,6 +31,7 @@ import Chip from "@/owner/components/Chip";
 import SectionHeader from "@/owner/components/SectionHeader";
 import { PrimaryButton, LinkButton } from "@/owner/components/Buttons";
 
+import { CHURCH_OPERATIONS_NUMBER } from "@/owner/copy";
 import { findChurch, formatDateTime, formatTime, resendSecretaryLogin, useOwnerState } from "@/owner/store";
 import type { Church } from "@/owner/types";
 import { useState } from "react";
@@ -39,8 +51,8 @@ const Message = ({ church }: { church: Church }) => {
 
   return (
     <WhatsAppPreview
-      senderName={church.name}
-      senderInitials={initials(church.name)}
+      senderName="Church Operations"
+      senderInitials={initials("Church Operations")}
       subtitle="Business account"
       time={church.secretary.sentAt ? formatTime(church.secretary.sentAt) : ""}
       buttonLabel="Set up my account"
@@ -98,7 +110,7 @@ const LoginSentPage = () => {
             <Chip tone={signedIn ? "done" : "waiting"} label={signedIn ? "Secretary signed in" : "Waiting for Secretary"} />
           </div>
           <p className="mt-1.5 text-owner-ink-3 text-body">
-            Login sent to {church.secretary.fullName} from the church&rsquo;s WhatsApp
+            Login sent to {church.secretary.fullName} from the {CHURCH_OPERATIONS_NUMBER}
           </p>
         </div>
 
@@ -132,7 +144,7 @@ const LoginSentPage = () => {
               <Check aria-hidden size={18} strokeWidth={2.2} className="mt-0.5 flex-none text-owner-state-done-ink" />
               <span className="min-w-0">
                 <span className="block text-owner-ink text-body font-semibold">
-                  Sent from <span className="owner-num">{church.whatsapp.number}</span>
+                  Sent from the {CHURCH_OPERATIONS_NUMBER}
                 </span>
                 <span className="block text-owner-ink-3 text-secondary">{at(church.secretary.sentAt)}</span>
               </span>

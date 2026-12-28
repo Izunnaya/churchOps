@@ -21,10 +21,17 @@
   so four of the five describe nothing, and the server has no tracker to report.
   `api/OwnerChurchesApi.tsx` maps `steps` to an empty list.
 
-  They stay in this file only because the screens that still read them — church
-  detail, WhatsApp health, the parked connect screen — are the ones the canvas
-  has redrawn and nothing has rebuilt yet. **Do not build anything new on them.**
-  The same goes for `whatsapp` and `metaAdminContact` on `Church` below.
+  They stay in this file only because nothing has replaced the state they
+  stood for: a church that exists and whose Secretary has not signed in.
+  **Do not build anything new on them.**
+
+  `whatsapp` and `metaAdminContact` do NOT stay. Both described a church's own
+  WhatsApp number — the number itself, the display name Meta approved against
+  it, the template count, and the contact who existed to approve it — and
+  DEC-28 removed the number. They outlived it by a week because screens were
+  still reading them; as each screen was corrected the readers went, and with
+  the last one (the login-sent timeline, 28 December) there was nothing left to
+  keep either field for.
 */
 export const ONBOARDING_STEPS = [
   "number-connected",
@@ -101,23 +108,6 @@ export type FailedMessage = {
   occurredAt: string;
 };
 
-export type MetaAdminContact = {
-  fullName: string;
-  email: string;
-  phone: string;
-};
-
-export type WhatsAppNumber = {
-  number: string;
-  /// The name Meta shows on the message. Must match the church's name.
-  displayName: string;
-  /// Set while a renamed church is waiting for Meta to approve the new name.
-  /// Messages keep using `displayName` until this clears.
-  pendingDisplayName?: { name: string; sentAt: string };
-  templatesApproved: number;
-  templatesTotal: number;
-};
-
 export type SecretaryInvite = {
   fullName: string;
   whatsappNumber: string;
@@ -145,19 +135,12 @@ export type Church = {
   /// Whether the church agreed to AI help on its onboarding form. It only
   /// ever drafts and suggests; it never produces a total and never approves.
   aiHelp: boolean;
-  /// Both residue, both empty from the server. See the note above
-  /// ONBOARDING_STEPS.
-  whatsapp: WhatsAppNumber;
-  metaAdminContact: MetaAdminContact;
   secretary: SecretaryInvite;
   steps: OnboardingStep[];
   /// Oldest first, the way O3 lists them.
   reminders: Reminder[];
   startedAt: string;
   liveSince?: string;
-  /// Set from Meta once a card is on file. 30 days out, it is the owner's
-  /// problem to chase; O1 and O5 both watch it.
-  cardExpiresAt?: string;
   /// Figures the owner sees on a live church. A server would compute these;
   /// the local store does, in one place, for the same reason.
   userCount: number;

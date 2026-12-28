@@ -4,11 +4,11 @@
   The owner's whole job, on one screen: which churches are still being set
   up, which are running into a problem, and which are simply fine.
 
-  "Needs attention" is deliberately not "Onboarding" — it holds a church
-  mid-setup and a live church whose Meta card is about to expire side by
-  side, because both are the same kind of thing to the owner: something that
-  will go quiet unless they act. A live church only earns the green "Live"
-  chip once it has nothing currently wrong with it.
+  "Needs attention" is deliberately not "Onboarding": it is for anything that
+  will go quiet unless the owner acts. Today that is one kind of thing — a
+  church whose Secretary has not signed in — because the other, a Meta card
+  about to expire on the church's own account, went with DEC-28. A live church
+  only earns the green "Live" chip once it has nothing currently wrong with it.
 */
 
 import { useMemo, useState } from "react";
@@ -16,90 +16,43 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import Chip from "@/owner/components/Chip";
 import ChurchAvatar from "@/owner/components/ChurchAvatar";
-import ProgressBar from "@/owner/components/ProgressBar";
 import SectionHeader from "@/owner/components/SectionHeader";
-import EmailPreviewDialog from "@/owner/components/EmailPreviewDialog";
 import SelectedChurchPanel from "@/owner/components/SelectedChurchPanel";
 import { PrimaryButton, SecondaryButton } from "@/owner/components/Buttons";
-import {
-  attentionChip,
-  cardExpiryEmailContent,
-  firstName,
-  formatDate,
-  healthyLiveChurches,
-  needsAttentionChurches,
-  ordinal,
-  reminderEmailContent,
-  stepProgress,
-} from "@/owner/store";
+import { LOGIN_NOT_CONNECTED } from "@/owner/copy";
+import { attentionChip, healthyLiveChurches, needsAttentionChurches } from "@/owner/store";
 import { useOwnerChurches } from "@/api/OwnerChurchesApi";
 import { useWideLayout } from "@/owner/useWideLayout";
-import { toast } from "sonner";
-import type { Church, OnboardingStepId } from "@/owner/types";
+import type { Church } from "@/owner/types";
 
 /*
-  Both buttons on this screen that send something are still unconnected.
-
-  They used to write a "reminder sent" row into localStorage and then show the
-  history of it, which read on screen as an email that had gone out. Nothing
-  sends one: there is no endpoint, and the screens that chased a church's Meta
-  admin are parked. Saying so is the only honest state until there is.
-*/
-const NOTHING_SENT = "Reminders are not connected yet, so nothing was sent.";
-
-const lastReminderLabel = (church: Church): string | null => {
-  const last = church.reminders[church.reminders.length - 1];
-  if (!last) return null;
-  return `last reminder ${formatDate(last.sentAt)}`;
-};
-
-const BLOCKED_SHORT: Record<OnboardingStepId, string> = {
-  "number-connected": "number not connected",
-  "messages-approved": "name and messages not approved",
-  "payment-card": "no payment card on Meta",
-  "test-message": "test message not sent",
-  "secretary-login": "ready to send the Secretary login",
-};
-
-/*
-  What an onboarding row says under the church's name.
+  What a Needs-attention row says under the church's name.
 
   Desktop used to read "Onboarding step 3 of 5 · no payment card on Meta · last
-  reminder Tue 1 Dec". DEC-28 took the tracker away — four of its five steps
-  were per-church-number steps — so a church from the server has no steps and
-  there is no step to name.
+  reminder Tue 1 Dec", with a per-step phrase for each of the five and a
+  reminder history behind it. DEC-28 took the tracker away — four of its five
+  steps were per-church-number steps — so there are no steps to number and no
+  reminder to name; `toChurch` gives every church an empty `steps`, which made
+  the whole branch unreachable before this deleted it.
 
-  The fallback is not a shorter version of the old line, it is the only true
-  thing left to say: the church was set up and its Secretary has not started.
-  The canvas's own replacement reads "Live since Thu 3 Dec · Secretary hasn't
+  What is left is not a shorter version of that line, it is the only true thing
+  left to say: the church was set up and its Secretary has not started. The
+  canvas's own replacement reads "Live since Thu 3 Dec · Secretary hasn't
   signed in · login sent Thu 3 Dec", and the server records neither whether
   that login was sent nor whether she signed in. Writing that sentence without
   those two fields would be asserting both.
 */
-const onboardingSubtitle = (church: Church, variant: "desktop" | "mobile"): string => {
-  const { currentNumber, total, blockedStep } = stepProgress(church);
-  if (total === 0) return "Set up · the Secretary has not signed in yet";
-
-  const stepLabel = variant === "desktop" ? `Onboarding step ${currentNumber} of ${total}` : `Step ${currentNumber} of ${total}`;
-  const parts = [stepLabel];
-  if (blockedStep) parts.push(BLOCKED_SHORT[blockedStep.id]);
-  if (variant === "desktop") {
-    const reminder = lastReminderLabel(church);
-    if (reminder) parts.push(reminder);
-  }
-  return parts.join(" · ");
-};
+const ATTENTION_SUBTITLE = "Set up · the Secretary has not signed in yet";
 
 /*
   The whole row opens the church — not just the chevron at its end. A row is
   a `<div>` with its own click and Enter/Space handling rather than a real
-  `<a>`, because the action button inside it (Remind, Email contact) needs
-  to sit in the same row on a wide screen without nesting one clickable
-  element inside another.
+  `<a>`, because the action button inside it (Send login) needs to sit in the
+  same row on a wide screen without nesting one clickable element inside
+  another.
 
   On a phone there's no room for the action beside the row, so it drops to
-  its own line below, indented under the avatar, and needs no such handling
-  of its own — it's a plain sibling link, not nested in anything.
+  its own line below, indented under the avatar.
 */
 /// The 3px left rail every Needs-attention row carries — grey for a church
 /// waiting on itself, amber for one the owner must act on.
@@ -108,13 +61,11 @@ const railClassName = (tone: ReturnType<typeof attentionChip>["tone"]): string =
 
 const AttentionRow = ({
   church,
-  onRemind,
   wide,
   selected,
   onSelect,
 }: {
   church: Church;
-  onRemind: (church: Church) => void;
   /// From 1600px a row selects into the panel beside the list instead of
   /// opening the church; the chevron is what opens it.
   wide: boolean;
@@ -125,7 +76,6 @@ const AttentionRow = ({
   const onboarding = church.status === "onboarding";
   const navigate = useNavigate();
   const href = onboarding ? `/owner/churches/${church.id}/connect` : `/owner/churches/${church.id}`;
-  const actionLabel = onboarding ? "Remind" : "Email contact";
   const activate = () => (wide ? onSelect(church) : navigate(href));
 
   return (
@@ -150,25 +100,10 @@ const AttentionRow = ({
         <div className="min-w-0 flex-1">
           <div className="text-row-title text-owner-ink">{church.name}</div>
           <p className="mt-0.5 text-owner-ink-3 text-secondary">
-            <span className="sm:hidden">
-              {onboarding
-                ? onboardingSubtitle(church, "mobile")
-                : "Live · messages stop if the card on Meta runs out"}
-            </span>
-            <span className="hidden sm:inline">
-              {onboarding
-                ? onboardingSubtitle(church, "desktop")
-                : "Live · messages stop if the card on Meta runs out"}
-            </span>
+            {ATTENTION_SUBTITLE}
           </p>
-          {/*
-            Only when there are steps to show. A bar with nothing in it reads as
-            "no progress", which is a claim about a tracker that no longer
-            exists (DEC-28) rather than the absence of one.
-          */}
-          {onboarding && church.steps.length > 0 ? (
-            <ProgressBar steps={church.steps} className="mt-2.5 w-40 sm:w-45" />
-          ) : null}
+          {/* The one line that explains the disabled button beside it. */}
+          <p className="mt-0.5 text-owner-ink-4 text-secondary">{LOGIN_NOT_CONNECTED}</p>
           <div className="mt-2.5 sm:hidden">
             <Chip tone={chip.tone} label={chip.label} />
           </div>
@@ -176,14 +111,15 @@ const AttentionRow = ({
 
         <div className="hidden flex-none items-center gap-3 sm:flex">
           <Chip tone={chip.tone} label={chip.label} />
-          <SecondaryButton
-            onClick={(event) => {
-              event.stopPropagation();
-              onRemind(church);
-            }}
-          >
-            {actionLabel}
-          </SecondaryButton>
+          {/*
+            Disabled, with the line above it as its explanation. It used to
+            open an email preview and then write a "reminder sent" row into
+            localStorage, which read on screen as an email that had gone out.
+            What a church waiting on its Secretary needs is her login, a login
+            goes on WhatsApp, and nothing here is connected to WhatsApp — so
+            nothing is sent and no record of a sending is written.
+          */}
+          <SecondaryButton disabled>Send login</SecondaryButton>
           {wide ? (
             <Link
               to={href}
@@ -200,9 +136,7 @@ const AttentionRow = ({
       </div>
 
       <div className="mt-3 pl-12.5 sm:hidden">
-        <button type="button" onClick={() => onRemind(church)} className="text-owner-accent-blue text-button">
-          {actionLabel}
-        </button>
+        <SecondaryButton disabled>Send login</SecondaryButton>
       </div>
     </li>
   );
@@ -249,19 +183,13 @@ const LiveRow = ({
           ) : null}
         </p>
         {/*
-          The separator belongs to the number, not to the line. A church
-          provisioned before the form existed has no number on file, and a
-          hard-coded "·" left the row reading "5 users ·" with nothing after
-          it.
+          The church's own WhatsApp number used to follow the user count here,
+          guarded by a check that kept the row from reading "5 users ·" with
+          nothing after it. DEC-28 removed the number itself, so the guard has
+          nothing left to guard and the line is the count.
         */}
         <p className="mt-0.5 hidden text-owner-ink-3 text-secondary sm:block">
           {church.userCount} {church.userCount === 1 ? "user" : "users"}
-          {church.whatsapp.number ? (
-            <>
-              {" · "}
-              <span className="owner-num">{church.whatsapp.number}</span>
-            </>
-          ) : null}
         </p>
       </div>
       {deliveredPercent !== null ? (
@@ -335,7 +263,6 @@ const ChurchesPage = () => {
   */
   const { churches, isLoading, isError } = useOwnerChurches();
   const [query, setQuery] = useState("");
-  const [remindChurch, setRemindChurch] = useState<Church | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useWideLayout();
 
@@ -358,8 +285,6 @@ const ChurchesPage = () => {
     const needle = query.trim().toLowerCase();
     return live.filter((church) => church.name.toLowerCase().includes(needle));
   }, [live, query]);
-
-  const remindType = remindChurch?.status === "onboarding" ? "step" : "card-expiry";
 
   const total = churches.length;
   const attentionCount = attention.length;
@@ -460,7 +385,6 @@ const ChurchesPage = () => {
                   <AttentionRow
                     key={church.id}
                     church={church}
-                    onRemind={setRemindChurch}
                     wide={wide}
                     selected={selected?.id === church.id}
                     onSelect={(picked) => setSelectedId(picked.id)}
@@ -491,48 +415,9 @@ const ChurchesPage = () => {
           </Section>
         </div>
 
-        {wide && selected ? (
-          <SelectedChurchPanel
-            church={selected}
-            onEmailContact={
-              selected.status !== "onboarding" ? () => setRemindChurch(selected) : undefined
-            }
-          />
-        ) : null}
+        {wide && selected ? <SelectedChurchPanel church={selected} /> : null}
       </div>
 
-      {remindChurch ? (
-        remindType === "step" ? (
-          <EmailPreviewDialog
-            title={`Send a reminder to ${firstName(remindChurch.metaAdminContact.fullName)}?`}
-            to={`${remindChurch.metaAdminContact.fullName} · ${remindChurch.metaAdminContact.email}`}
-            {...reminderEmailContent(remindChurch)}
-            note={
-              remindChurch.reminders.length > 0
-                ? `This will be the ${ordinal(remindChurch.reminders.length + 1)} reminder.`
-                : "This will be the first reminder."
-            }
-            confirmLabel="Send reminder"
-            onCancel={() => setRemindChurch(null)}
-            onConfirm={() => {
-              setRemindChurch(null);
-              toast.error(NOTHING_SENT);
-            }}
-          />
-        ) : (
-          <EmailPreviewDialog
-            title={`Email ${remindChurch.shortName} about the card?`}
-            to={`${remindChurch.metaAdminContact.fullName} · ${remindChurch.metaAdminContact.email}`}
-            {...cardExpiryEmailContent(remindChurch)}
-            confirmLabel="Send email"
-            onCancel={() => setRemindChurch(null)}
-            onConfirm={() => {
-              setRemindChurch(null);
-              toast.error(NOTHING_SENT);
-            }}
-          />
-        )
-      ) : null}
     </div>
   );
 };

@@ -44,6 +44,9 @@ import {
   createIncomeCategorySchema,
   updateIncomeCategorySchema,
 } from "../../server/src/controllers/IncomeCategoryController";
+import { updateChurchSchema } from "../../server/src/controllers/OwnerChurchController";
+import { logoutSchema } from "../../server/src/controllers/AuthController";
+import { platformLogoutSchema } from "../../server/src/controllers/PlatformAuthController";
 import { DENOMINATIONS } from "../../server/src/domain/offering";
 
 const incomeCategoryControllerSource = readFileSync(
@@ -321,5 +324,153 @@ describe("the denomination a category update may carry", () => {
     expect(withDenomination(1000, -1).success).toBe(false);
     expect(withDenomination(1000, 100_001).success).toBe(false);
     expect(withDenomination(1000, 1.5).success).toBe(false);
+  });
+});
+
+describe("the church-details edit the owner console sends", () => {
+  /*
+    `UpdateChurchRequest` in `api/OwnerChurchesApi.tsx` is the client's half of
+    `PATCH /api/owner/churches/:id`. The dialog behind it used to write to
+    `localStorage` and send nothing, so what has to hold now is not only that a
+    request goes out — `editChurchDetailsRequest.test.tsx` pins that — but that
+    the body it goes out with is one the server accepts.
+
+    Parsed through the server's own schema, so a refusal here is the server
+    refusing.
+  */
+  const parse = (body: unknown) => updateChurchSchema.safeParse(body);
+
+  it("accepts each of the three fields on its own, as a PATCH of one change", () => {
+    expect(parse({ name: "Pillar of Faith Cathedral" }).success).toBe(true);
+    expect(parse({ shortName: "Pillar Cathedral" }).success).toBe(true);
+    expect(parse({ cityState: "Umuahia, Abia State" }).success).toBe(true);
+  });
+
+  it("takes null as the way the short name is cleared, and turns \"\" into it", () => {
+    /// The client sends null for a short name the owner emptied. "" is accepted
+    /// as the same answer rather than stored as a blank somebody typed.
+    /// `shortName` is the ONLY clearable field (Michael, 2026-12-28).
+    expect(parse({ shortName: null }).data).toEqual({ shortName: null });
+    expect(parse({ shortName: "" }).data).toEqual({ shortName: null });
+    expect(parse({ shortName: "   " }).data).toEqual({ shortName: null });
+  });
+
+  it("will not let the city be cleared, in any of the three spellings of empty", () => {
+    /*
+      Create makes `cityState` required, so a PATCH that emptied it would let
+      an edit put a church into a state the Add-a-church form cannot produce.
+      A city can be changed but not emptied, so the client must never send any
+      of these — and if it does, the server refuses rather than normalising to
+      null.
+    */
+    expect(parse({ cityState: null }).success).toBe(false);
+    expect(parse({ cityState: "" }).success).toBe(false);
+    expect(parse({ cityState: "   " }).success).toBe(false);
+
+    /// Changing it is still fine; this is about clearing only.
+    expect(parse({ cityState: "Umuahia, Abia State" }).data).toEqual({
+      cityState: "Umuahia, Abia State",
+    });
+  });
+
+  it("refuses a body naming none of the three, so an empty save cannot report success", () => {
+    expect(parse({}).success).toBe(false);
+
+    /// An unknown key is STRIPPED by zod, not rejected — so a body of nothing
+    /// but unknown keys is the empty body above, and refused for that reason.
+    expect(parse({ status: "live", timezone: "UTC" }).success).toBe(false);
+  });
+
+  it("will not take the name away, and will not take a name the column cannot hold", () => {
+    /// `name` is clearable on neither side: a church with no name is not a
+    /// church. The two optional fields are.
+    expect(parse({ name: null }).success).toBe(false);
+    expect(parse({ name: "" }).success).toBe(false);
+    expect(parse({ name: "   " }).success).toBe(false);
+    expect(parse({ name: "A".repeat(120) }).success).toBe(true);
+    expect(parse({ name: "A".repeat(121) }).success).toBe(false);
+  });
+
+  it("silently drops every field the dialog has no business sending", () => {
+    /*
+      Not a 400 — zod strips what it does not know. What matters is that none
+      of these reaches the handler's `data`, because each of them is a column
+      with its own decision behind it: identity, lifecycle, DEC-17, and where a
+      Secretary's login gets sent.
+    */
+    const parsed = updateChurchSchema.parse({
+      name: "Pillar of Faith Cathedral",
+      slug: "hijacked",
+      status: "CLOSED",
+      enabledModules: [],
+      secretaryName: "Somebody Else",
+      secretaryWhatsappNumber: "+234 999 999 9999",
+      aiHelpEnabled: false,
+      liveSince: "2020-01-01T00:00:00.000Z",
+      timezone: "Europe/London",
+    });
+
+    expect(Object.keys(parsed)).toEqual(["name"]);
+  });
+});
+
+/*
+  Signing out, on both surfaces — the client half of that decision.
+
+  An access token now names the session that minted it, and signing out marks
+  that session revoked so the held token dies with it. None of that is visible
+  to the client: the token is opaque to it, there is no session id to send, and
+  the only credential either sign-out carries is the refresh token. These cases
+  pin that agreement, because a client that stopped sending the refresh token —
+  or started sending something else and getting a 400 it ignores, since neither
+  call is awaited — would silently leave the session live and nothing on screen
+  would say so.
+*/
+describe("what signing out sends, on each surface", () => {
+  const sourceOf = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  const signOutCalls: [string, string, typeof logoutSchema][] = [
+    ["the church", "../src/api/AuthApi.tsx", logoutSchema],
+    ["the owner console", "../src/api/OwnerAuthApi.tsx", platformLogoutSchema],
+  ];
+
+  it.each(signOutCalls)(
+    "%s posts the refresh token to its own /logout, which is what the server takes",
+    (_surface, apiPath, schema) => {
+      expect(sourceOf(apiPath)).toContain(
+        '/logout`, { method: "POST", body: { refreshToken } }',
+      );
+
+      const parsed = schema.parse({ refreshToken: "a-stored-refresh-token" });
+      expect(parsed).toEqual({ refreshToken: "a-stored-refresh-token" });
+    },
+  );
+
+  it.each(signOutCalls)(
+    "%s is refused an empty refresh token rather than silently revoking nothing",
+    (_surface, _apiPath, schema) => {
+      expect(schema.safeParse({ refreshToken: "" }).success).toBe(false);
+      expect(schema.safeParse({}).success).toBe(false);
+    },
+  );
+
+  it("neither sign-out has a session id to send, because the client never sees one", () => {
+    /*
+      The session id lives in the signed access token and nowhere else. If it
+      ever appeared in client code it would mean the token had been decoded in
+      the browser, which is a different product from the one DEC-27 describes.
+    */
+    for (const [, apiPath] of signOutCalls) {
+      expect(sourceOf(apiPath)).not.toContain("sessionId");
+    }
+
+    // And the server would drop it anyway, so a client sending one gets no
+    // signal that it was ignored.
+    expect(
+      logoutSchema.parse({ refreshToken: "x", sessionId: "someone-elses-session" }),
+    ).toEqual({ refreshToken: "x" });
+    expect(
+      platformLogoutSchema.parse({ refreshToken: "x", sessionId: "someone-elses-session" }),
+    ).toEqual({ refreshToken: "x" });
   });
 });
