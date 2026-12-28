@@ -94,6 +94,17 @@ function unsafeDatabaseTarget(): string | null {
 }
 
 async function emptyFixtures() {
+  /*
+    First, because `PlatformAuditEvent` restricts both of its foreign keys
+    (REVIEW-FINDINGS F-33): every successful rename in this file — and three
+    cases rename on purpose, to show that a live session still works — writes a
+    row naming this file's operator and one of its churches, and that row makes
+    both the church delete and the operator delete fail with 23001. Every church
+    here carries a prefixed slug, so one `deleteMany` covers them all.
+  */
+  await prisma.platformAuditEvent.deleteMany({
+    where: { church: { slug: { startsWith: PREFIX } } },
+  });
   await prisma.offeringCategory.deleteMany({ where: { churchId: CHURCH_ID } });
   await prisma.offering.deleteMany({ where: { churchId: CHURCH_ID } });
   await prisma.incomeCategory.deleteMany({ where: { churchId: CHURCH_ID } });

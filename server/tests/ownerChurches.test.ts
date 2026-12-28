@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app";
 import { prisma } from "../src/lib/prisma";
-import { signAccessToken } from "../src/lib/auth";
+import { hashPassword, signAccessToken } from "../src/lib/auth";
 import { signOwnerAccessToken } from "../src/lib/ownerAuth";
 import {
   createChurchSession,
@@ -64,6 +64,10 @@ const signatureOf = (response: request.Response) => `${response.status} ${respon
 const PREFIX = "test-owner-churches";
 
 const OPERATOR_EMAIL = `${PREFIX}-operator@platform.example`;
+/// Not a credential: a fixture password for the one case below that signs in
+/// through the real endpoint, because the session id it asserts has to be the
+/// one a sign-in minted rather than one a test wrote.
+const OPERATOR_PASSWORD = "a-fixture-password-12345";
 
 const LIVE_CHURCH_ID = `${PREFIX}-live`;
 const CLOSED_CHURCH_ID = `${PREFIX}-closed`;
@@ -125,6 +129,16 @@ async function emptyFixtures() {
     await prisma.session.deleteMany({ where: { user: { churchId: { in: churchIds } } } });
     await prisma.user.deleteMany({ where: { churchId: { in: churchIds } } });
     await prisma.member.deleteMany({ where: { churchId: { in: churchIds } } });
+    /*
+      Before the churches, and before the operators below, because
+      `PlatformAuditEvent` restricts BOTH of its foreign keys on purpose
+      (REVIEW-FINDINGS F-33): a church delete and an operator delete each fail
+      with 23001 while a row here still names them. Every PATCH case that
+      actually changes something writes one, so without this line the suite
+      passes and then dies in teardown — which is F-09's shape, and the
+      constraint doing exactly its job.
+    */
+    await prisma.platformAuditEvent.deleteMany({ where: { churchId: { in: churchIds } } });
     await prisma.church.deleteMany({ where: { id: { in: churchIds } } });
   }
 
@@ -1163,5 +1177,483 @@ withDatabase("PATCH /api/owner/churches/:id", () => {
     expect(stored.updatedAt.getTime()).toBeGreaterThan(church.updatedAt.getTime());
     // createdAt is not a thing a save may rewrite.
     expect(stored.createdAt.toISOString()).toBe(church.createdAt.toISOString());
+  });
+
+  // -------------------------------------------------------------------------
+  // What the platform recorded about the edit (F-33)
+  // -------------------------------------------------------------------------
+
+  /*
+    F-33: a church's name changed and nothing held the old one or named who
+    changed it. The write half of that is now a `PlatformAuditEvent` row, and
+    every case below reads it back from the DATABASE. The response carries no
+    trace of the record — there is no read endpoint and no UI, deliberately —
+    so a case that inferred the row from the 200 would be asserting nothing at
+    all.
+  */
+
+  /// Rows about one church, newest last. Scoped by church rather than by
+  /// operator, because "a PATCH of THIS church wrote exactly one row" is the
+  /// claim, and a neighbouring case's row must not be able to satisfy it.
+  const auditRowsFor = (churchId: string) =>
+    prisma.platformAuditEvent.findMany({
+      where: { churchId },
+      orderBy: { createdAt: "asc" },
+    });
+
+  it("records the rename once, naming the operator, the church and both values", async () => {
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, { name: "Pillar of Faith Assembly, Umuahia" });
+    expect(response.status).toBe(200);
+
+    const rows = await auditRowsFor(church.id);
+
+    // One row, not two and not none. A save is one event however many columns
+    // it moved.
+    expect(rows).toHaveLength(1);
+    expect(rows[0].operatorId).toBe(operatorId);
+    expect(rows[0].entityType).toBe("Church");
+    expect(rows[0].entityId).toBe(church.id);
+    expect(rows[0].churchId).toBe(church.id);
+
+    // The old name, which is the whole of F-33: before this there was nowhere
+    // it survived.
+    expect(rows[0].beforeValues).toEqual({ name: church.name });
+    expect(rows[0].afterValues).toEqual({ name: "Pillar of Faith Assembly, Umuahia" });
+
+    // And the record is of the change that actually landed, not of what was
+    // asked for.
+    expect((await storedChurch(church.id)).name).toBe("Pillar of Faith Assembly, Umuahia");
+  });
+
+  it("records only the fields that moved, so a rename does not claim the city changed", async () => {
+    const church = await anEditableChurch();
+
+    /// The city is sent, and sent UNCHANGED — the body a dialog holding every
+    /// field submits. Only the name actually moved.
+    const response = await patch(church.id, {
+      name: "Pillar of Faith Assembly, Aba",
+      cityState: church.cityState!,
+    });
+    expect(response.status).toBe(200);
+
+    const rows = await auditRowsFor(church.id);
+    expect(rows).toHaveLength(1);
+
+    // Exact key sets. A record that listed every editable column would make
+    // the one that changed unfindable, which is the readability F-33 asked for.
+    expect(Object.keys(rows[0].beforeValues as object)).toEqual(["name"]);
+    expect(Object.keys(rows[0].afterValues as object)).toEqual(["name"]);
+    expect(rows[0].beforeValues).not.toHaveProperty("cityState");
+    expect(rows[0].afterValues).not.toHaveProperty("cityState");
+  });
+
+  it("records nothing when every field sent is the value already stored, and still answers 200", async () => {
+    /*
+      Deliberate, and pinned so nobody "fixes" it into writing an empty row:
+      the dialog submits every field it holds on every save, so a church saved
+      with no edit would otherwise file a record of nothing — and the next real
+      rename would be buried under them. The save itself is not an error, so it
+      answers 200; there is simply nothing to attribute.
+    */
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, {
+      name: church.name,
+      shortName: church.shortName,
+      cityState: church.cityState!,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await auditRowsFor(church.id)).toHaveLength(0);
+
+    // And the row itself was not touched either, so "nothing changed" is the
+    // truth about the church as well as about the trail.
+    expect((await storedChurch(church.id)).updatedAt.toISOString()).toBe(
+      church.updatedAt.toISOString(),
+    );
+  });
+
+  it("lets nothing beyond the three editable fields into what it recorded", async () => {
+    /*
+      The same fence as "changes nothing but the columns the dialog holds", one
+      table along. Zod STRIPS an unknown key rather than refusing it, so these
+      four reach neither the row nor the record — and the record is the copy
+      that is easy to widen by accident, because it is built from the input
+      rather than from a hand-written `data`.
+    */
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, {
+      name: "Pillar of Faith Fellowship",
+      status: "CLOSED",
+      slug: "pillar-of-faith-hijacked",
+      secretaryWhatsappNumber: "+234 999 999 9999",
+      enabledModules: [],
+    });
+
+    expect(response.status).toBe(200);
+
+    const rows = await auditRowsFor(church.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].beforeValues).toEqual({ name: church.name });
+    expect(rows[0].afterValues).toEqual({ name: "Pillar of Faith Fellowship" });
+
+    // Nowhere in the row, not merely absent from the two Json columns: the
+    // summary is free text and is the other place a stripped key could surface.
+    const whole = JSON.stringify(rows[0]);
+    for (const leak of ["CLOSED", "hijacked", "999 999", "enabledModules", "secretary"]) {
+      expect(whole, leak).not.toContain(leak);
+    }
+  });
+
+  it("names the operator from the token, never from the body", async () => {
+    /*
+      "Never from the body, query, or a client header" — CONVENTIONS section 2.
+      An audit trail an operator can sign with somebody else's name is worse
+      than none, because it reads as evidence.
+    */
+    const otherOperator = await prisma.platformOperator.create({
+      data: {
+        email: `${PREFIX}-other-operator@platform.example`,
+        passwordHash: "not-a-usable-hash",
+      },
+    });
+
+    const church = await anEditableChurch();
+
+    const response = await patch(church.id, {
+      name: "Pillar of Faith Mission",
+      operatorId: otherOperator.id,
+      actorId: otherOperator.id,
+      operator: { sub: otherOperator.id },
+    });
+
+    expect(response.status).toBe(200);
+
+    const rows = await auditRowsFor(church.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].operatorId).toBe(operatorId);
+    expect(rows[0].operatorId).not.toBe(otherOperator.id);
+  });
+
+  it("names the sign-in the edit came from, and it is the one the sign-in minted", async () => {
+    /*
+      F-33's own reproduction is a stolen token, and "Grace renamed the church"
+      is not tellable from Grace's own work unless the row names the sign-in —
+      the one that was afterwards revoked. So the session is part of the record,
+      and it has to be THAT session: a column that merely holds something
+      non-empty would pass with any value in it, and this is the one field whose
+      whole purpose is to match a particular row in `PlatformOperatorSession`.
+
+      Signed in for real through the endpoint rather than hand-signed, so the id
+      asserted is the one the sign-in actually created. The session row is found
+      by the refresh token it returned, because the response deliberately names
+      no session id.
+    */
+    const signingInOperator = await prisma.platformOperator.create({
+      data: {
+        email: `${PREFIX}-signing-in-operator@platform.example`,
+        passwordHash: await hashPassword(OPERATOR_PASSWORD),
+      },
+    });
+
+    const signIn = await request(app)
+      .post("/api/owner/auth/login")
+      .send({ email: signingInOperator.email, password: OPERATOR_PASSWORD });
+    expect(signIn.status).toBe(200);
+
+    const mintedSession = await prisma.platformOperatorSession.findUniqueOrThrow({
+      where: { refreshToken: signIn.body.data.refreshToken },
+    });
+
+    const church = await anEditableChurch();
+
+    const response = await request(app)
+      .patch(`/api/owner/churches/${church.id}`)
+      .set(bearer(signIn.body.data.accessToken))
+      .send({
+        name: "Pillar of Faith Sanctuary",
+        /// A session the caller would rather the record named.
+        sessionId: SESSION_ID_THAT_NAMES_NOTHING,
+      });
+
+    expect(response.status).toBe(200);
+
+    const rows = await auditRowsFor(church.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sessionId).toBe(mintedSession.id);
+    expect(rows[0].operatorId).toBe(signingInOperator.id);
+    // Not merely "something is in the column": the body's own suggestion is
+    // what a client-supplied value would look like, and it is not there.
+    expect(rows[0].sessionId).not.toBe(SESSION_ID_THAT_NAMES_NOTHING);
+  });
+
+  it("loses neither of two edits that land at the same moment", async () => {
+    /*
+      Two operators saving the same church at once — or one lifted token firing
+      twice. The outcome that must not happen is the quiet one: the second
+      write landing on a row it never read, so its `before` names a value that
+      was never immediately before it, or no record is written at all and the
+      rename is untraceable. Either way one of the two edits disappears from
+      the trail while its value is in the column.
+
+      So: one of them wins, the other is TOLD, and the trail accounts for
+      exactly what the column holds.
+    */
+    const church = await anEditableChurch();
+
+    const asked = ["Pillar of Faith, First Save", "Pillar of Faith, Second Save"];
+
+    const [first, second] = await Promise.all([
+      patch(church.id, { name: asked[0] }),
+      patch(church.id, { name: asked[1] }),
+    ]);
+
+    const stored = await storedChurch(church.id);
+    const rows = await auditRowsFor(church.id);
+
+    /*
+      Two interleavings are legitimate and which one happens is the database's
+      business, so the assertion is on the property both must have rather than
+      on one of them. Either the second request read before the first committed
+      and was REFUSED — one save, one record — or it read after and renamed
+      from the value it actually saw, which is two saves and two records that
+      chain. What neither may be is a write with no record, or a record whose
+      `before` was never what the column held.
+    */
+    const accepted = [first, second].filter((response) => response.status === 200);
+    const refused = [first, second].filter((response) => response.status !== 200);
+
+    expect(accepted.length + refused.length).toBe(2);
+    expect(accepted.length).toBeGreaterThanOrEqual(1);
+    expect(rows).toHaveLength(accepted.length);
+
+    /// Each record's `before` is the previous committed value, starting from
+    /// the one the church was created with. A stale read would break this
+    /// chain, and a missing record would leave `stored.name` off the end of it.
+    let previousName: string | null = church.name;
+    for (const row of rows) {
+      expect(row.beforeValues).toEqual({ name: previousName });
+      previousName = (row.afterValues as { name: string }).name;
+      expect(asked).toContain(previousName);
+    }
+    expect(stored.name).toBe(previousName);
+
+    // And a refusal, if there was one, says so in words an operator can act on
+    // and names no machinery.
+    for (const response of refused) {
+      expect(response.status).toBe(409);
+      expect(response.body.error.message).toMatch(/changed while you were working/i);
+      for (const word of ["transaction", "JWT", "API", "tenant", "RBAC", "Prisma"]) {
+        expect(JSON.stringify(response.body), word).not.toContain(word);
+      }
+    }
+  });
+
+  it("records nothing for a PATCH it refused", async () => {
+    /*
+      Two refusals, each of a different kind, because they refuse at different
+      places: an empty city never reaches the controller, and an unknown id
+      reaches it and stops before the transaction. Either writing a row would
+      put a change in the trail that never happened to the church.
+    */
+    const church = await anEditableChurch();
+    const totalBefore = await prisma.platformAuditEvent.count();
+
+    const emptyCity = await patch(church.id, { name: "Renamed", cityState: "" });
+    expect(emptyCity.status).toBe(400);
+
+    const unknownId = await patch("no-such-church-q7x2k9", { name: "Renamed" });
+    expect(unknownId.status).toBe(404);
+
+    expect(await auditRowsFor(church.id)).toHaveLength(0);
+    expect(
+      await prisma.platformAuditEvent.count({ where: { churchId: "no-such-church-q7x2k9" } }),
+    ).toBe(0);
+    // And the table as a whole has not moved, so neither refusal wrote a row
+    // against some other church either.
+    expect(await prisma.platformAuditEvent.count()).toBe(totalBefore);
+
+    // The church is as it was, which is the other half of "nothing written".
+    const stored = await storedChurch(church.id);
+    expect(stored.name).toBe(church.name);
+    expect(stored.cityState).toBe(church.cityState);
+  });
+
+  it("refuses the save, deterministically, when its write claims no row", async () => {
+    /*
+      The guarded write itself, with no timing in it at all.
+
+      `updateMany`'s `where` carries the three values the diff was computed
+      from, so a row that moved underneath the request matches nothing and
+      `count` is 0. The risk a reviewer named is that somebody later
+      "simplifies" it back to `update({ where: { id } })` — the untraceable
+      rename returns and every case in this file still passes, because the race
+      above needs the scheduler's cooperation to show up.
+
+      So the zero is forced in the TEST DATABASE, not raced for: a BEFORE UPDATE
+      trigger on this one row that returns NULL. Postgres then skips the update
+      and reports zero rows affected, which is exactly the state a lost claim
+      produces, on every run. No application code is touched, the trigger names
+      one id, and it is dropped in the `finally`.
+    */
+    const church = await anEditableChurch();
+
+    await prisma.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION test_claim_no_church_row() RETURNS trigger AS $BODY$
+       BEGIN RETURN NULL; END;
+       $BODY$ LANGUAGE plpgsql;`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE TRIGGER test_claim_no_church_row
+       BEFORE UPDATE ON "Church"
+       FOR EACH ROW WHEN (OLD.id = '${church.id}')
+       EXECUTE FUNCTION test_claim_no_church_row();`,
+    );
+
+    try {
+      const response = await patch(church.id, { name: "A Save That Claimed Nothing" });
+
+      expect(response.status).toBe(409);
+      expect(response.body.error.message).toMatch(/changed while you were working/i);
+      // A sentence about a church, not about the machinery underneath it.
+      for (const word of ["transaction", "row", "updateMany", "Prisma", "409"]) {
+        expect(JSON.stringify(response.body), word).not.toContain(word);
+      }
+
+      // Nothing written on either side: not the column, and not a record of a
+      // rename that never landed.
+      const stored = await storedChurch(church.id);
+      expect(stored.name).toBe(church.name);
+      expect(await auditRowsFor(church.id)).toHaveLength(0);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        `DROP TRIGGER IF EXISTS test_claim_no_church_row ON "Church";`,
+      );
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS test_claim_no_church_row();`);
+    }
+
+    /// And with the obstruction gone the same save goes through, so the case
+    /// proved a refusal rather than a broken endpoint.
+    expect((await patch(church.id, { name: "A Save That Claimed Nothing" })).status).toBe(200);
+    expect(await auditRowsFor(church.id)).toHaveLength(1);
+  });
+
+  it("refuses a save whose row moved underneath it, and records nothing for it", async () => {
+    /*
+      The same collision as the case above, but forced rather than raced, so
+      the guarded write is exercised on every run instead of whenever the
+      scheduler obliges.
+
+      The lock is taken in the TEST database and nothing in the application is
+      touched: a transaction here holds the church row, the PATCH reads it
+      (reads are not blocked, so it sees the pre-change values and diffs
+      against them), then blocks on the write; this transaction renames the
+      church and commits; the PATCH's write now matches no row, because the
+      values it diffed from are gone.
+
+      Without the guard this is where the second save would land on top of a
+      change it never saw, with a `before` naming a value that was never
+      immediately before it — a trail that reverts to something nobody saved.
+    */
+    const church = await anEditableChurch();
+    const nameFromUnderneath = "Renamed Underneath The Save";
+
+    let inFlight!: Promise<request.Response>;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(`SELECT id FROM "Church" WHERE id = $1 FOR UPDATE`, church.id);
+
+      /*
+        Sent, but deliberately not awaited: it has to be waiting on the lock
+        while this transaction changes the row. `.then()` is what SENDS it — a
+        supertest `Test` is lazy, and merely holding one in a variable fires no
+        request at all, which makes this whole case pass against nothing.
+      */
+      inFlight = patch(church.id, { name: "The Save That Must Be Refused" }).then(
+        (response) => response,
+      );
+      /*
+        Long enough for the request to get past authentication and its own read
+        and reach the write — every one of those is a round trip to a hosted
+        database, and at 300ms this transaction committed before the request had
+        read anything, so it saw the new row and succeeded. Still well inside
+        the request's own five-second transaction budget, so the wait is a wait
+        and not a timeout.
+      */
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+
+      await tx.$executeRawUnsafe(
+        `UPDATE "Church" SET name = $1 WHERE id = $2`,
+        nameFromUnderneath,
+        church.id,
+      );
+    });
+
+    const response = await inFlight;
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/changed while you were working/i);
+
+    // The refused save wrote neither the column nor a record — so the only
+    // name in the column is the one that was committed underneath it, and the
+    // trail does not claim a rename that never happened.
+    const stored = await storedChurch(church.id);
+    expect(stored.name).toBe(nameFromUnderneath);
+    expect(await auditRowsFor(church.id)).toHaveLength(0);
+  });
+
+  it("writes neither the rename nor the record when the record cannot be written", async () => {
+    /*
+      The transaction, proved rather than read.
+
+      The two writes are one `prisma.$transaction`, and the failure worth
+      ruling out is the rename landing with no record of who made it — F-33
+      again, arrived at from the other side. Nothing in the application can be
+      made to fail here on request, so the failure is forced in the TEST
+      DATABASE: a trigger that refuses every insert into `PlatformAuditEvent`.
+      No application code is touched, and the trigger is dropped again in the
+      `finally` whatever happens, so a failure here cannot take the rest of the
+      suite with it.
+    */
+    const church = await anEditableChurch();
+
+    await prisma.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION test_refuse_platform_audit() RETURNS trigger AS $BODY$
+       BEGIN RAISE EXCEPTION 'test: the audit write was refused'; END;
+       $BODY$ LANGUAGE plpgsql;`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE TRIGGER test_refuse_platform_audit
+       BEFORE INSERT ON "PlatformAuditEvent"
+       FOR EACH ROW EXECUTE FUNCTION test_refuse_platform_audit();`,
+    );
+
+    try {
+      const response = await patch(church.id, { name: "Rename That Must Not Survive" });
+
+      // A safe message, not the database's own words.
+      expect(response.status).toBe(500);
+      expect(JSON.stringify(response.body)).not.toContain("the audit write was refused");
+      expect(JSON.stringify(response.body)).not.toContain("PlatformAuditEvent");
+
+      // The church did not move. Without the transaction this is where the
+      // rename would be sitting, attributable to nobody.
+      const stored = await storedChurch(church.id);
+      expect(stored.name).toBe(church.name);
+      expect(stored.updatedAt.toISOString()).toBe(church.updatedAt.toISOString());
+    } finally {
+      await prisma.$executeRawUnsafe(
+        `DROP TRIGGER IF EXISTS test_refuse_platform_audit ON "PlatformAuditEvent";`,
+      );
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS test_refuse_platform_audit();`);
+    }
+
+    // And once the obstruction is gone the same edit goes through, so the case
+    // above proved a rollback rather than a broken endpoint.
+    expect((await patch(church.id, { name: "Rename That Must Not Survive" })).status).toBe(200);
+    expect(await auditRowsFor(church.id)).toHaveLength(1);
   });
 });

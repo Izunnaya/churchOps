@@ -174,6 +174,13 @@ model Church {
   notifications          Notification[]
   auditEvents            AuditEvent[]
 
+  /// Not a church-owned relation like the ones above: these are the platform's
+  /// record of what an operator did TO this church, and no church endpoint
+  /// reads them. Who may ever see them — the church included — is undecided, so
+  /// there is no read endpoint anywhere. It restricts the delete for the same
+  /// reason `auditEvents` does.
+  platformAuditEvents PlatformAuditEvent[]
+
   @@index([status])
 }
 
@@ -202,10 +209,91 @@ model PlatformOperator {
   passwordHash String
   status       PlatformOperatorStatus @default(ACTIVE)
 
-  sessions PlatformOperatorSession[]
+  sessions    PlatformOperatorSession[]
+  auditEvents PlatformAuditEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/*
+  What a platform operator did to a church. `AuditEvent`'s sibling, in its own
+  table, and the separation is the point (REVIEW-FINDINGS F-33).
+
+  `AuditEvent` cannot hold this. Its `actorId` is half of a composite foreign
+  key to `User(churchId, id)` — a church account — and an operator is a row in
+  `PlatformOperator` with no church at all (DEC-14/19). Pointing that key at an
+  operator is not possible without breaking the separation those decisions
+  exist to keep. Michael settled on 2026-12-28 that platform-operator actions
+  go in their own table rather than in a church's own trail: mixing them would
+  decide, by accident, that a church can see what the platform did to it, and
+  that is not decided. **Nothing in `src/` reads this table, and nothing in
+  `src/` deletes from it. There is no endpoint.** The test suites DO delete from
+  it in their fixture teardown, because a church cannot be removed while it holds
+  audit rows — so a grep for deletes finds `tests/` and that is expected.
+
+  The field names, the `entityType`/`entityId` pair and the first two indexes are
+  `AuditEvent`'s, so a reader recognises it as the same kind of record.
+
+  Four things differ from `AuditEvent`, each deliberate:
+
+  - `operatorId` is REQUIRED, where `actorId` is nullable. Nullable there
+    because a composite key cannot be set null — Postgres would null `churchId`
+    too, and that column is NOT NULL — so the column exists to be absent rather
+    than to be emptied. Here there is no such constraint and no such case: every
+    row in this table was written by exactly one operator, and a row that could
+    not name one would be the gap F-33 describes.
+  - `onDelete: Restrict` on the operator, so a delete cannot erase the record of
+    what they did. It is `NoAction` on `AuditEvent`'s actor only because a
+    composite relation forces it; the intent is identical, and `DISABLED` is how
+    an operator is taken out of service anyway.
+  - `beforeValues` and `afterValues` are named columns, not entries in
+    `metadata`. `AuditEvent.metadata` carries context around a change whose
+    substance is elsewhere in the row; here the previous value IS the substance
+    — "nothing holds the old name" is the whole of F-33 — so a reader of the
+    schema should see it without reading a controller to learn what a Json blob
+    happens to contain. Both hold only the fields that actually changed.
+  - `sessionId` has no counterpart on `AuditEvent` at all. F-33's reproduction is
+    a stolen token, and "Grace renamed the church" cannot be told from Grace's own
+    work unless the row names the sign-in it came from — the one that was
+    afterwards revoked. A plain column, not a relation; see the field.
+
+  **Deletion of a church or an operator must be a soft delete.** Both relations
+  are `Restrict`, so the first code that tries to remove either row meets a
+  P2003 — and an unclassified Prisma error is a generic 500. That is the safe
+  direction and it is the point of `Restrict`, but whatever eventually closes a
+  church has to set a status, not issue a DELETE.
+*/
+model PlatformAuditEvent {
+  id         String           @id @default(cuid())
+  operatorId String
+  operator   PlatformOperator @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  /// The sign-in the action came from, from the verified token's `sessionId`.
+  /// Deliberately a plain column and not a relation to `PlatformOperatorSession`:
+  /// a session row is short-lived and may be pruned, and this record has to
+  /// stand after it is gone. It is what tells a later reader whether a change
+  /// came from the session that was afterwards revoked as stolen.
+  sessionId  String
+  churchId   String
+  church     Church           @relation(fields: [churchId], references: [id], onDelete: Restrict)
+
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+  /// Only the fields that changed, each with its value before and after. A
+  /// PATCH that changed the name alone records the name alone.
+  beforeValues Json
+  afterValues  Json
+
+  createdAt DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([churchId])
+  /// Postgres does not index a foreign key by itself, so without this the
+  /// `Restrict` check on any attempt to remove an operator scans the whole
+  /// table, and so will the eventual "what did this operator do" read.
+  @@index([operatorId])
 }
 
 /*
